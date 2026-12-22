@@ -32,11 +32,13 @@ compile() {
 }
 
 if [[ "${1:-}" == --universal ]]; then
+  Scripts/build-widget.sh "$OUT" arm64 x86_64
   compile arm64 "$OUT/arm64"
   compile x86_64 "$OUT/x86_64"
   xcrun lipo -create "$OUT/arm64" "$OUT/x86_64" -output "$BIN"
   xcrun lipo "$BIN" -verify_arch arm64 x86_64
 else
+  Scripts/build-widget.sh "$OUT" "$ARCH"
   compile "$ARCH" "$BIN"
 fi
 
@@ -45,9 +47,10 @@ cp Resources/*.svg Resources/LobeIcons-LICENSE.txt "$APP/Contents/Resources/"
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
 cp Info.plist "$APP/Contents/Info.plist"
 Scripts/sign-sparkle.sh "$APP" --sign -
-codesign --force --sign - "$APP"
+codesign --force --sign - --entitlements Packaging/App.entitlements "$APP"
 codesign --verify --deep --strict "$APP"
 
+python3 Tests/widget_bundle.py "$APP"
 echo "Built: $APP"
 
 if [[ "${1:-}" == "--install" ]]; then

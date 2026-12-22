@@ -131,6 +131,7 @@ struct CodexSnapshot {
     let limitsAreLive: Bool
     let hasLocalData: Bool
     let sessionsCount: Int
+    var limitsObservedAt: Date? = nil
 
     func period(_ kind: CodexPeriod) -> CodexPeriodUsage {
         switch kind {

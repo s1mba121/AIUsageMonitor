@@ -128,3 +128,9 @@
 "settings.notifications" = "Notifications";
 "about.version" = "Version %@ (Build %@)";
 "about.github" = "View on GitHub";
+
+"widget.description" = "Track Cursor and Codex limits and see when they reset.";
+"widget.five" = "5h";
+"widget.week" = "7d";
+"widget.reset" = "Resets";
+"widget.empty" = "Open AI Usage to refresh your limits.";

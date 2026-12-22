@@ -201,7 +201,8 @@ final class CodexUsageStore: ObservableObject {
             updatedAt: now,
             limitsAreLive: chosen.live,
             hasLocalData: hasLocal,
-            sessionsCount: sessions
+            sessionsCount: sessions,
+            limitsObservedAt: chosen.live ? liveLimitsAt : local.latestRateLimitsAt
         )
     }
 

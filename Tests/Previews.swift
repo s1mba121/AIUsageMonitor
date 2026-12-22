@@ -42,6 +42,8 @@ struct Previews {
         try checkTranslations()
         try checkInstallerCleanup()
         checkUsageAlerts()
+        try WidgetTests.checkSnapshot()
+        if !headless { try WidgetTests.render() }
         if !headless { try checkWindows() }
         for language in AppLanguage.allCases {
             AppSettings.shared.language = language

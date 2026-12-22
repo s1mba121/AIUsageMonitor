@@ -52,6 +52,8 @@ verify_app() {
   local bundle="$1"
   codesign --verify --deep --strict --all-architectures "$bundle"
   xcrun lipo "$bundle/Contents/MacOS/AIUsage" -verify_arch x86_64 arm64
+  local widget="$bundle/Contents/PlugIns/AIUsageWidget.appex"
+  xcrun lipo "$widget/Contents/MacOS/AIUsageWidget" -verify_arch x86_64 arm64
   for lang in en ru; do
     cmp "Resources/$lang.lproj/Localizable.strings" "$bundle/Contents/Resources/$lang.lproj/Localizable.strings"
   done
@@ -84,9 +86,12 @@ if [[ "$mode" == release ]]; then
   if [[ -n "${SIGNING_KEYCHAIN:-}" ]]; then signing_options+=(--keychain "$SIGNING_KEYCHAIN"); fi
   Scripts/sign-sparkle.sh "$app" "${signing_options[@]}"
   sign=(codesign --force "${signing_options[@]}")
+  echo "Signing widget extension"
+  "${sign[@]}" --options runtime --entitlements Widget/Widget.entitlements "$app/Contents/PlugIns/AIUsageWidget.appex"
   echo "Signing universal app"
-  "${sign[@]}" --options runtime "$app"
-  codesign --verify --strict --all-architectures "$app"
+  "${sign[@]}" --options runtime --entitlements Packaging/App.entitlements "$app"
+  codesign --verify --deep --strict --all-architectures "$app"
+  python3 Tests/widget_bundle.py "$app" --release
   identity=$(codesign --display --verbose=4 "$app" 2>&1)
   grep -F 'Authority=Developer ID Application:' <<< "$identity"
   grep -F 'runtime' <<< "$identity"
