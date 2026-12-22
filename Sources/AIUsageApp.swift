@@ -64,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if ProcessInfo.processInfo.environment["AI_USAGE_DEBUG_WINDOW"] == nil {
+            WidgetPublisher.shared.start()
             UsageAlerts.shared.start()
             Updates.shared.start()
         }
@@ -100,6 +101,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         debugWindow = window
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard urls.contains(where: { $0.absoluteString == "aiusage://usage" }) else { return }
+        AppWindows.shared.showUsage()
+        CursorUsageStore.shared.refresh()
+        CodexUsageStore.shared.refresh()
     }
 
     func applicationWillTerminate(_ notification: Notification) {

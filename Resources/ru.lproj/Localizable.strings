@@ -128,3 +128,9 @@
 "settings.notifications" = "Уведомления";
 "about.version" = "Версия %@ (сборка %@)";
 "about.github" = "Открыть на GitHub";
+
+"widget.description" = "Лимиты Cursor и Codex и время их сброса.";
+"widget.five" = "5ч";
+"widget.week" = "7д";
+"widget.reset" = "Сброс";
+"widget.empty" = "Откройте AI Usage для обновления лимитов.";

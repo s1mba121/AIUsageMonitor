@@ -70,6 +70,17 @@ Either tab works independently. Both providers refresh in the background, even i
 - **Token counts and quota percentages have different scopes.** The Grok pool may include activity outside Cursor. Codex token totals come from sessions on this Mac, while limits and the activity summary may cover the whole account. Reasoning tokens are already included in output.
 - Hover over a model or a day in the chart for exact counts. Cursor costs are estimates from the provider.
 
+## Desktop widget
+
+<p align="center">
+  <img src="docs/images/en-widget-small.png" width="158" height="158" alt="Small widget">
+  <img src="docs/images/en-widget-medium.png" width="338" height="158" alt="Medium widget">
+</p>
+
+Launch the installed app once. On macOS 14 or later, right-click the desktop, choose **Edit Widgets**, search for **AI Usage** and drag the small or medium widget onto the desktop. You can also add it to Notification Center. Click it to open usage details.
+
+The small widget shows Cursor and the five-hour and weekly Codex limits. The medium widget adds reset times. Keep AI Usage running in the menu bar. macOS schedules widget updates, so the numbers may lag behind the app. A dash means the limit is missing, has reset or is over an hour old.
+
 ## Settings and shortcuts
 
 Choose **Settings…** from the gear menu or press **⌘,** while the panel is open. Under **Language**, select **English** or **Русский**. The change takes effect immediately and persists across launches. On first launch the app follows the first supported language in macOS preferences, with English as the fallback.
@@ -93,6 +104,7 @@ Enable **Usage alerts at 80%, 90% and 100%** in Settings and allow notifications
 
 AI Usage has no separate backend or analytics service. Preferences are stored in macOS user defaults.
 
+- **Widget** reads percentages, reset times, observation times and the selected language from a shared local file. It has no network access and receives no tokens or email addresses.
 - **Cursor** reads the signed-in email and credentials from `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` in read-only mode. It uses Keychain for encrypted credentials and contacts `api2.cursor.sh` for usage and token refresh. AI Usage does not write credentials back to Cursor.
 - **Codex** reads usage records and limit snapshots in `~/.codex/sessions` and `~/.codex/archived_sessions`. It reads the account email from `~/.codex/auth.json`. Live queries go through the local `codex app-server` process over standard input and output.
 

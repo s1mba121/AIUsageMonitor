@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0
+
+### English
+
+Add AI Usage to your Mac desktop or Notification Center. The small widget shows Cursor and both Codex limits. The medium widget also shows reset times. Click either size to open detailed usage. Keep AI Usage running in the menu bar for fresh data.
+
+### Русский
+
+Добавьте AI Usage на рабочий стол Mac или в Центр уведомлений. Малый виджет показывает расход Cursor и оба лимита Codex, средний — ещё и время сброса. Нажмите на виджет, чтобы открыть подробную статистику. Для обновления данных оставьте AI Usage запущенным в строке меню.
+
 ## 1.2.0
 
 ### English

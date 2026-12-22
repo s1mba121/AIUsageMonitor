@@ -15,6 +15,13 @@ final class AppWindows {
     private(set) lazy var preferences = makeWindow(SettingsView(), title: "menu.settings")
     private(set) lazy var about = makeWindow(AboutView(bundle: bundle), title: "menu.about")
 
+    private lazy var usage = makeWindow(
+        RootPopover(initialTab: AppSettings.shared.menuBarMode == .codex ? .codex : .cursor,
+                    settings: .shared, cursorStore: .shared, codexStore: .shared),
+        title: "AI Usage"
+    )
+
+    func showUsage() { present(usage) }
     func showSettings() { present(preferences) }
     func showAbout() { present(about) }
 
