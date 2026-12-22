@@ -1,0 +1,60 @@
+import Foundation
+
+enum CursorPeriod: String, CaseIterable, Identifiable {
+    case weekly = "Этот цикл"
+    case monthly = "30 дней"
+
+    var id: String { rawValue }
+}
+
+struct CursorTokenTotals {
+    var input: Int64 = 0
+    var output: Int64 = 0
+    var cacheRead: Int64 = 0
+    var costCents: Double = 0
+
+    var total: Int64 { input + output + cacheRead }
+
+    mutating func add(_ other: CursorTokenTotals) {
+        input += other.input
+        output += other.output
+        cacheRead += other.cacheRead
+        costCents += other.costCents
+    }
+}
+
+struct CursorModelUsage: Identifiable {
+    var id: String { name }
+    let name: String
+    let tokens: Int64
+    let costCents: Double
+}
+
+struct CursorPeriodUsage {
+    var totals = CursorTokenTotals()
+    var models: [CursorModelUsage] = []
+    var requests: Int = 0
+
+    static let empty = CursorPeriodUsage()
+}
+
+struct CursorSnapshot {
+    let percent: Double
+    let periodStart: Date
+    let resetAt: Date
+    let planName: String
+    let email: String
+    let weekly: CursorPeriodUsage
+    let monthly: CursorPeriodUsage
+    let prepaidCents: Double
+    let onDemandSpentCents: Double
+    let hasAvailableUsage: Bool
+    let updatedAt: Date
+
+    func period(_ kind: CursorPeriod) -> CursorPeriodUsage {
+        switch kind {
+        case .weekly: return weekly
+        case .monthly: return monthly
+        }
+    }
+}
