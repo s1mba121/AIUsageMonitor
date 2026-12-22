@@ -149,6 +149,7 @@ using var denied = new HttpClient(new CursorFixture(System.Net.HttpStatusCode.Un
 Check((await new CursorClient(denied).ReadAsync("fixture", 7, default)).Status == Status.Unauthorized, "Rejected token");
 using var offline = new HttpClient(new CursorFixture(System.Net.HttpStatusCode.ServiceUnavailable));
 Check((await new CursorClient(offline).ReadAsync("fixture", 7, default)).Status == Status.Failed, "Service unavailable");
+await new ReleaseChecks().Run(Check);
 Console.WriteLine($"{tests} checks passed");
 
 sealed class CursorFixture(System.Net.HttpStatusCode? failure = null) : HttpMessageHandler

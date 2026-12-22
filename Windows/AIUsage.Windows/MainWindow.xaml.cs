@@ -84,6 +84,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
 
     internal async void StartMonitoring()
     {
+        StartUpdates();
         layoutTimer.Start();
         refreshTimer.Start();
         ShowFloating();
@@ -130,6 +131,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         PeriodLabel.Text = T("Token history", "История токенов");
         Period.ItemsSource = new[] { T("Last 7 days", "За 7 дней"), T("Last 30 days", "За 30 дней") };
         Period.SelectedIndex = options.Days == 7 ? 0 : 1;
+        LocalizeUpdate();
         GeneralTitle.Text = T("General", "Основные");
         TaskbarTitle.Text = T("Taskbar", "Панель задач");
         AccountsTitle.Text = T("Accounts", "Аккаунты");
@@ -470,6 +472,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
             : T("Checked at ", "Проверено в ") + checkedAt.Value.ToString("HH:mm");
     }
 
+    private async void InstallClick(object sender, RoutedEventArgs e) => await InstallAsync();
     private async void RefreshClick(object sender, RoutedEventArgs e) => await RefreshAsync();
     private void ToggleSettings(object sender, RoutedEventArgs e) => ShowSettings(Preferences.Visibility != Visibility.Visible);
     private void QuitClick(object sender, RoutedEventArgs e) => Application.Current.Shutdown();
@@ -485,7 +488,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         disposed = true;
         refreshTimer.Stop();
         layoutTimer.Stop();
+        updateTimer.Stop();
         lifetime.Cancel();
+        updates.Dispose();
         dock.Dispose();
         tray.Visible = false;
         tray.Dispose();

@@ -26,6 +26,12 @@
                 <TextBlock x:Name="Footer" VerticalAlignment="Center" Style="{StaticResource Muted}"/>
             </DockPanel>
         </Border>
+        <Border x:Name="UpdateBanner" DockPanel.Dock="Top" Visibility="Collapsed" Style="{StaticResource Card}" Margin="24,0,24,12">
+            <DockPanel>
+                <ui:Button DockPanel.Dock="Right" x:Name="InstallUpdate" Appearance="Primary" Click="InstallClick" Margin="8,0,0,0"/>
+                <TextBlock x:Name="UpdateLabel" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
         <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <Grid Margin="24,0,24,14">
                 <StackPanel x:Name="Overview">
