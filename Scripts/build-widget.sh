@@ -16,6 +16,7 @@ cp -R Resources/*.lproj "$contents/Resources/"
 slices=()
 for arch in "$@"; do
   swiftc -O -parse-as-library -application-extension -target "$arch-apple-macos14.0" \
+    -Xlinker -e -Xlinker _NSExtensionMain \
     Sources/WidgetSnapshot.swift Sources/Localization.swift Widget/*.swift \
     -framework WidgetKit -framework SwiftUI -o "$out/widget-$arch"
   slices+=("$out/widget-$arch")
