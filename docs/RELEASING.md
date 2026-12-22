@@ -32,12 +32,12 @@ The signing step imports the certificate into a temporary keychain on a GitHub-h
 
 ## Prepare a version
 
-Update `CFBundleShortVersionString` in `Info.plist` to the three-part release number and increment `CFBundleVersion`. Add a bilingual `## X.Y.Z` section to [CHANGELOG.md](../CHANGELOG.md). Its body becomes the release notes. The first release uses version `1.0.2` and build `7`.
+Update `CFBundleShortVersionString` in `Info.plist` to the three-part release number and increment `CFBundleVersion`. Add a bilingual `## X.Y.Z` section to [CHANGELOG.md](../CHANGELOG.md). Its body becomes the release notes. The first release uses version `1.0.3` and build `8`.
 
 Run on a Mac with Xcode selected as the developer directory.
 
 ```sh
-Scripts/check-version.sh v1.0.2
+Scripts/check-version.sh v1.0.3
 ./Tests/previews.sh
 ./Tests/packages.sh
 ```
@@ -62,17 +62,17 @@ Commit the prepared changes and confirm the working tree is clean. Check the rem
 
 ```sh
 git status --short
-git ls-remote --tags origin refs/tags/v1.0.2
+git ls-remote --tags origin refs/tags/v1.0.3
 git push origin main
-git tag -a v1.0.2 -m "AI Usage 1.0.2"
-git push origin refs/tags/v1.0.2
+git tag -a v1.0.3 -m "AI Usage 1.0.3"
+git push origin refs/tags/v1.0.3
 ```
 
-1. Check the native builds and headless localization and formatting tests on both Intel and Apple Silicon in **Actions**.
+1. Check the Intel tests in **Actions**. Intel runners also build both slices of the universal executable and verify them with `lipo`. The [native Apple Silicon tests](../.github/workflows/apple-silicon.yml) run independently on the same tag so the draft can proceed while an ARM runner is queued.
 2. If approval is required, review the tagged commit and approve the `release` environment. The job builds the universal app, signs it with Hardened Runtime and a secure timestamp, and submits it to Apple in a temporary ZIP. It staples the ticket to the app before packaging the final ZIP. The DMG is separately signed, notarized and stapled.
 3. The workflow assesses Gatekeeper, validates tickets, checks the mounted DMG, checks the extracted ZIP and generates SHA-256 checksums. Inspect the draft in **Releases**. Download the three assets into one folder and run `shasum -a 256 -c SHA256SUMS.txt` there.
 4. Test both installation methods on a clean Mac. Check the icon, language switch, menu bar, launch at login and provider sign-ins. Keep private account information out of public logs.
-5. Check the release notes, mark the stable release as latest and click **Publish release**. Verify the download buttons in both READMEs.
+5. Check the Apple Silicon test result for the same tag and review the release notes, mark the stable release as latest and click **Publish release**. Verify the download buttons in both READMEs.
 
 If a job fails, inspect the failed step and Apple submission ID in Actions. Correct missing secrets or expired credentials and rerun the job. Inspect any existing draft before retrying an interrupted upload. The workflow does not overwrite releases. If code changes are required, use a new version and tag.
 
@@ -83,7 +83,7 @@ To test the complete release path on your Mac without uploading assets to GitHub
 ```sh
 xcrun notarytool store-credentials AIUsage --key /path/to/AuthKey.p8 --key-id KEY_ID --issuer ISSUER_ID
 ./build.sh --universal
-NOTARY_PROFILE=AIUsage Scripts/package.sh --release v1.0.2
+NOTARY_PROFILE=AIUsage Scripts/package.sh --release v1.0.3
 ```
 
 If several valid Developer ID Application identities are present, set `SIGNING_IDENTITY` to the chosen certificate’s 40-character fingerprint from `security find-identity -v -p codesigning`. The script needs access to Apple’s services and permission to mount the disk image. It writes the verified DMG, ZIP and `SHA256SUMS.txt` to `build/packages/release/`.

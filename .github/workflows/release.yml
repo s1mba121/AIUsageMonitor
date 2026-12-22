@@ -13,12 +13,8 @@ concurrency:
 
 jobs:
   test:
-    name: Test on ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-15, macos-15-intel]
-    runs-on: ${{ matrix.runner }}
+    name: Test on Intel
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -28,14 +24,14 @@ jobs:
         run: Scripts/check-version.sh "$GITHUB_REF_NAME"
       - name: Build native app and check resources without a GPU
         run: |
-          uname -m
+          test "$(uname -m)" = x86_64
           ./build.sh
           cmp Resources/AppIcon.icns "build/AI Usage.app/Contents/Resources/AppIcon.icns"
           ./Tests/previews.sh --headless
 
   draft:
     needs: test
-    runs-on: macos-15
+    runs-on: macos-15-intel
     environment: release
     timeout-minutes: 90
     permissions:
