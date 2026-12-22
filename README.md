@@ -84,7 +84,7 @@ The same menu controls which icons appear, refresh frequency (30 seconds, 1 minu
 
 ### Updates and alerts
 
-Install version 1.1.0 or later manually once. With **Automatically install updates** enabled, Sparkle checks GitHub Releases daily and can install a signed update when you quit. Use **Check for Updates…** to check immediately. macOS may ask you to authorize installation.
+Install version 1.1.0 or later manually once. With **Automatically install updates** enabled, Sparkle checks GitHub Releases in the background on every launch and daily while AI Usage stays open. When an update is ready, choose **Update and Restart** or **Install on Quit**. macOS may ask you to authorize installation.
 
 Enable **Usage alerts at 80%, 90% and 100%** in the gear menu and allow notifications in macOS. AI Usage tracks the active Cursor limit and the five-hour and weekly Codex limits separately. When usage jumps across several thresholds, only the highest one triggers an alert. Notifications are local and off by default.
 

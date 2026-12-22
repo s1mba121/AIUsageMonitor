@@ -211,8 +211,6 @@ struct RootPopover: View {
                 .disabled(alerts.requesting)
             Divider()
             Toggle(localized("updates.auto"), isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic))
-            Button(localized("updates.check")) { updates.check() }
-                .disabled(!updates.canCheck)
             Divider()
             Button(localized("menu.cursor")) {
                 NSWorkspace.shared.open(SourceTab.cursor.dashboard)
