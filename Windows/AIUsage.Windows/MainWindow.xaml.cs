@@ -39,7 +39,12 @@ public partial class MainWindow : Window, IDisposable
         if (smoke) options = options with { Pin = false };
         if (!demo) token = Environment.GetEnvironmentVariable("CURSOR_USAGE_TOKEN");
         InitializeComponent();
-        dock = new(Reveal);
+        dock = new(provider =>
+        {
+            Reveal();
+            var card = provider == TaskbarProviders.Codex ? CodexCard : CursorCard;
+            Dispatcher.InvokeAsync(() => card.BringIntoView(), DispatcherPriority.Loaded);
+        });
         using var resource = Application.GetResourceStream(new Uri("AIUsage.ico", UriKind.Relative))!.Stream;
         using var loaded = new System.Drawing.Icon(resource, 32, 32);
         icon = (System.Drawing.Icon)loaded.Clone();
@@ -115,12 +120,16 @@ public partial class MainWindow : Window, IDisposable
         Pin.Content = T("Show on the taskbar", "Показывать на панели задач");
         Pin.IsChecked = options.Pin;
         Placement.Visibility = options.Pin ? Visibility.Visible : Visibility.Collapsed;
+        ProviderLabel.Text = T("Services", "Сервисы");
+        BothLabel.Text = T("Both", "Оба");
+        ProviderChoice.SelectedIndex = (int)options.Providers;
+        System.Windows.Automation.AutomationProperties.SetName(ProviderChoice, ProviderLabel.Text);
         Embedded.Content = T("Embed directly in Explorer", "Встроить в Проводник");
         Embedded.IsChecked = !options.UseOverlay;
         Manual.Content = T("Choose position manually", "Выбрать положение вручную");
         Manual.IsChecked = options.Position.HasValue;
         BarPosition.Visibility = options.Position.HasValue ? Visibility.Visible : Visibility.Collapsed;
-        BarPosition.Value = options.Position ?? 75;
+        BarPosition.Value = options.Position ?? 0;
         System.Windows.Automation.AutomationProperties.SetName(BarPosition, T("Taskbar position", "Положение на панели задач"));
         Floating.Content = T("Floating widget", "Плавающий виджет");
         Floating.IsChecked = options.Floating;
@@ -132,7 +141,7 @@ public partial class MainWindow : Window, IDisposable
         System.Windows.Automation.AutomationProperties.SetName(Token, T("Cursor access token", "Токен доступа Cursor"));
         Connect.Content = string.IsNullOrWhiteSpace(token) ? T("Connect", "Подключить") : T("Disconnect", "Отключить");
         Token.IsEnabled = string.IsNullOrWhiteSpace(token);
-        About.Text = $"AI Usage  {typeof(App).Assembly.GetName().Version?.ToString(3)}  ·  Windows Preview 4";
+        About.Text = $"AI Usage  {typeof(App).Assembly.GetName().Version?.ToString(3)}  ·  Windows Preview 5";
         Quit.Content = T("Quit", "Выйти");
         menu.Items[0].Text = Title;
         menu.Items[1].Text = T("Settings", "Настройки");
@@ -154,6 +163,7 @@ public partial class MainWindow : Window, IDisposable
             Russian = LanguageChoice.SelectedIndex == 1,
             Seconds = Interval.SelectedIndex switch { 0 => 30, 1 => 60, _ => 300 },
             Pin = Pin.IsChecked == true,
+            Providers = ProviderChoice.SelectedIndex < 0 ? options.Providers : (TaskbarProviders)ProviderChoice.SelectedIndex,
             UseOverlay = Embedded.IsChecked != true,
             Position = Manual.IsChecked == true ? (int)BarPosition.Value : null,
             Floating = Floating.IsChecked == true,
@@ -199,10 +209,18 @@ public partial class MainWindow : Window, IDisposable
     {
         if (disposed) return;
         attached = options.Pin ? dock.Position(options.Position, !options.UseOverlay, options.Russian) : dock.Hide();
-        MeterDetail.Text = dock.Detail;
-        DockStatus.Text = !options.Pin ? T("Available in the system tray.", "Доступно в трее.")
-            : attached ? T("Taskbar bars from left to right · Cursor, Codex 5h, week", "Столбики слева направо · Cursor, Codex 5 ч, неделя")
-            : dock.Detail;
+        MeterDetail.Text = !attached ? dock.Detail : options.Position.HasValue
+            ? T("Manual position", "Положение выбрано вручную")
+            : T("Leftmost free space", "У левого края панели задач");
+        MeterDetail.ToolTip = dock.Detail;
+        DockStatus.Text = options.Providers switch
+        {
+            _ when !options.Pin => T("Available in the system tray.", "Доступно в трее."),
+            _ when !attached => dock.Detail,
+            TaskbarProviders.Cursor => T("Taskbar · Cursor usage", "На панели задач · расход Cursor"),
+            TaskbarProviders.Codex => T("Taskbar · Codex (5h · week)", "На панели задач · Codex (5 ч · неделя)"),
+            _ => T("Taskbar · Cursor and Codex (5h · week)", "На панели задач · Cursor и Codex (5 ч · неделя)")
+        };
     }
 
     private void ShowFloating()
@@ -318,16 +336,17 @@ public partial class MainWindow : Window, IDisposable
             .Where(x => x > now).Min() ?? DateTimeOffset.MaxValue;
         string shortLabel = T("5h", "5 ч"), week = T("week", "нед.");
         var summary = $"Cursor {a.Primary?.Percent ?? "—"}   Codex {shortLabel} {b.Primary?.Percent ?? "—"} / {week} {b.Weekly?.Percent ?? "—"}";
-        tray.Text = (demo ? "Demo · " : "") + summary;
-        var peak = new[] { a.Primary?.Used, b.Primary?.Used, b.Weekly?.Used }.Max();
+        var readout = TaskbarReadout.Create(options.Providers, a, b, options.Russian);
+        tray.Text = (demo ? "Demo · " : "") + readout.Tooltip;
+        var peak = readout.Peak;
         TaskbarItemInfo ??= new TaskbarItemInfo();
-        TaskbarItemInfo.Description = summary;
+        TaskbarItemInfo.Description = readout.Tooltip;
         TaskbarItemInfo.ProgressState = !options.Pin || peak == null ? TaskbarItemProgressState.None
             : peak >= 100 ? TaskbarItemProgressState.Error
             : peak >= 80 ? TaskbarItemProgressState.Paused : TaskbarItemProgressState.Normal;
         TaskbarItemInfo.ProgressValue = Math.Min(1, (peak ?? 0) / 100);
         desktop.Render(a, b, summary);
-        dock.Render(a, b, summary);
+        dock.Render(readout);
         void Alert(int index, string name, Limit? value)
         {
             if (thresholds[index].Crossed(value) && options.Alerts && !demo)

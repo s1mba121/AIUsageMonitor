@@ -25,22 +25,16 @@ public static class TaskbarLayout
 
         var rows = occupied.Where(x => x.End > 0 && x.Start < end && x.End > x.Start)
             .OrderBy(x => x.Start).ToArray();
-        if (rows.Length == 0) return trayStart.HasValue ? last : null;
+        if (rows.Length == 0 && !trayStart.HasValue) return null;
 
-        // Prefer the first open slot after the central group of application buttons.
         int cursor = gap;
-        int? best = null;
         foreach (var item in rows)
         {
-            if (item.Start - gap - cursor >= required)
-            {
-                if (cursor >= width / 2) return cursor;
-                best = item.Start - gap - required;
-            }
+            if (item.Start - gap - cursor >= required) return cursor;
             cursor = Math.Max(cursor, item.End + gap);
+            if (cursor > last) return null;
         }
-        if (cursor > last) return best;
-        return cursor > width / 5 ? cursor : last;
+        return cursor;
     }
 }
 

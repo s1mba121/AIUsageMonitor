@@ -7,32 +7,26 @@ using Screen = System.Windows.Forms.Screen;
 
 namespace AIUsage.Desktop;
 
-internal sealed class TaskbarWidget(Action open) : IDisposable
+internal sealed class TaskbarWidget(Action<TaskbarProviders> open) : IDisposable
 {
     private TaskbarSurface? panel;
     private readonly TaskbarFallback fallback = new();
     private HWND lastBar;
     private bool requestedNative;
-    private Limits cursor = new(null), codex = new(null);
-    private string summary = "";
-    private bool light;
+    private TaskbarArtwork? artwork;
     private sealed record Layout(Rect Frame, List<SpanX> Buttons);
     private Task<Layout>? probe;
     private (nint Handle, int Left, int Right) probeKey;
     private Layout layout = new(Rect.Empty, []);
     private DateTime nextProbe;
-    private const int Width = 44;
-    private const int Height = 26;
 
-    public void Render(Limits cursor, Limits codex, string summary)
+    public void Render(TaskbarReadout readout)
     {
-        this.cursor = cursor;
-        this.codex = codex;
-        this.summary = summary;
-        light = Microsoft.Win32.Registry.GetValue(
+        bool light = Microsoft.Win32.Registry.GetValue(
             @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
             "SystemUsesLightTheme", 1) is 1;
-        if (panel is { IsDisposed: false }) panel.UpdateMeter(cursor, codex, summary, light);
+        if (artwork != null && artwork.Readout == readout && artwork.Light == light) return;
+        artwork = new TaskbarArtwork(readout, light);
     }
 
     private static Layout MeasureBar(nint bar, int left, int right)
@@ -85,6 +79,7 @@ internal sealed class TaskbarWidget(Action open) : IDisposable
     public bool Position(int? percent, bool native, bool ru)
     {
         string T(string en, string russian) => ru ? russian : en;
+        if (artwork == null) return Hide();
         var bar = PInvoke.FindWindow("Shell_TrayWnd", null);
         if (bar == default(HWND) || !PInvoke.IsWindowVisible(bar) || !PInvoke.GetWindowRect(bar, out var rect))
             return Hide(T("Taskbar not found", "Панель задач не найдена"));
@@ -101,7 +96,7 @@ internal sealed class TaskbarWidget(Action open) : IDisposable
             ? PInvoke.GetDpiForWindow(bar) / 96d : 1;
         if (scale <= 0) scale = 1;
         var screen = Screen.FromHandle((nint)bar).Bounds;
-        int w = (int)Math.Ceiling(Width * scale), h = (int)Math.Ceiling(Height * scale);
+        int w = (int)Math.Ceiling(artwork.Width * scale), h = (int)Math.Ceiling(TaskbarArtwork.Height * scale);
         Probe((nint)bar, rect.left, rect.right);
         var frame = layout.Frame;
         bool measured = !frame.IsEmpty && frame.Height >= h && frame.Top >= rect.top && frame.Bottom <= rect.bottom;
@@ -129,7 +124,7 @@ internal sealed class TaskbarWidget(Action open) : IDisposable
         {
             string mode = native ? T("Explorer", "Проводник")
                 : fallback.Active ? T("Auto overlay", "Авто · поверх панели") : T("Overlay", "Поверх панели");
-            var issue = PlaceWindow(bar, native, rect.left + x.Value, y.Value, w, h, ru, out var actual);
+            var issue = PlaceWindow(bar, native, rect.left + x.Value, y.Value, w, h, artwork, ru, out var actual);
             fallback.Observe(issue == null, native);
             Detail = $"{mode} · {actual} · {issue ?? T("drawn", "отрисовано")}";
             return issue == null;
@@ -159,7 +154,7 @@ internal sealed class TaskbarWidget(Action open) : IDisposable
         if (desired != original) PInvoke.SetWindowLong(hwnd, standard, desired);
     }
 
-    private string? PlaceWindow(HWND bar, bool native, int x, int y, int w, int h, bool ru, out string actual)
+    private string? PlaceWindow(HWND bar, bool native, int x, int y, int w, int h, TaskbarArtwork art, bool ru, out string actual)
     {
         actual = "—";
         if (panel is { IsDisposed: true } || (panel != null && embedded != native)) Release();
@@ -171,8 +166,8 @@ internal sealed class TaskbarWidget(Action open) : IDisposable
                 Bounds = new System.Drawing.Rectangle(x, y, w, h),
                 TopMost = !native
             };
-            panel.UpdateMeter(cursor, codex, summary, light);
         }
+        panel.UpdateMeter(art);
         bool first = !panel.Visible;
         if (first) panel.Show();
         var hwnd = new HWND(panel.Handle);

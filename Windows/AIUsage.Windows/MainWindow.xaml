@@ -47,10 +47,35 @@
                             </DockPanel>
                             <CheckBox x:Name="Pin" Margin="0,14,0,0" Click="OptionsChanged"/>
                             <StackPanel x:Name="Placement" Margin="22,0,0,6">
+                                <DockPanel Margin="0,6,0,6">
+                                    <ComboBox x:Name="ProviderChoice" DockPanel.Dock="Right" MinWidth="157"
+                                              SelectionChanged="OptionsChanged">
+                                        <ComboBoxItem>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource CursorIcon}" Width="16" Height="16" Stretch="Uniform" Fill="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                                <Path Data="{StaticResource CodexIcon}" Width="16" Height="16" Stretch="Uniform" Margin="6,0,8,0" Fill="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                                <TextBlock x:Name="BothLabel"/>
+                                            </StackPanel>
+                                        </ComboBoxItem>
+                                        <ComboBoxItem>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource CursorIcon}" Width="16" Height="16" Stretch="Uniform" Margin="0,0,8,0" Fill="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                                <TextBlock Text="Cursor"/>
+                                            </StackPanel>
+                                        </ComboBoxItem>
+                                        <ComboBoxItem>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource CodexIcon}" Width="16" Height="16" Stretch="Uniform" Margin="0,0,8,0" Fill="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                                <TextBlock Text="Codex"/>
+                                            </StackPanel>
+                                        </ComboBoxItem>
+                                    </ComboBox>
+                                    <TextBlock x:Name="ProviderLabel" VerticalAlignment="Center"/>
+                                </DockPanel>
                                 <TextBlock x:Name="MeterDetail" Style="{StaticResource Muted}" Margin="0,2,0,6"/>
                                 <CheckBox x:Name="Embedded" Click="OptionsChanged"/>
                                 <CheckBox x:Name="Manual" Click="OptionsChanged"/>
-                                <Slider x:Name="BarPosition" Minimum="0" Maximum="100" Value="75"
+                                <Slider x:Name="BarPosition" Minimum="0" Maximum="100" Value="0"
                                         ValueChanged="MoveMeter" Margin="0,6,0,6"/>
                             </StackPanel>
                             <CheckBox x:Name="Floating" Click="OptionsChanged"/>

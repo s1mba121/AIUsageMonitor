@@ -43,21 +43,43 @@ Check(aggregate.Count == 11 && aggregate.Cost == .75 && aggregate.Models.Length 
 var alert = new Threshold();
 Check(!alert.Crossed(new(70, now)) && alert.Crossed(new(80, now)) && !alert.Crossed(new(85, now)) &&
     alert.Crossed(new(100, now)) && !alert.Crossed(new(100, now.AddDays(1))), "Threshold crossings per window");
-Check(TaskbarLayout.Place(1200, 180, 10, [new(0, 200), new(430, 800), new(1060, 1200)]) == 810, "Next to centered application buttons");
+Check(TaskbarLayout.Place(1200, 180, 10, [new(0, 200), new(430, 800), new(1060, 1200)]) == 210, "Leftmost free gap after Windows widgets");
 Check(TaskbarLayout.Place(800, 200, 10, [new(0, 430), new(410, 600), new(750, 800)]) == null, "No overlap when crowded");
 Check(TaskbarLayout.Place(800, 200, 10, []) == null, "Unknown shell layout fails closed");
-Check(TaskbarLayout.Place(1200, 44, 5, [], trayStart: 990) == 941, "Missing automation data uses tray edge");
-Check(TaskbarLayout.Place(1200, 44, 5, [new(400, 900)], trayStart: 990) == 905, "Fits compact gap");
+Check(TaskbarLayout.Place(1200, 44, 5, [], trayStart: 990) == 5, "Start at left when only tray is known");
+Check(TaskbarLayout.Place(1200, 44, 5, [new(400, 900)], trayStart: 990) == 5, "Prefer left edge to gap on right");
 Check(TaskbarLayout.Place(1200, 44, 5, [new(0, 980)], trayStart: 990) == null, "Protect tray");
 Check(TaskbarLayout.Place(1200, 44, 5, [new(0, 1200)], 100, 990) == 941, "Manual override");
 Check(TaskbarLayout.Place(1200, 44, 5, [], 0, 990) == 5, "Manual left edge");
-Check(TaskbarLayout.Place(1800, 66, 8, [new(600, 1350)], trayStart: 1500) == 1358, "150 percent DPI");
+Check(TaskbarLayout.Place(1800, 66, 8, [new(600, 1350)], trayStart: 1500) == 8, "150 percent DPI");
 Check(TaskbarLayout.VerticalPosition(1032, 1082, 0, 1080, 26) == 1043, "Taskbar border extends below desktop");
 Check(TaskbarLayout.VerticalPosition(-2, 48, 0, 1080, 26) == 11, "Top edge extends beyond desktop");
 Check(TaskbarLayout.VerticalPosition(1078, 1126, 0, 1080, 26) == null, "Auto-hidden taskbar");
 Check(TaskbarLayout.VerticalPosition(-60, 2, -1440, 0, 33) == -47, "Scaled taskbar on negative coordinates");
-Check(TaskbarLayout.Place(1920, 44, 5, [new(791, 1137)], trayStart: 1600) == 1142 &&
+Check(TaskbarLayout.Place(1920, 183, 5, [new(791, 1137)], trayStart: 1600) == 5 &&
     TaskbarLayout.VerticalPosition(1032, 1080, 0, 1080, 26) == 1043, "1920x1080 demo taskbar location");
+Check(TaskbarLayout.Place(1920, 183, 5, [new(0, 50), new(50, 106), new(120, 330)], trayStart: 1600) == 335,
+    "Skip left-aligned Start and system buttons");
+Check(TaskbarLayout.Place(1920, 183, 5, [new(0, 100), new(293, 1100)], trayStart: 1600) == 105,
+    "Exact fit between left-aligned buttons");
+var cursorDemo = new Limits(new(42.6, null));
+var codexDemo = new Limits(new(64, null), new(32, null));
+var both = TaskbarReadout.Create(TaskbarProviders.Both, cursorDemo, codexDemo, true);
+Check(both.CursorText == "42,6%" && both.CodexText == "64% · 32%" && both.Peak == 64, "Russian macOS menu format");
+var justCursor = TaskbarReadout.Create(TaskbarProviders.Cursor, cursorDemo, codexDemo, false);
+Check(justCursor.CursorText == "42.6%" && justCursor.CodexText == null && !justCursor.Tooltip.Contains("Codex")
+    && justCursor.Peak == 42.6, "Cursor only");
+var justCodex = TaskbarReadout.Create(TaskbarProviders.Codex, new(new(92, null)), codexDemo, true);
+Check(justCodex.CursorText == null && justCodex.CodexText == "64% · 32%" && !justCodex.Tooltip.Contains("Cursor")
+    && justCodex.Peak == 64, "Codex only");
+Check(TaskbarReadout.Create(TaskbarProviders.Both, new(null), new(null), true) is { CursorText: "—", CodexText: "—", Peak: null },
+    "Missing values keep selected providers visible");
+Check(TaskbarReadout.Create(TaskbarProviders.Both, new(new(0, null)), new(null, new(7.7, null)), false)
+    is { CursorText: "0.0%", CodexText: "wk 8%" }, "Weekly-only plan and zero Cursor usage");
+Check(TaskbarReadout.Create(TaskbarProviders.Codex, cursorDemo, new(null, new(32, null)), true).CodexText == "нед 32%",
+    "Weekly-only Russian label");
+Check(TaskbarReadout.Create(TaskbarProviders.Codex, cursorDemo, new(new(100, null)), true).CodexText == "100%",
+    "Short window without weekly quota");
 var fallback = new TaskbarFallback();
 fallback.Observe(false, true);
 fallback.Observe(false, true);

@@ -5,7 +5,8 @@ namespace AIUsage.Desktop;
 
 internal sealed record Options(bool Russian, int Seconds, int Days, bool Pin, bool Floating, bool Alerts)
 {
-    public bool UseOverlay { get; init; }
+    public TaskbarProviders Providers { get; init; } = TaskbarProviders.Both;
+    public bool UseOverlay { get; init; } = true;
     public int? Position { get; init; }
 
     private static readonly string PathName = Path.Combine(Environment.GetFolderPath(
@@ -18,7 +19,8 @@ internal sealed record Options(bool Russian, int Seconds, int Days, bool Pin, bo
             try
             {
                 var value = JsonSerializer.Deserialize<Options>(File.ReadAllText(PathName));
-                if (value is { Seconds: 30 or 60 or 300, Days: 7 or 30 }) return value;
+                if (value is { Seconds: 30 or 60 or 300, Days: 7 or 30 })
+                    return Enum.IsDefined(value.Providers) ? value : value with { Providers = TaskbarProviders.Both };
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
         }
