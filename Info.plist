@@ -6,6 +6,8 @@
 	<string>ru</string>
 	<key>CFBundleExecutable</key>
 	<string>AIUsage</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon.icns</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.s1mba.aiusage</string>
 	<key>CFBundleInfoDictionaryVersion</key>

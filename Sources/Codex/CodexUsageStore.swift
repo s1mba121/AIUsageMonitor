@@ -92,11 +92,11 @@ final class CodexUsageStore: ObservableObject {
                     self.snapshot = fresh
                 }
                 self.warningMessage = nil
-                self.errorMessage = nil
+                self.errorMessage = self.snapshot == nil ? "Нет данных. Войдите в Codex и отправьте первый запрос." : nil
             } catch {
                 let message = error.localizedDescription
                 if self.snapshot != nil {
-                    self.warningMessage = "API Codex недоступен — показаны локальные данные. \(message)"
+                    self.warningMessage = "Не удалось обновить лимиты Codex. \(message)"
                 } else {
                     self.errorMessage = message
                     self.warningMessage = nil

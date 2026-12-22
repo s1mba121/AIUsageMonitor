@@ -21,6 +21,9 @@ swiftc -O -parse-as-library \
   -framework ServiceManagement \
   -lsqlite3
 
+swiftc -target "${ARCH}-apple-macos14.0" Sources/AppIcon.swift Tools/RenderIcon.swift -o build/render-icon
+build/render-icon "$APP/Contents/Resources/AppIcon.icns"
+
 cp Info.plist "$APP/Contents/Info.plist"
 codesign --force --sign - "$APP" >/dev/null 2>&1 || true
 

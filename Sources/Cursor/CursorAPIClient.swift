@@ -13,7 +13,7 @@ enum CursorAPIError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unauthorized:
-            return "Токен Cursor истёк. Пробую обновить…"
+            return "Войдите в Cursor заново и повторите попытку."
         case .http(let code, let body):
             return "Cursor API вернул HTTP \(code): \(body.prefix(180))"
         case .badResponse:
@@ -72,19 +72,17 @@ struct CursorAPIClient {
         let periodStart = Self.date(fromMillis: period.string("billingCycleStart"))
             ?? Self.isoDate(sand.string("currentPeriodStart"))
             ?? now.addingTimeInterval(-7 * 24 * 3600)
-        let resetAt = Self.isoDate(sand.string("nextResetTimestampUtc"))
-            ?? Self.date(fromMillis: period.string("billingCycleEnd"))
-            ?? now.addingTimeInterval(7 * 24 * 3600)
-
-        let percent = sand.double("usagePercent")
-            ?? period.dictionary("planUsage")?.double("totalPercentUsed")
-            ?? 0
+        let grokPercent = sand.double("usagePercent")
+        let percent = grokPercent ?? period.dictionary("planUsage")?.double("totalPercentUsed")
+        let resetAt = grokPercent != nil
+            ? Self.isoDate(sand.string("nextResetTimestampUtc"))
+            : Self.date(fromMillis: period.string("billingCycleEnd"))
 
         let planName = sand.string("cursorPlanName")
             ?? plan.dictionary("planInfo")?.string("planName")
             ?? "Cursor"
 
-        let weeklyEnd = min(resetAt, now)
+        let weeklyEnd = min(resetAt ?? now, now)
         let weeklyStart = min(periodStart, weeklyEnd)
         let monthlyStart = now.addingTimeInterval(-30 * 24 * 3600)
 
@@ -138,8 +136,9 @@ struct CursorAPIClient {
             monthly: monthly,
             prepaidCents: prepaid,
             onDemandSpentCents: onDemand,
-            hasAvailableUsage: sand.bool("hasAvailableUsage") ?? true,
-            updatedAt: now
+            hasAvailableUsage: grokPercent == nil || (sand.bool("hasAvailableUsage") ?? true),
+            updatedAt: now,
+            isGrokPool: grokPercent != nil
         )
     }
 

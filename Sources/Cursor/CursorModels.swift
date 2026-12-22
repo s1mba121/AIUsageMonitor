@@ -39,9 +39,9 @@ struct CursorPeriodUsage {
 }
 
 struct CursorSnapshot {
-    let percent: Double
+    let percent: Double?
     let periodStart: Date
-    let resetAt: Date
+    let resetAt: Date?
     let planName: String
     let email: String
     let weekly: CursorPeriodUsage
@@ -50,6 +50,14 @@ struct CursorSnapshot {
     let onDemandSpentCents: Double
     let hasAvailableUsage: Bool
     let updatedAt: Date
+    var isGrokPool = true
+
+    var limitTitle: String { isGrokPool ? "Недельный пул Grok" : "Лимит тарифа Cursor" }
+
+    func effectivePercent(now: Date) -> Double? {
+        if let resetAt, resetAt <= now { return nil }
+        return percent
+    }
 
     func period(_ kind: CursorPeriod) -> CursorPeriodUsage {
         switch kind {
