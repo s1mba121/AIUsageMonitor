@@ -108,6 +108,11 @@ try
         """ + "\n{");
     File.SetLastWriteTimeUtc(file, now.UtcDateTime);
     Check(Read().Totals?.Count == 25 && Read(30).Totals?.Count == 33 && Read().Limits.Primary?.Used == 41, "Local windows and cached periods");
+    var daily = Read().Totals!.Daily;
+    Check(daily.Length == 7 && daily.Sum(x => x.Tokens) == 25 &&
+        daily.Single(x => x.Tokens == 25).Date == DateOnly.FromDateTime(now.AddMinutes(-1).LocalDateTime) &&
+        daily[0].Date == DateOnly.FromDateTime(now.LocalDateTime.AddDays(-6)), "Daily history includes empty local dates");
+    Check(Read(30).Totals!.Daily.Sum(x => x.Tokens) == 33, "Thirty-day activity matches the model totals");
     File.AppendAllText(file, "\"type\":\"token_usage_record\",\"timestamp\":\"2027-01-15T07:59:10Z\",\"payload\":{\"usage\":{\"total_tokens\":100}}}\n");
     File.SetLastWriteTimeUtc(file, now.UtcDateTime);
     Check(Read().Totals?.Count == 125 && Read().Totals?.Models.Single().Model == "demo", "Partial line resumed once");
@@ -135,14 +140,24 @@ Check((await api.ReadAsync(null, 7, default)).Status == Status.Disconnected, "Cu
 var cursor = await api.ReadAsync("fixture", 7, default);
 Check(cursor.Limits.Primary?.Used == 38 && cursor.Totals?.Requests == 9 && cursor.Totals.Count == 55,
     "Cursor period fallback, totals and request count");
+var liveUsage = new Usage(codex, null, Status.Live, now);
+var cached = liveUsage.OnRefresh(Usage.Missing(Status.Failed), now.AddSeconds(5));
+Check(cached.Status == Status.Cached && cached.Observed == now, "Network failure preserves the original observation time");
+Check(cached.OnRefresh(Usage.Missing(Status.Failed), now.AddHours(1)).Limits.Empty, "Never keep expired limits");
+Check(cached.OnRefresh(Usage.Missing(Status.Unauthorized), now).Limits.Empty, "Never keep rejected account data");
+using var denied = new HttpClient(new CursorFixture(System.Net.HttpStatusCode.Unauthorized));
+Check((await new CursorClient(denied).ReadAsync("fixture", 7, default)).Status == Status.Unauthorized, "Rejected token");
+using var offline = new HttpClient(new CursorFixture(System.Net.HttpStatusCode.ServiceUnavailable));
+Check((await new CursorClient(offline).ReadAsync("fixture", 7, default)).Status == Status.Failed, "Service unavailable");
 Console.WriteLine($"{tests} checks passed");
 
-sealed class CursorFixture : HttpMessageHandler
+sealed class CursorFixture(System.Net.HttpStatusCode? failure = null) : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
     {
         if (request.RequestUri?.Host != "api2.cursor.sh" || request.Headers.Authorization?.Parameter != "fixture")
             throw new Exception("Unexpected destination or authorization");
+        if (failure.HasValue) return Task.FromResult(new HttpResponseMessage(failure.Value));
         var data = request.RequestUri.Segments.Last() switch
         {
             "GetCurrentPeriodUsage" => """{"planUsage":{"totalPercentUsed":38}}""",

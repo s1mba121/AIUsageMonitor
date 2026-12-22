@@ -21,15 +21,24 @@ public record Limits(Limit? Primary, Limit? Weekly = null, string? Plan = null, 
 }
 
 public record Tokens(string Model, long Count);
+public record ActivityDay(DateOnly Date, long Tokens);
 public record Totals(Tokens[] Models, long? Requests = null, double? Cost = null, long? Reported = null)
 {
+    public ActivityDay[] Daily { get; init; } = [];
     public long Count => Reported ?? Models.Sum(x => x.Count);
 }
 
-public enum Status { Loading, Live, Local, Disconnected, Failed, Demo }
+public enum Status { Loading, Live, Local, Disconnected, Failed, Demo, Unauthorized, Cached }
 public record Usage(Limits Limits, Totals? Totals, Status Status, DateTimeOffset? Observed = null)
 {
     public static Usage Missing(Status reason) => new(new(null), null, reason);
+    public Usage OnRefresh(Usage next, DateTimeOffset now)
+    {
+        if (next.Status != Status.Failed || Observed == null || Visible(now).Empty ||
+            Status is not (Status.Live or Status.Cached)) return next;
+        return this with { Status = Status.Cached };
+    }
+
     public Limits Visible(DateTimeOffset now) =>
         Observed is { } time && time <= now.AddHours(-1) ? new(null) : Limits.Current(now);
 }

@@ -33,22 +33,39 @@ public sealed class Sessions(string home)
                 cancel.ThrowIfCancellationRequested();
                 try
                 {
-                    if (file.LastWriteTimeUtc < now.UtcDateTime.AddDays(-30)) continue;
+                    if (file.LastWriteTimeUtc < now.UtcDateTime.AddDays(-31)) continue;
                     active.Add(file.FullName);
                     if (!logs.TryGetValue(file.FullName, out var log) || file.Length < log.Size ||
                         (file.Length == log.Size && file.LastWriteTimeUtc != log.Modified))
                         logs[file.FullName] = log = new Log();
                     if (file.Length != log.Size)
-                        ReadChanges(file, log, now.AddDays(-30), cancel);
+                        ReadChanges(file, log, now.AddDays(-31), cancel);
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             }
         }
         foreach (var removed in logs.Keys.Except(active).ToArray()) logs.Remove(removed);
         var latest = logs.Values.OrderByDescending(x => x.Observed).FirstOrDefault();
-        var models = Parse.Group(logs.Values.SelectMany(x => x.Entries)
-            .Where(x => x.Date >= now.AddDays(-days) && x.Date <= now).Select(x => x.Tokens));
-        return new(latest?.Limits ?? new(null), models.Length == 0 ? null : new(models),
+        var start = now.ToLocalTime().Date.AddDays(1 - days);
+        var daily = new long[days];
+        var items = new List<Tokens>();
+        foreach (var log in logs.Values)
+        {
+            cancel.ThrowIfCancellationRequested();
+            foreach (var entry in log.Entries)
+            {
+                if (entry.Date > now) continue;
+                int index = (entry.Date.ToLocalTime().Date - start).Days;
+                if (index < 0 || index >= days) continue;
+                daily[index] += entry.Tokens.Count;
+                items.Add(entry.Tokens);
+            }
+        }
+        var totals = items.Count == 0 ? null : new Totals(Parse.Group(items))
+        {
+            Daily = daily.Select((count, i) => new ActivityDay(DateOnly.FromDateTime(start.AddDays(i)), count)).ToArray()
+        };
+        return new(latest?.Limits ?? new(null), totals,
             logs.Count > 0 ? Status.Local : Status.Disconnected, latest?.Observed);
     }
 
