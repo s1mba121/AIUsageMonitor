@@ -116,7 +116,7 @@ public partial class MainWindow : Window, IDisposable
         Pin.IsChecked = options.Pin;
         Placement.Visibility = options.Pin ? Visibility.Visible : Visibility.Collapsed;
         Embedded.Content = T("Embed directly in Explorer", "Встроить в Проводник");
-        Embedded.IsChecked = options.Embedded;
+        Embedded.IsChecked = !options.UseOverlay;
         Manual.Content = T("Choose position manually", "Выбрать положение вручную");
         Manual.IsChecked = options.Position.HasValue;
         BarPosition.Visibility = options.Position.HasValue ? Visibility.Visible : Visibility.Collapsed;
@@ -154,7 +154,7 @@ public partial class MainWindow : Window, IDisposable
             Russian = LanguageChoice.SelectedIndex == 1,
             Seconds = Interval.SelectedIndex switch { 0 => 30, 1 => 60, _ => 300 },
             Pin = Pin.IsChecked == true,
-            Embedded = Embedded.IsChecked == true,
+            UseOverlay = Embedded.IsChecked != true,
             Position = Manual.IsChecked == true ? (int)BarPosition.Value : null,
             Floating = Floating.IsChecked == true,
             Alerts = Alerts.IsChecked == true
@@ -198,7 +198,7 @@ public partial class MainWindow : Window, IDisposable
     private void PositionMeter()
     {
         if (disposed) return;
-        attached = options.Pin ? dock.Position(options.Position, options.Embedded, options.Russian) : dock.Hide();
+        attached = options.Pin ? dock.Position(options.Position, !options.UseOverlay, options.Russian) : dock.Hide();
         MeterDetail.Text = dock.Detail;
         DockStatus.Text = !options.Pin ? T("Available in the system tray.", "Доступно в трее.")
             : attached ? T("Taskbar bars from left to right · Cursor, Codex 5h, week", "Столбики слева направо · Cursor, Codex 5 ч, неделя")

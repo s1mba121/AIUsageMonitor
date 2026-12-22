@@ -17,9 +17,10 @@ internal sealed class TaskbarWidget(Action open) : IDisposable
     };
     private readonly Grid surface = new() { Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand };
     private Window? panel;
-    private Task<List<SpanX>>? probe;
+    private sealed record Layout(Rect Frame, List<SpanX> Buttons);
+    private Task<Layout>? probe;
     private (nint Handle, int Left, int Right) probeKey;
-    private List<SpanX> buttons = [];
+    private Layout layout = new(Rect.Empty, []);
     private DateTime nextProbe;
     private const int Width = 44;
     private const int Height = 26;
@@ -46,12 +47,16 @@ internal sealed class TaskbarWidget(Action open) : IDisposable
         }
     }
 
-    private static List<SpanX> Occupied(nint bar, int left, int right)
+    private static Layout MeasureBar(nint bar, int left, int right)
     {
         var result = new List<SpanX>();
+        var frame = Rect.Empty;
         try
         {
             var root = AutomationElement.FromHandle(bar);
+            var frameElement = root.FindFirst(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.AutomationIdProperty, "TaskbarFrame"));
+            if (frameElement != null) frame = frameElement.Current.BoundingRectangle;
             var controls = root.FindAll(TreeScope.Descendants, new OrCondition(
                 new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
                 new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem),
@@ -67,7 +72,7 @@ internal sealed class TaskbarWidget(Action open) : IDisposable
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException
             or ElementNotAvailableException or ArgumentException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
         { }
-        return result;
+        return new(frame, result);
     }
 
     // UI Automation can block while Explorer rebuilds the taskbar. Never block the UI thread on it.
@@ -76,17 +81,17 @@ internal sealed class TaskbarWidget(Action open) : IDisposable
         var key = (handle, left, right);
         if (probe is { IsCompleted: true })
         {
-            if (probeKey == key && probe.IsCompletedSuccessfully) buttons = probe.Result;
+            if (probeKey == key && probe.IsCompletedSuccessfully) layout = probe.Result;
             probe = null;
         }
-        if (probeKey != key) buttons = [];
+        if (probeKey != key) layout = new(Rect.Empty, []);
         if (probe != null || (probeKey == key && DateTime.UtcNow < nextProbe)) return;
         probeKey = key;
         nextProbe = DateTime.UtcNow.AddSeconds(3);
-        probe = Task.Run(() => Occupied(handle, left, right));
+        probe = Task.Run(() => MeasureBar(handle, left, right));
     }
 
-    private HwndSource? child;
+    private bool embedded;
     public string Detail { get; private set; } = "";
 
     public bool Position(int? percent, bool native, bool ru)
@@ -101,7 +106,12 @@ internal sealed class TaskbarWidget(Action open) : IDisposable
         if (scale <= 0) scale = 1;
         var screen = Screen.FromHandle((nint)bar).Bounds;
         int w = (int)Math.Ceiling(Width * scale), h = (int)Math.Ceiling(Height * scale);
-        var y = TaskbarLayout.VerticalPosition(rect.top, rect.bottom, screen.Top, screen.Bottom, h);
+        Probe((nint)bar, rect.left, rect.right);
+        var frame = layout.Frame;
+        bool measured = !frame.IsEmpty && frame.Height >= h && frame.Top >= rect.top && frame.Bottom <= rect.bottom;
+        int top = measured ? (int)Math.Round(frame.Top) : rect.top;
+        int bottom = measured ? (int)Math.Round(frame.Bottom) : rect.bottom;
+        var y = TaskbarLayout.VerticalPosition(top, bottom, screen.Top, screen.Bottom, h);
         string info = $"{width}×{height} · {scale:P0}";
         if (height >= width || y == null)
             return Hide(T("Taskbar hidden or too small", "Панель скрыта или слишком мала") + $" · {info} · Y {rect.top}–{rect.bottom}");
@@ -116,8 +126,7 @@ internal sealed class TaskbarWidget(Action open) : IDisposable
         var tray = PInvoke.FindWindowEx(bar, default(HWND), "TrayNotifyWnd", null);
         int right = tray != default(HWND) && PInvoke.GetWindowRect(tray, out var area) && area.left > rect.left + width / 2
             ? Math.Min(width, area.left - rect.left) : width - (int)(250 * scale);
-        if (percent == null) Probe((nint)bar, rect.left, rect.right);
-        var x = TaskbarLayout.Place(width, w, (int)Math.Ceiling(5 * scale), buttons, percent, right);
+        var x = TaskbarLayout.Place(width, w, (int)Math.Ceiling(5 * scale), layout.Buttons, percent, right);
         if (x == null) return Hide(T("Choose a position manually", "Выберите положение вручную") + $" · {info}");
 
         try
@@ -127,10 +136,8 @@ internal sealed class TaskbarWidget(Action open) : IDisposable
                 surface.Children.Add(graph);
                 surface.MouseLeftButtonUp += Open;
             }
-            bool placed = native
-                ? Embed(bar, x.Value, y.Value - rect.top, w, h)
-                : Overlay(rect.left + x.Value, y.Value, w, h, scale);
-            if (!placed) return Hide(T("Placement failed", "Ошибка размещения") + $" · {info}");
+            var failure = PlaceWindow(bar, native, rect.left + x.Value, y.Value, w, h, scale);
+            if (failure != null) return Hide($"{failure} · {info}");
             Detail = (native ? T("Embedded", "Встроен") : T("Overlay", "Поверх панели"))
                 + $" · X {rect.left + x.Value}, Y {y.Value} · {info}";
             return true;
@@ -142,73 +149,96 @@ internal sealed class TaskbarWidget(Action open) : IDisposable
         }
     }
 
-    private const SET_WINDOW_POS_FLAGS Show = SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW;
-
-    private bool Embed(HWND bar, int x, int y, int w, int h)
+    private static void ConfigureHandle(HWND hwnd, bool native)
     {
-        panel?.Close();
-        if (child == null || child.IsDisposed || PInvoke.GetParent(new HWND(child.Handle)) != bar)
-        {
-            ReleaseChild();
-            var args = new HwndSourceParameters("AI Usage Meter", w, h)
-            {
-                ParentWindow = (nint)bar,
-                WindowStyle = 0x40000000 // WS_CHILD
-            };
-            child = new HwndSource(args);
-            child.CompositionTarget.BackgroundColor = Color.FromRgb(32, 34, 38);
-            child.RootVisual = surface;
-        }
-        return (bool)PInvoke.SetWindowPos(new HWND(child.Handle), default, x, y, w, h, Show);
+        const int noActivate = 0x08000000;
+        const int child = 0x40000000;
+        const int popup = int.MinValue;
+        const WINDOW_LONG_PTR_INDEX extended = WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE;
+        const WINDOW_LONG_PTR_INDEX standard = WINDOW_LONG_PTR_INDEX.GWL_STYLE;
+
+        int ex = PInvoke.GetWindowLong(hwnd, extended);
+        if ((ex & noActivate) == 0) PInvoke.SetWindowLong(hwnd, extended, ex | noActivate);
+        if (!native) return;
+        int original = PInvoke.GetWindowLong(hwnd, standard);
+        int desired = (original & ~popup) | child;
+        if (desired != original) PInvoke.SetWindowLong(hwnd, standard, desired);
     }
 
-    private void ReleaseChild()
+    private Window CreatePanel(bool native, double left, double top)
     {
-        if (child is { IsDisposed: false })
+        var window = new Window
         {
-            child.RootVisual = null;
-            child.Dispose();
-        }
-        child = null;
+            Title = "AI Usage Meter", Content = surface, Width = Width, Height = Height,
+            WindowStyle = WindowStyle.None, ShowInTaskbar = false, ResizeMode = ResizeMode.NoResize,
+            ShowActivated = false, Focusable = false, Topmost = !native, AllowsTransparency = true,
+            Background = Brushes.Transparent, Left = left, Top = top
+        };
+        window.SourceInitialized += (_, _) =>
+        {
+            ConfigureHandle(new HWND(new WindowInteropHelper(window).Handle), native);
+            if (PresentationSource.FromVisual(window) is HwndSource source)
+                source.CompositionTarget.RenderMode = RenderMode.SoftwareOnly;
+        };
+        window.Closed += (_, _) =>
+        {
+            window.Content = null;
+            if (panel == window) panel = null;
+        };
+        return window;
     }
 
-    private bool Overlay(int x, int y, int w, int h, double scale)
+    private string? PlaceWindow(HWND bar, bool native, int x, int y, int w, int h, double scale)
     {
-        ReleaseChild();
-        if (panel == null)
+        if (panel != null && embedded != native) panel.Close();
+        embedded = native;
+        panel ??= CreatePanel(native, x / scale, y / scale);
+        var helper = new WindowInteropHelper(panel);
+        var hwnd = new HWND(helper.EnsureHandle());
+        if (!PInvoke.IsWindow(hwnd)) return "HWND";
+
+        var point = new System.Drawing.Point(x, y);
+        if (native)
         {
-            panel = new Window
+            if (!PInvoke.ScreenToClient(bar, ref point)) return Error("ScreenToClient");
+            if (PInvoke.GetParent(hwnd) != bar)
             {
-                Title = "AI Usage Meter", Content = surface, Width = Width, Height = Height,
-                WindowStyle = WindowStyle.None, ShowInTaskbar = false, ResizeMode = ResizeMode.NoResize,
-                ShowActivated = false, Focusable = false, Topmost = true, AllowsTransparency = true,
-                Background = Brushes.Transparent, Left = x / scale, Top = y / scale
-            };
-            panel.SourceInitialized += (sender, _) =>
-            {
-                if (PresentationSource.FromVisual((Window)sender!) is HwndSource source)
-                    source.CompositionTarget.RenderMode = RenderMode.SoftwareOnly;
-            };
-            panel.Closed += (sender, _) => { ((Window)sender!).Content = null; panel = null; };
+                ConfigureHandle(hwnd, true);
+                PInvoke.SetParent(hwnd, bar);
+                var error = Error("SetParent");
+                if (PInvoke.GetParent(hwnd) != bar) return error;
+            }
         }
-        if (!panel.IsVisible) panel.Show();
-        var handle = new HWND(new WindowInteropHelper(panel).Handle);
-        return (bool)PInvoke.SetWindowPos(handle, new HWND((nint)(-1)), x, y, w, h, Show);
+
+        if (!panel.IsVisible)
+        {
+            panel.Show();
+            ConfigureHandle(hwnd, native);
+            panel.UpdateLayout();
+        }
+        // Keep the meter above Explorer's XAML surface without covering other taskbar buttons.
+        HWND order = native ? default : new HWND((nint)(-1));
+        const SET_WINDOW_POS_FLAGS flags = SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE |
+            SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW | SET_WINDOW_POS_FLAGS.SWP_ASYNCWINDOWPOS;
+        if (!PInvoke.SetWindowPos(hwnd, order, point.X, point.Y, w, h, flags)) return Error("SetWindowPos");
+        if (native && PInvoke.GetParent(hwnd) != bar) return "GetParent";
+        return null;
     }
+
+    private static string Error(string operation) =>
+        $"{operation} · Win32 {System.Runtime.InteropServices.Marshal.GetLastPInvokeError()}";
 
     private void Open(object sender, System.Windows.Input.MouseButtonEventArgs e) => open();
 
     public bool Hide(string detail = "")
     {
         Detail = detail;
-        ReleaseChild();
         if (panel?.IsVisible == true) panel.Hide();
         return false;
     }
 
     public void Dispose()
     {
-        ReleaseChild();
         panel?.Close();
     }
 }
