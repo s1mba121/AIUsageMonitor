@@ -1,99 +1,108 @@
-# AI Usage
+<p align="center">
+  <img src="docs/images/icon.png" width="96" height="96" alt="">
+</p>
 
-Одно приложение для строки меню macOS, которое объединяет **Cursor Usage** и **Codex Usage**.
-Старые приложения и их исходники остаются на месте — это отдельное, новое приложение.
+<h1 align="center">AI Usage</h1>
 
-## Что умеет
+<p align="center">
+  Cursor and Codex limits, reset times and token usage in the macOS menu bar.
+</p>
 
-- **Две вкладки в одном поповере** — `Cursor` и `Codex`. Выберите приложение по значку в верхней части окна. В строке меню значки монохромные и меняют цвет вместе с оформлением macOS.
-- **Гибкая строка меню** (шестерёнка → «В строке меню»):
-  - `Cursor` — только индикатор Cursor / Grok: `42.1%`.
-  - `Codex` — только индикатор Codex: `66% · 10%` (5 часов · неделя).
-  - `Оба` (по умолчанию) — два отдельных индикатора рядом. Клик по индикатору Cursor открывает поповер сразу на вкладке Cursor, клик по индикатору Codex — на вкладке Codex.
-- Если убрать один из индикаторов из строки меню (Cmd-перетаскивание), приложение автоматически переключится на оставшийся.
-- **Вкладка Cursor / Grok** — недельный пул Grok, сброс, токены Cursor за текущий цикл или 30 дней, запросы, оценка стоимости и разбивка по моделям.
-- **Вкладка ChatGPT Codex** — лимит 5 часов, недельный лимит, кредиты, токены Codex за 5 часов / 7 / 30 дней, запросы, модели и активность за 14 дней.
-- Общее для обоих источников обновление: 30 секунд / 1 минута / 5 минут.
-- Автозапуск при входе (для нового приложения).
-- Ссылки на кабинет Cursor и лимиты ChatGPT, выход — в меню шестерёнки.
+<p align="center">
+  <strong>English</strong> · <a href="README.ru.md">Русский</a>
+</p>
 
-## Как читать сводку
+<p align="center">
+  <img src="docs/images/en-menu.png" width="180" alt="Menu bar showing Cursor at 42.6% and Codex at 64% and 32%">
+</p>
 
-Полоса показывает использованную долю лимита. Наведите на неё указатель, чтобы узнать остаток. Под полосой видны время до сброса и дата. При расходе от 70% полоса становится оранжевой, от 90% — красной. Прочерк означает, что свежих данных пока нет. Если Cursor вернул только данные тарифа, заголовок меняется на «Лимит тарифа Cursor».
+Click a provider’s icon to see how much of your quota you’ve used and when it resets. Switch tabs to compare providers, or open the model list to see where your tokens went.
 
-- Период для токенов и моделей сохраняется отдельно для каждой вкладки. На лимиты и график за 14 дней он не влияет.
-- Нажмите «Показать все», чтобы развернуть список моделей. Последний столбец показывает долю токенов каждой модели за выбранный период. При наведении на модель видны её полное имя и точное число токенов. Наведите указатель на столбец графика Codex, чтобы посмотреть данные за день.
-- В открытом окне доступны сочетания ⌘1 для Cursor, ⌘2 для Codex и ⌘R для обновления.
-- Длинную сводку можно прокрутить. Переключатель вкладок и ссылка на личный кабинет остаются на месте.
+<p align="center">
+  <img align="top" src="docs/images/en-cursor.png" width="45%" alt="Cursor usage in light mode with weekly limits, token counts and model shares">
+  <img align="top" src="docs/images/en-codex-dark.png" width="45%" alt="Codex usage in dark mode with five-hour and weekly limits and 14 days of activity">
+</p>
 
-## Сборка и установка
+*Screenshots use sample data. AI Usage is an independent project with no affiliation to Cursor or OpenAI.*
 
-```bash
-cd ~/projects/AIUsageMonitor
-./build.sh --install
-```
+## Build and run
 
-Скрипт соберёт `build/AI Usage.app`, скопирует его в `/Applications/AI Usage.app` и запустит.
-Старые `/Applications/Cursor Usage.app` и `/Applications/Codex Usage.app` не удаляются и не изменяются.
+You need **macOS 14 or later** and a recent Swift toolchain with the macOS SDK. The build uses SwiftUI and AppKit and has no third-party package dependencies. If the command line tools are missing, run `xcode-select --install` first.
 
-Чтобы в строке меню не было дублей, закройте старые приложения (или отключите у них автозапуск) и пользуйтесь новым `AI Usage`.
-
-Требования: macOS 14+, Xcode Command Line Tools (`swiftc`), установленный Codex CLI (`codex`) для API-данных Codex.
-
-## Первый запуск и Keychain
-
-Cursor хранит access token в `state.vscdb` в зашифрованном виде. Ключ лежит в Keychain в записи **Cursor Safe Storage** (account `Cursor`).
-
-При первом запуске нового приложения macOS спросит доступ к этой записи. Введите пароль связки ключей и нажмите **«Разрешать всегда»**, чтобы приложение не спрашивало при каждом старте. Если случайно нажали «Отказать» — нажмите «Повторить» в поповере на вкладке Cursor.
-
-Токен используется только в памяти приложения и уходит только на `api2.cursor.sh`. Приложение не пишет в базу Cursor.
-Если Cursor закрыт и рядом со `state.vscdb` нет `-wal`/`-shm`, база читается в режиме `immutable` (только чтение).
-
-## Источники данных
-
-**Cursor**
-- `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` + Keychain — токен и email.
-- Dashboard API Cursor: `GetSandUsageStatus`, `GetCurrentPeriodUsage`, `GetPlanInfo`, `GetAggregatedUsageEvents`, `GetFilteredUsageEvents`.
-
-**Codex**
-- `~/.codex/sessions/**/*.jsonl` и `~/.codex/archived_sessions/**/*.jsonl` — токены и локальные снимки лимитов.
-- `codex app-server --listen stdio://` — `account/rateLimits/read`, `account/usage/read`.
-- `~/.codex/auth.json` — email из JWT.
-
-Если API Cursor или Codex недоступен, соответствующая вкладка показывает баннер с ошибкой и кнопкой «Повторить» (Codex при этом продолжает работать на локальных сессиях).
-
-## Разработка
-
-```bash
-# обычная сборка
+```sh
+git clone https://github.com/s1mba121/AIUsageMonitor.git
+cd AIUsageMonitor
 ./build.sh
-
-# Превью обеих тем и проверка отображения на тестовых данных.
-# Снимки сохраняются в build/*.png. Сеть и связка ключей не используются.
-./Tests/previews.sh
-
-# дополнительное отладочное окно
-AI_USAGE_DEBUG_WINDOW=1 "./build/AI Usage.app/Contents/MacOS/AIUsage"
-
-# открыть сразу вкладку Codex
-AI_USAGE_DEBUG_WINDOW=1 AI_USAGE_TAB=codex "./build/AI Usage.app/Contents/MacOS/AIUsage"
-
-# подставить токен Cursor без Keychain (только для отладки)
-CURSOR_USAGE_TOKEN="$(cat token.txt)" AI_USAGE_DEBUG_WINDOW=1 "./build/AI Usage.app/Contents/MacOS/AIUsage"
-
-# сразу открыть нужный период
-CURSOR_USAGE_PERIOD=monthly CODEX_USAGE_PERIOD=month AI_USAGE_DEBUG_WINDOW=1 ...
+open "build/AI Usage.app"
 ```
 
-Структура:
+Look for the icons in the **menu bar**. The app runs without a Dock icon. The script builds for the Mac you run it on and signs the app locally.
 
-- `Sources/AIUsageApp.swift` — `MenuBarExtra` для Cursor и Codex, `AppDelegate`, отладочное окно.
-- `Sources/AppSettings.swift` — режим строки меню (`Cursor` / `Codex` / `Оба`) и общий интервал обновления.
-- `Sources/RootPopover.swift` — поповер с переключателем вкладок, кнопкой обновления и меню настроек.
-- `Sources/MenuBarLabels.swift` — индикаторы строки меню.
-- `Sources/Shared.swift` — форматирование и состояния загрузки и ошибок.
-- `Sources/LimitRow.swift` и `Sources/UsageBreakdown.swift` — общие блоки лимитов, токенов и моделей.
-- `Sources/ProviderIcons.swift` — значки из Cursor.app и Codex.app в `~/Applications` и `/Applications`. Для строки меню и для машин без этих приложений в сборку включены [значки Lobe Icons](https://github.com/lobehub/lobe-icons/tree/master/packages/static-svg/icons). Лицензия MIT находится в `Resources/LobeIcons-LICENSE.txt`.
-- `Sources/AppIcon.swift` — знак приложения. При сборке `Tools/RenderIcon.swift` создаёт из него `Contents/Resources/AppIcon.icns`.
-- `Sources/Cursor/` — модели, чтение токена, API-клиент, хранилище и вкладка Cursor.
-- `Sources/Codex/` — модели, чтение сессий, клиент `codex app-server`, хранилище и вкладка Codex.
+To install, quit AI Usage and move the built app to `~/Applications` or `/Applications`. Keep one installed copy. Alternatively, `./build.sh --install` rebuilds, quits running AI Usage processes, **replaces** `/Applications/AI Usage.app` and opens it. This requires write access to that folder.
+
+## Connect your accounts
+
+| Provider | Setup | What you can see |
+| --- | --- | --- |
+| Cursor | Sign in to the Cursor desktop app. macOS may ask for access to **Cursor Safe Storage** in Keychain. | Weekly Grok pool when available, otherwise the Cursor plan limit. Token counts, requests, estimated cost and model shares for the current cycle or the last 30 days. |
+| Codex | Sign in with the Codex CLI for live limits. Local session history works without the CLI. | Five-hour and weekly limits, available credits, local token counts by model and 14 days of activity. |
+
+Either tab works independently. Both providers refresh in the background, even if you hide one menu bar icon.
+
+## Read the numbers
+
+- **Percentages show usage.** The two Codex values are the five-hour and weekly figures, in that order. Hover over a bar to see the remaining percentage. A dash means the app has no current value.
+- **Changing the period** updates the token totals and model shares. It leaves the quota windows and 14-day chart unchanged. Each tab remembers its own period.
+- **Token counts and quota percentages have different scopes.** The Grok pool may include activity outside Cursor. Codex token totals come from sessions on this Mac, while limits and the activity summary may cover the whole account. Reasoning tokens are already included in output.
+- Hover over a model or a day in the chart for exact counts. Cursor costs are estimates from the provider.
+
+## Settings and shortcuts
+
+Open the gear menu and choose **Language → English** or **Русский**. The change takes effect immediately and persists across launches. On first launch the app follows the first supported language in macOS preferences, with English as the fallback.
+
+The same menu controls which icons appear, refresh frequency (30 seconds, 1 minute or 5 minutes) and launch at login.
+
+| Shortcut | With the panel open |
+| --- | --- |
+| ⌘1 | Show Cursor |
+| ⌘2 | Show Codex |
+| ⌘R | Refresh the selected tab |
+
+## Data access
+
+AI Usage has no separate backend or analytics service. Preferences are stored in macOS user defaults.
+
+- **Cursor** reads the signed-in email and credentials from `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` in read-only mode. It uses Keychain for encrypted credentials and contacts `api2.cursor.sh` for usage and token refresh. AI Usage does not write credentials back to Cursor.
+- **Codex** reads usage records and limit snapshots in `~/.codex/sessions` and `~/.codex/archived_sessions`. It reads the account email from `~/.codex/auth.json`. Live queries go through the local `codex app-server` process over standard input and output.
+
+## Troubleshooting
+
+| Symptom | What to try |
+| --- | --- |
+| Cursor asks for access or shows an error | Open Cursor, confirm you’re signed in, then click **Retry**. Only grant Keychain access to a build you trust. |
+| Codex shows local data only | Check that the CLI is signed in. If the app can’t find it, quit AI Usage and run the command below from the repository. |
+| An indicator is missing | Check **Settings → Show in Menu Bar**. If the entire app is missing, open the built app from Finder. |
+
+```sh
+CODEX_USAGE_CODEX_BIN="$(command -v codex)" "./build/AI Usage.app/Contents/MacOS/AIUsage"
+```
+
+Provider APIs and local storage formats can change. If a number looks wrong, compare it with the provider’s dashboard using the link at the bottom of the panel.
+
+## Development
+
+Run `./Tests/previews.sh` to check translations, formatting, language switching and layout using sample accounts. It writes previews to `build/` without linking the provider clients, reading real sessions or accessing Keychain.
+
+To open a debug window with **real account data**, build first, then run
+
+```sh
+AI_USAGE_DEBUG_WINDOW=1 AI_USAGE_TAB=codex "./build/AI Usage.app/Contents/MacOS/AIUsage"
+```
+
+Translations live in [English](Resources/en.lproj/Localizable.strings) and [Russian](Resources/ru.lproj/Localizable.strings) string tables. Keep keys and placeholders in sync.
+
+For [bug reports](https://github.com/s1mba121/AIUsageMonitor/issues), include your macOS version, provider and steps to reproduce. Remove emails, tokens and session content from screenshots and logs.
+
+## Credits
+
+The tabs use artwork from installed apps when available. The menu bar and fallback artwork use [Lobe Icons](https://github.com/lobehub/lobe-icons) under the [MIT license for those assets](Resources/LobeIcons-LICENSE.txt).
