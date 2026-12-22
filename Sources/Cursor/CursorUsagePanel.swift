@@ -5,13 +5,12 @@ struct CursorUsagePanel: View {
     @Binding var selectedPeriod: CursorPeriod
 
     var body: some View {
+        AccountLine(plan: snapshot.planName, email: snapshot.email)
         TimelineView(.everyMinute) { _ in
             let now = Date()
-            LimitCard(source: .cursor, plan: snapshot.planName, email: snapshot.email,
-                      title: snapshot.limitTitle, percent: snapshot.percent,
-                      reset: snapshot.resetAt, now: now, blocked: !snapshot.hasAvailableUsage) {
-                EmptyView()
-            }
+            LimitRow(title: snapshot.limitTitle, used: snapshot.effectivePercent(now: now),
+                     reset: snapshot.resetAt, now: now, blocked: !snapshot.hasAvailableUsage,
+                     hint: "Проверьте лимиты в личном кабинете Cursor.")
             .help(snapshot.isGrokPool
                   ? "Лимит общий для Grok и Cursor. Ниже учтены только токены Cursor."
                   : "Недельный пул Grok недоступен. Данные тарифа взяты из Cursor.")
@@ -19,7 +18,7 @@ struct CursorUsagePanel: View {
         let period = snapshot.period(selectedPeriod)
         let totals = period.totals
         UsageBreakdown(
-            source: .cursor, total: totals.total, input: totals.input, output: totals.output,
+            total: totals.total, input: totals.input, output: totals.output,
             cached: totals.cacheRead, requests: period.requests,
             detail: "Стоимость ≈ \(Format.dollars(cents: totals.costCents))",
             detailHelp: "Оценка Cursor по тарифам моделей",

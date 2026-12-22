@@ -64,6 +64,14 @@ struct Previews {
                                  updatedAt: date, limitsAreLive: true, hasLocalData: true, sessionsCount: 15)
         }
         codex.snapshot = sample(date.addingTimeInterval(8000))
+        let labels = HStack(spacing: 16) {
+            CursorMenuBarLabel(store: cursor)
+            CodexMenuBarLabel(store: codex)
+        }
+        let menu = ImageRenderer(content: labels.padding(8).foregroundStyle(.black).background(.white))
+        menu.scale = 2
+        let png = NSBitmapImageRep(cgImage: menu.cgImage!).representation(using: .png, properties: [:])!
+        try png.write(to: URL(fileURLWithPath: "build/menu.png"))
         for tab in SourceTab.allCases {
             try render(tab, theme: .light, name: tab.rawValue)
             try render(tab, theme: .dark, name: tab.rawValue + "-dark")
@@ -97,7 +105,7 @@ struct Previews {
     @MainActor static func render(_ tab: SourceTab, theme: ColorScheme, name: String) throws {
         let root = RootPopover(initialTab: tab, settings: .shared, cursorStore: cursor, codexStore: codex)
         let host = NSHostingView(rootView: root.environment(\.colorScheme, theme))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 404, height: 600),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 600),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: theme == .dark ? .darkAqua : .aqua)
         window.contentView = host
@@ -107,7 +115,7 @@ struct Previews {
             RunLoop.main.run(until: Date().addingTimeInterval(0.08))
         }
         print(name, host.bounds.size)
-        precondition(host.bounds.width == 404 && host.bounds.height <= 756)
+        precondition(host.bounds.width == 360 && host.bounds.height <= 756)
         let image = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
         host.cacheDisplay(in: host.bounds, to: image)
         let file = URL(fileURLWithPath: "build/\(name).png")
