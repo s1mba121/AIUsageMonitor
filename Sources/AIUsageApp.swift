@@ -84,13 +84,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         let hosting = NSHostingView(rootView: root)
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 384, height: 900),
-            styleMask: [.titled, .closable, .fullSizeContentView],
+            contentRect: NSRect(x: 0, y: 0, width: 404, height: 360),
+            styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
         )
         window.title = "AI Usage"
-        window.titlebarAppearsTransparent = true
+        hosting.sizingOptions = [.preferredContentSize, .minSize, .maxSize]
         window.isReleasedWhenClosed = false
         window.contentView = hosting
         window.center()

@@ -6,15 +6,19 @@ struct CursorMenuBarLabel: View {
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: "cursorarrow.rays")
-            Text(store.snapshot.map { Format.percent($0.percent) } ?? "—")
+            Text(usage)
                 .monospacedDigit()
         }
         .help(menuBarHelp)
     }
 
+    private var usage: String {
+        store.snapshot?.effectivePercent(now: Date()).map(Format.percent) ?? "—"
+    }
+
     private var menuBarHelp: String {
         guard let snapshot = store.snapshot else { return "Cursor / Grok" }
-        return "Cursor / Grok · недельный пул: \(Format.percent(snapshot.percent))"
+        return "\(snapshot.limitTitle) · занято \(usage)"
     }
 }
 

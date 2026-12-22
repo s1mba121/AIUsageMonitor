@@ -22,26 +22,24 @@ enum SourceTab: String, CaseIterable, Identifiable {
         }
     }
 
-    var gradient: LinearGradient {
+    var dashboard: URL {
         switch self {
-        case .cursor:
-            return LinearGradient(
-                colors: [
-                    Color(red: 0.35, green: 0.30, blue: 0.95),
-                    Color(red: 0.62, green: 0.25, blue: 0.85),
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case .codex:
-            return LinearGradient(
-                colors: [
-                    Color(red: 0.07, green: 0.62, blue: 0.55),
-                    Color(red: 0.06, green: 0.42, blue: 0.78),
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+        case .cursor: return URL(string: "https://cursor.com/dashboard")!
+        case .codex: return URL(string: "https://chatgpt.com/settings/usage")!
+        }
+    }
+
+    var accent: Color {
+        switch self {
+        case .cursor: return Color(red: 0.53, green: 0.40, blue: 0.98)
+        case .codex: return Color(red: 0.0, green: 0.65, blue: 0.58)
+        }
+    }
+
+    var highlight: Color {
+        switch self {
+        case .cursor: return Color(red: 0.78, green: 0.70, blue: 1)
+        case .codex: return Color(red: 0.35, green: 0.96, blue: 0.82)
         }
     }
 }
@@ -88,6 +86,13 @@ enum MenuBarMode: String, CaseIterable, Identifiable {
 final class AppSettings: ObservableObject {
     static let shared = AppSettings()
 
+    @Published var cursorPeriod: CursorPeriod {
+        didSet { UserDefaults.standard.set(cursorPeriod.rawValue, forKey: Keys.cursorPeriod) }
+    }
+    @Published var codexPeriod: CodexPeriod {
+        didSet { UserDefaults.standard.set(codexPeriod.rawValue, forKey: Keys.codexPeriod) }
+    }
+
     @Published var menuBarMode: MenuBarMode {
         didSet {
             guard oldValue != menuBarMode else { return }
@@ -104,12 +109,22 @@ final class AppSettings: ObservableObject {
     }
 
     private enum Keys {
+        static let cursorPeriod = "cursorPeriod"
+        static let codexPeriod = "codexPeriod"
         static let menuBarMode = "menuBarMode"
         static let refreshInterval = "refreshInterval"
     }
 
     private init() {
         let defaults = UserDefaults.standard
+        let env = ProcessInfo.processInfo.environment
+        cursorPeriod = env["CURSOR_USAGE_PERIOD"] == "monthly" ? .monthly :
+            CursorPeriod(rawValue: defaults.string(forKey: Keys.cursorPeriod) ?? "") ?? .weekly
+        switch env["CODEX_USAGE_PERIOD"] {
+        case "5h", "fiveHours": codexPeriod = .fiveHours
+        case "month", "30d": codexPeriod = .month
+        default: codexPeriod = CodexPeriod(rawValue: defaults.string(forKey: Keys.codexPeriod) ?? "") ?? .week
+        }
         let modeRaw = defaults.string(forKey: Keys.menuBarMode) ?? ""
         menuBarMode = MenuBarMode(rawValue: modeRaw) ?? .both
         let saved = defaults.double(forKey: Keys.refreshInterval)

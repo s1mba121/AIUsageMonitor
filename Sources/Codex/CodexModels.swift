@@ -141,7 +141,7 @@ enum CodexUsageMath {
 
     static func effectivePercent(_ window: CodexRateWindow?, now: Date = Date()) -> Double? {
         guard let window else { return nil }
-        if window.resetsAt <= now { return 0 }
+        if isExpired(window, now: now) { return nil }
         return min(max(window.usedPercent, 0), 100)
     }
 }
