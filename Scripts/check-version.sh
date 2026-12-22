@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+tag=${1:?Expected a tag such as v1.0.0}
+version=$(plutil -extract CFBundleShortVersionString raw Info.plist)
+build=$(plutil -extract CFBundleVersion raw Info.plist)
+if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || "$tag" != "v$version" || ! "$build" =~ ^[1-9][0-9]*$ ]]; then
+  echo "Tag $tag does not match version $version (build $build)" >&2
+  exit 1
+fi
+
+awk -v heading="## $version" '
+  /^## / { selected = ($0 == heading); next }
+  selected { print; if (NF) found = 1 }
+  END { if (!found) { print "Missing release notes for " heading > "/dev/stderr"; exit 1 } }
+' CHANGELOG.md
