@@ -13,6 +13,10 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/s1mba121/AIUsageMonitor/releases/latest"><img src="docs/images/download-en.svg" alt="Download for macOS" width="216" height="42"></a>
+</p>
+
+<p align="center">
   <img src="docs/images/en-menu.png" width="180" alt="Menu bar showing Cursor at 42.6% and Codex at 64% and 32%">
 </p>
 
@@ -25,7 +29,17 @@ Click a provider’s icon to see how much of your quota you’ve used and when i
 
 *Screenshots use sample data. AI Usage is an independent project with no affiliation to Cursor or OpenAI.*
 
-## Build and run
+## Install on macOS 14 or later
+
+1. Open the [latest release](https://github.com/s1mba121/AIUsageMonitor/releases/latest) and download the **universal DMG** for Apple Silicon and Intel.
+2. Open the disk image, drag **AI Usage** into **Applications**, then eject the image.
+3. Launch AI Usage from Applications. Look for its icons in the menu bar.
+
+The ZIP contains the same app. Extract it and move the app to Applications. To update, quit the previous version before replacing it. If no release has been published yet, build from source below.
+
+[Release history](CHANGELOG.md) · [Packaging and signing guide](docs/RELEASING.md)
+
+## Build from source
 
 You need **macOS 14 or later** and a recent Swift toolchain with the macOS SDK. The build uses SwiftUI and AppKit and has no third-party package dependencies. If the command line tools are missing, run `xcode-select --install` first.
 
