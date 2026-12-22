@@ -7,10 +7,18 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts"))
+from installer import app_finder_info
+
 with tempfile.TemporaryDirectory() as folder:
     raw = Path(folder) / "installer.cdr"
     subprocess.run(["hdiutil", "convert", "-quiet", sys.argv[1], "-format", "UDTO", "-o", raw], check=True)
     image = raw.read_bytes()
+
+app = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("build/universal/AI Usage.app")
+for offset in app_finder_info(image, app):
+    if image[offset:offset + 32] != bytes(32):
+        raise ValueError("Unexpected com.apple.FinderInfo in the packaged app")
 
 assert Path("Packaging/Installer.tiff").read_bytes() in image
 assert "Install AI Usage.txt".encode("utf-16be") not in image
@@ -48,4 +56,4 @@ file_date = image[record + 12:record + 16]
 assert struct.pack(">HHH", 17, 8, 0) + file_date + bytes(2) in alias
 for item, x in [("AI Usage.app", 205), ("Applications", 455)]:
     assert struct.unpack_from(">II", entries[item, b"Iloc"]) == (x, 230)
-print("Validated installer window, background alias and icon positions")
+print("Validated app Finder metadata, installer window, background alias and icon positions")

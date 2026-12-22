@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.4
+## 1.0.5
 
 ### English
 
@@ -9,6 +9,12 @@ The universal DMG now opens in a compact installer window. Drag AI Usage onto Ap
 ### Русский
 
 Универсальный DMG теперь открывается в компактном окне установки. Перетащите AI Usage в «Программы» и запустите приложение оттуда. Поддерживаются Mac с Apple Silicon и Intel на macOS 14 и новее.
+
+## 1.0.4
+
+The mounted DMG failed strict signature verification. No packages were published.
+
+Проверка подписи приложения внутри DMG завершилась ошибкой. Пакеты не публиковались.
 
 ## 1.0.3
 
