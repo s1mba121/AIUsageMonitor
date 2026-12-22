@@ -32,8 +32,8 @@ struct RootPopover: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    if let loginError { ErrorBanner(text: loginError) }
-                    panel
+                    if let loginError { ErrorBanner(text: localized("menu.launchError", loginError)) }
+                    panel.id(settings.language)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 16)
@@ -47,6 +47,7 @@ struct RootPopover: View {
             .id(selectedTab)
             footer
         }
+        .environment(\.locale, settings.language.locale)
         .frame(width: 360)
         .background(.regularMaterial)
         .onAppear {
@@ -72,11 +73,11 @@ struct RootPopover: View {
                 }
                 CursorUsagePanel(snapshot: snapshot, selectedPeriod: $settings.cursorPeriod)
             } else if let error = cursorStore.errorMessage {
-                EmptyErrorState(icon: "key.slash", title: "Не удалось получить данные Cursor",
+                EmptyErrorState(icon: "key.slash", title: localized("cursor.loadError"),
                                 message: error, retry: refreshActive)
             } else {
-                LoadingState(title: "Загружаем данные Cursor…",
-                             subtitle: "При первом запуске macOS может запросить доступ к связке ключей.")
+                LoadingState(title: localized("cursor.loading"),
+                             subtitle: localized("cursor.loadingHint"))
             }
         case .codex:
             if let snapshot = codexStore.snapshot {
@@ -85,11 +86,11 @@ struct RootPopover: View {
                 }
                 CodexUsagePanel(snapshot: snapshot, selectedPeriod: $settings.codexPeriod)
             } else if let error = codexStore.errorMessage {
-                EmptyErrorState(icon: "exclamationmark.triangle", title: "Не удалось получить данные Codex",
+                EmptyErrorState(icon: "exclamationmark.triangle", title: localized("codex.loadError"),
                                 message: error, retry: refreshActive)
             } else {
-                LoadingState(title: "Загружаем данные Codex…",
-                             subtitle: "Считаем токены в локальных сессиях и проверяем лимиты.")
+                LoadingState(title: localized("codex.loading"),
+                             subtitle: localized("codex.loadingHint"))
             }
         }
     }
@@ -115,7 +116,7 @@ struct RootPopover: View {
             }
             Spacer(minLength: 0)
             refreshButton
-            settingsMenu
+            settingsMenu.id(settings.language)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -127,18 +128,18 @@ struct RootPopover: View {
         let warning = cursor ? cursorStore.errorMessage : (codexStore.warningMessage ?? codexStore.errorMessage)
         return HStack(spacing: 6) {
             if let date {
-                Text(warning == nil ? "Обновлено \(Format.timeFormatter.string(from: date))" : "Сбой обновления")
+                Text(warning == nil ? localized("refresh.updated", Format.time(date)) : localized("refresh.failure"))
                     .monospacedDigit()
                 if !cursor, warning == nil, codexStore.snapshot?.limitsAreLive == false {
-                    Text("· локально")
+                    Text(localized("refresh.local"))
                 }
             } else {
-                Text(activeIsLoading ? "Обновление…" : "Нет данных")
+                Text(activeIsLoading ? localized("refresh.progress") : localized("unavailable"))
             }
             Spacer()
             Link(destination: selectedTab.dashboard) {
                 HStack(spacing: 4) {
-                    Text(cursor ? "Кабинет Cursor" : "Лимиты ChatGPT")
+                    Text(cursor ? localized("menu.cursor") : localized("menu.codex"))
                     Image(systemName: "arrow.up.right").font(.caption)
                 }
             }
@@ -179,33 +180,39 @@ struct RootPopover: View {
             }
             .buttonStyle(.plain)
             .keyboardShortcut("r")
-            .accessibilityLabel("Обновить")
-            .help(selectedTab == .cursor ? "Обновить Cursor" : "Обновить Codex")
+            .accessibilityLabel(localized("refresh"))
+            .help(selectedTab == .cursor ? localized("refresh.cursor") : localized("refresh.codex"))
         }
     }
 
     private var settingsMenu: some View {
         Menu {
-            Picker("В строке меню", selection: $settings.menuBarMode) {
+            Picker(localized("menu.mode"), selection: $settings.menuBarMode) {
                 ForEach(MenuBarMode.allCases) { mode in
                     Label { Text(mode.title) } icon: { mode.menuIcon }.tag(mode)
                 }
             }
-            Picker("Обновление", selection: $settings.refreshInterval) {
-                Text("30 секунд").tag(TimeInterval(30))
-                Text("1 минута").tag(TimeInterval(60))
-                Text("5 минут").tag(TimeInterval(300))
+            Picker(localized("menu.interval"), selection: $settings.refreshInterval) {
+                Text(localized("menu.seconds30")).tag(TimeInterval(30))
+                Text(localized("menu.minute")).tag(TimeInterval(60))
+                Text(localized("menu.minutes5")).tag(TimeInterval(300))
             }
-            Toggle("Запускать при входе", isOn: launchBinding)
+            Picker(localized("language"), selection: $settings.language) {
+                ForEach(AppLanguage.allCases, id: \.self) { language in
+                    Text(language.name).tag(language)
+                }
+            }
+            .pickerStyle(.menu)
+            Toggle(localized("menu.launch"), isOn: launchBinding)
             Divider()
-            Button("Кабинет Cursor") {
+            Button(localized("menu.cursor")) {
                 NSWorkspace.shared.open(SourceTab.cursor.dashboard)
             }
-            Button("Лимиты ChatGPT") {
+            Button(localized("menu.codex")) {
                 NSWorkspace.shared.open(SourceTab.codex.dashboard)
             }
             Divider()
-            Button("Выход") {
+            Button(localized("menu.quit")) {
                 NSApp.terminate(nil)
             }
         } label: {
@@ -216,8 +223,8 @@ struct RootPopover: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Настройки AI Usage")
-        .accessibilityLabel("Настройки")
+        .help(localized("menu.settingsHelp"))
+        .accessibilityLabel(localized("menu.settings"))
     }
 
     private var launchBinding: Binding<Bool> {
@@ -230,7 +237,7 @@ struct RootPopover: View {
                     loginError = nil
                 } catch {
                     launchAtLogin = LoginItem.isEnabled
-                    loginError = "Автозапуск: \(error.localizedDescription)"
+                    loginError = error.localizedDescription
                 }
             }
         )

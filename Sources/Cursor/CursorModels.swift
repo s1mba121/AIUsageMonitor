@@ -1,8 +1,18 @@
 import Foundation
 
 enum CursorPeriod: String, CaseIterable, Identifiable {
-    case weekly = "Этот цикл"
-    case monthly = "30 дней"
+    case weekly
+    case monthly
+
+    init?(saved: String?) {
+        switch saved {
+        case "Этот цикл": self = .weekly
+        case "30 дней": self = .monthly
+        default: self.init(rawValue: saved ?? "")
+        }
+    }
+
+    var title: String { self == .weekly ? localized("period.cycle") : localized("period.month") }
 
     var id: String { rawValue }
 }
@@ -52,7 +62,7 @@ struct CursorSnapshot {
     let updatedAt: Date
     var isGrokPool = true
 
-    var limitTitle: String { isGrokPool ? "Недельный пул Grok" : "Лимит тарифа Cursor" }
+    var limitTitle: String { isGrokPool ? localized("limit.grok") : localized("limit.cursor") }
 
     func effectivePercent(now: Date) -> Double? {
         if let resetAt, resetAt <= now { return nil }

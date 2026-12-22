@@ -32,10 +32,10 @@ struct LimitRow: View {
                 Spacer(minLength: 4)
                 if let used, !expired {
                     let exhausted = blocked || used >= 100
-                    Text(exhausted ? "Лимит исчерпан" : "Использовано " + Format.displayPercent(used))
+                    Text(exhausted ? localized("limit.exhausted") : localized("limit.used", Format.displayPercent(used)))
                         .foregroundStyle(exhausted ? Color.red : Color.primary)
                 } else {
-                    Text(expired ? "Период завершён" : "Нет данных")
+                    Text(expired ? localized("limit.expired") : localized("unavailable"))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -50,14 +50,14 @@ struct LimitRow: View {
                 }
                 .frame(height: 5)
                 .padding(.vertical, 3)
-                .help("Осталось " + Format.displayPercent(blocked ? 0 : 100 - used))
+                .help(localized("limit.left", Format.displayPercent(blocked ? 0 : 100 - used)))
                 HStack {
                     if let reset {
                         Text(Format.resetLabel(reset, now: now))
                         Spacer(minLength: 2)
-                        Text(Format.resetFormatter.string(from: reset))
+                        Text(Format.resetDate(reset))
                     } else {
-                        Text("Дата сброса неизвестна")
+                        Text(localized("limit.unknownReset"))
                     }
                 }
                 .font(.callout)

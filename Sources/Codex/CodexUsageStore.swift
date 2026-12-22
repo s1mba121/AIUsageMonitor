@@ -28,8 +28,12 @@ final class CodexUsageStore: ObservableObject {
     static let shared = CodexUsageStore()
 
     @Published private(set) var snapshot: CodexSnapshot?
-    @Published private(set) var errorMessage: String?
-    @Published private(set) var warningMessage: String?
+    @Published private var failure: Error?
+    var errorMessage: String? { snapshot == nil ? failure?.localizedDescription : nil }
+    var warningMessage: String? {
+        guard snapshot != nil, let failure else { return nil }
+        return localized("codex.refreshError", failure.localizedDescription)
+    }
     @Published private(set) var isLoading = false
     @Published var refreshInterval: TimeInterval = 30 {
         didSet {
@@ -70,14 +74,12 @@ final class CodexUsageStore: ObservableObject {
             let local = await self.reader.read()
             let email = AuthInfo.email()
 
-            // Сначала быстро показываем то, что уже есть на диске.
             let localSnapshot = self.buildSnapshot(local: local, email: email, now: Date())
             self.snapshot = localSnapshot
-            if localSnapshot != nil {
-                self.errorMessage = nil
+            if localSnapshot != nil, case .noData? = self.failure as? CodexAppServerError {
+                self.failure = nil
             }
 
-            // Потом пробуем освежить лимиты и статистику через API Codex.
             do {
                 let live = try await self.appServer.fetchLive()
                 let fetchedAt = Date()
@@ -91,16 +93,9 @@ final class CodexUsageStore: ObservableObject {
                 if let fresh {
                     self.snapshot = fresh
                 }
-                self.warningMessage = nil
-                self.errorMessage = self.snapshot == nil ? "Нет данных. Войдите в Codex и отправьте первый запрос." : nil
+                self.failure = self.snapshot == nil ? CodexAppServerError.noData : nil
             } catch {
-                let message = error.localizedDescription
-                if self.snapshot != nil {
-                    self.warningMessage = "Не удалось обновить лимиты Codex. \(message)"
-                } else {
-                    self.errorMessage = message
-                    self.warningMessage = nil
-                }
+                self.failure = error
             }
 
             self.isLoading = false
@@ -125,8 +120,6 @@ final class CodexUsageStore: ObservableObject {
             }
         }
     }
-
-    // MARK: - Snapshot building
 
     private func chooseLimits(local: CodexLocalData, now: Date) -> (limits: CodexRateLimits?, live: Bool) {
         if let live = liveLimits, let liveAt = liveLimitsAt {

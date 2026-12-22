@@ -10,10 +10,10 @@ struct CodexUsagePanel: View {
             let now = Date()
             let limits = snapshot.rateLimits
             VStack(alignment: .leading, spacing: 12) {
-                LimitRow(title: "5 часов", used: CodexUsageMath.effectivePercent(limits?.primary, now: now),
+                LimitRow(title: localized("period.hours5"), used: CodexUsageMath.effectivePercent(limits?.primary, now: now),
                          reset: limits?.primary?.resetsAt, now: now,
-                         hint: snapshot.hasLocalData ? "Отправьте запрос в Codex." : "Войдите в аккаунт Codex.")
-                LimitRow(title: "Неделя", used: CodexUsageMath.effectivePercent(limits?.secondary, now: now),
+                         hint: snapshot.hasLocalData ? localized("codex.request") : localized("codex.signIn"))
+                LimitRow(title: localized("limit.week"), used: CodexUsageMath.effectivePercent(limits?.secondary, now: now),
                          reset: limits?.secondary?.resetsAt, now: now)
                 if let limits { credits(limits) }
             }
@@ -23,13 +23,13 @@ struct CodexUsagePanel: View {
         UsageBreakdown(
             total: totals.total, input: totals.freshInput, output: totals.output,
             cached: totals.cached, requests: totals.requests,
-            detail: "Рассуждения · \(Format.compactTokens(totals.reasoning))",
-            detailHelp: "Включены в выходные токены · \(totals.reasoning.formatted())",
+            detail: localized("tokens.reasoning", Format.compactTokens(totals.reasoning)),
+            detailHelp: localized("tokens.reasoningHelp", Format.number(totals.reasoning)),
             models: period.models.map { ModelUsage(name: $0.name, tokens: $0.tokens) },
             monthTotal: snapshot.month.totals.total,
             showMonth: { selectedPeriod = .month }
         ) {
-            Picker("Период Codex", selection: $selectedPeriod) {
+            Picker(localized("period.codex"), selection: $selectedPeriod) {
                 ForEach(CodexPeriod.allCases) { Text($0.title).tag($0) }
             }
         }
@@ -41,13 +41,13 @@ struct CodexUsagePanel: View {
         if limits.unlimitedCredits || (limits.hasCredits && limits.creditsBalance != nil) || limits.resetCredits > 0 {
             HStack {
                 if limits.unlimitedCredits {
-                    Text("Безлимитные кредиты")
+                    Text(localized("credits.unlimited"))
                 } else if limits.hasCredits, let balance = limits.creditsBalance {
-                    Text("Кредиты  \(balance)")
+                    Text(localized("credits.balance", balance))
                 }
                 Spacer(minLength: 2)
                 if limits.resetCredits > 0 {
-                    Text("Сбросы  \(limits.resetCredits)")
+                    Text(localized("credits.resets", Format.number(limits.resetCredits)))
                 }
             }
             .font(.system(size: 12))
@@ -66,13 +66,13 @@ private struct ActivityPanel: View {
         let hovered = points.first { $0.id == hoveredID }
         VStack(spacing: 9) {
             HStack {
-                Text("Активность · 14 дней").font(.headline)
+                Text(localized("activity")).font(.headline)
                 Spacer()
                 Group {
                     if let hovered {
-                        Text("\(Format.dayLabelFormatter.string(from: hovered.date)) · \(Format.compactTokens(hovered.tokens))")
+                        Text("\(Format.dayLabel(hovered.date)) · \(Format.compactTokens(hovered.tokens))")
                     } else {
-                        Text(summary.isAccountWide ? "Весь аккаунт" : "На этом Mac")
+                        Text(summary.isAccountWide ? localized("activity.account") : localized("activity.local"))
                     }
                 }
                 .font(.system(size: 12))
@@ -91,15 +91,15 @@ private struct ActivityPanel: View {
                             if inside { hoveredID = point.id }
                             else if hoveredID == point.id { hoveredID = nil }
                         }
-                        .help("\(Format.dayLabelFormatter.string(from: point.date)) · \(point.tokens.formatted())")
-                        .accessibilityLabel("\(Format.dayLabelFormatter.string(from: point.date)) · \(point.tokens.formatted())")
+                        .help("\(Format.dayLabel(point.date)) · \(Format.number(point.tokens))")
+                        .accessibilityLabel("\(Format.dayLabel(point.date)) · \(Format.number(point.tokens))")
                 }
             }
             HStack {
-                stat("За всё время", summary.lifetimeTokens.map(Format.compactTokens) ?? "—")
-                stat("Пик за день", summary.peakDailyTokens.map(Format.compactTokens) ?? "—")
-                stat("Дней подряд", summary.currentStreakDays.map(String.init) ?? "—")
-                    .help("Рекорд · \(summary.longestStreakDays ?? 0) дн.")
+                stat(localized("activity.lifetime"), summary.lifetimeTokens.map(Format.compactTokens) ?? "—")
+                stat(localized("activity.peak"), summary.peakDailyTokens.map(Format.compactTokens) ?? "—")
+                stat(localized("activity.streak"), summary.currentStreakDays.map(String.init) ?? "—")
+                    .help(summary.longestStreakDays == 1 ? localized("activity.recordOne") : localized("activity.record", Format.number(summary.longestStreakDays ?? 0)))
             }
         }
         .monospacedDigit()

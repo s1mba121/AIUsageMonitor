@@ -4,6 +4,7 @@ struct ModelUsage: Identifiable {
     let name: String
     let tokens: Int64
     var id: String { name }
+    var title: String { name == "unknown" ? localized("models.unknown") : name }
 }
 
 struct UsageBreakdown<PeriodPicker: View>: View {
@@ -24,7 +25,7 @@ struct UsageBreakdown<PeriodPicker: View>: View {
         Divider()
         VStack(alignment: .leading, spacing: 9) {
             HStack {
-                Text("Токены").fontWeight(.semibold)
+                Text(localized("tokens")).fontWeight(.semibold)
                 Spacer()
                 periodPicker()
                     .pickerStyle(.segmented)
@@ -35,16 +36,16 @@ struct UsageBreakdown<PeriodPicker: View>: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(Format.compactTokens(total))
                     .font(.title2.weight(.medium))
-                    .help(total.formatted())
+                    .help(Format.number(total))
                 Spacer()
                 Text(Format.requests(requests))
             }
             HStack {
-                metric("Вход", input)
+                metric(localized("tokens.input"), input)
                 Spacer()
-                metric("Выход", output)
+                metric(localized("tokens.output"), output)
                 Spacer()
-                metric("Кэш", cached)
+                metric(localized("tokens.cache"), cached)
             }
             .font(.callout)
             .lineLimit(1)
@@ -54,7 +55,7 @@ struct UsageBreakdown<PeriodPicker: View>: View {
                 .foregroundStyle(.secondary)
                 .help(detailHelp)
             if total == 0, monthTotal > 0, let showMonth {
-                Button("Показать 30 дней · \(Format.compactTokens(monthTotal))", action: showMonth)
+                Button(localized("period.showMonth", Format.compactTokens(monthTotal)), action: showMonth)
                     .buttonStyle(.link)
             }
         }
@@ -63,17 +64,17 @@ struct UsageBreakdown<PeriodPicker: View>: View {
             Divider()
             VStack(spacing: 7) {
                 HStack {
-                    Text("Модели").fontWeight(.semibold)
+                    Text(localized("models")).fontWeight(.semibold)
                     Spacer()
                     if models.count > 3 {
-                        Button(expanded ? "Свернуть" : "Показать все (\(models.count))") { expanded.toggle() }
+                        Button(expanded ? localized("models.collapse") : localized("models.show", Format.number(models.count))) { expanded.toggle() }
                             .buttonStyle(.link)
                             .font(.callout)
                     }
                 }
                 ForEach(models.prefix(expanded ? models.count : 3)) { model in
                     HStack(spacing: 10) {
-                        Text(model.name).lineLimit(1).truncationMode(.middle)
+                        Text(model.title).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 0)
                         Text(Format.compactTokens(model.tokens))
                             .monospacedDigit()
@@ -84,7 +85,7 @@ struct UsageBreakdown<PeriodPicker: View>: View {
                             .frame(width: 44, alignment: .trailing)
                     }
                     .font(.callout)
-                    .help("\(model.name) · \(model.tokens.formatted())")
+                    .help("\(model.title) · \(Format.number(model.tokens))")
                     .accessibilityElement(children: .combine)
                 }
             }
@@ -102,7 +103,7 @@ struct UsageBreakdown<PeriodPicker: View>: View {
             Text(title).foregroundStyle(.secondary)
             Text(Format.compactTokens(amount)).monospacedDigit()
         }
-        .help("\(title) · \(amount.formatted())")
+        .help("\(title) · \(Format.number(amount))")
         .accessibilityElement(children: .combine)
     }
 }

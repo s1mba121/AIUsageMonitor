@@ -41,7 +41,7 @@ enum MenuBarMode: String, CaseIterable, Identifiable {
         switch self {
         case .cursor: return "Cursor"
         case .codex: return "Codex"
-        case .both: return "Оба"
+        case .both: return localized("menu.both")
         }
     }
 
@@ -56,7 +56,6 @@ enum MenuBarMode: String, CaseIterable, Identifiable {
     var showsCursor: Bool { self != .codex }
     var showsCodex: Bool { self != .cursor }
 
-    /// Куда переключиться, если пользователь убрал один из индикаторов из строки меню.
     func modeAfterHiding(_ tab: SourceTab) -> MenuBarMode {
         switch (self, tab) {
         case (.cursor, .cursor): return .codex
@@ -71,6 +70,10 @@ enum MenuBarMode: String, CaseIterable, Identifiable {
 @MainActor
 final class AppSettings: ObservableObject {
     static let shared = AppSettings()
+
+    @Published var language = AppLanguage.current {
+        didSet { UserDefaults.standard.set(language.rawValue, forKey: AppLanguage.preferenceKey) }
+    }
 
     @Published var cursorPeriod: CursorPeriod {
         didSet { UserDefaults.standard.set(cursorPeriod.rawValue, forKey: Keys.cursorPeriod) }
@@ -105,11 +108,11 @@ final class AppSettings: ObservableObject {
         let defaults = UserDefaults.standard
         let env = ProcessInfo.processInfo.environment
         cursorPeriod = env["CURSOR_USAGE_PERIOD"] == "monthly" ? .monthly :
-            CursorPeriod(rawValue: defaults.string(forKey: Keys.cursorPeriod) ?? "") ?? .weekly
+            CursorPeriod(saved: defaults.string(forKey: Keys.cursorPeriod)) ?? .weekly
         switch env["CODEX_USAGE_PERIOD"] {
         case "5h", "fiveHours": codexPeriod = .fiveHours
         case "month", "30d": codexPeriod = .month
-        default: codexPeriod = CodexPeriod(rawValue: defaults.string(forKey: Keys.codexPeriod) ?? "") ?? .week
+        default: codexPeriod = CodexPeriod(saved: defaults.string(forKey: Keys.codexPeriod)) ?? .week
         }
         let modeRaw = defaults.string(forKey: Keys.menuBarMode) ?? ""
         menuBarMode = MenuBarMode(rawValue: modeRaw) ?? .both

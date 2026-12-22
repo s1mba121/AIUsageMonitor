@@ -11,6 +11,7 @@ enum CodexAppServerError: LocalizedError {
     case notRunning
     case timeout
     case processExited
+    case noData
     case rpc(String)
 
     var isTimeout: Bool {
@@ -21,23 +22,23 @@ enum CodexAppServerError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .binaryNotFound:
-            return "Не найден исполняемый файл codex. Установите Codex CLI или укажите CODEX_USAGE_CODEX_BIN."
+            return localized("codex.notFound")
         case .launchFailed(let message):
-            return "Не удалось запустить codex app-server: \(message)"
+            return localized("codex.launchError", message)
         case .notRunning:
-            return "codex app-server не запущен"
+            return localized("codex.stopped")
         case .timeout:
-            return "codex app-server не ответил вовремя"
+            return localized("codex.timeout")
         case .processExited:
-            return "codex app-server завершился"
+            return localized("codex.exited")
+        case .noData:
+            return localized("codex.empty")
         case .rpc(let message):
-            return message
+            return message.isEmpty ? localized("codex.apiError") : message
         }
     }
 }
 
-/// Живые данные из API Codex через официальный JSON-RPC `codex app-server`.
-/// Если сети нет или токен невалиден, вызывающий код просто остаётся на локальных сессиях.
 final class CodexAppServerClient: @unchecked Sendable {
     private struct Pending {
         let continuation: CheckedContinuation<[String: Any], Error>
@@ -52,8 +53,6 @@ final class CodexAppServerClient: @unchecked Sendable {
     private var nextID = 1
     private var pending: [Int: Pending] = [:]
     private var isInitialized = false
-
-    // MARK: - Public
 
     func fetchLive() async throws -> LiveCodexData {
         try await ensureStarted()
@@ -97,8 +96,6 @@ final class CodexAppServerClient: @unchecked Sendable {
             proc.terminate()
         }
     }
-
-    // MARK: - Process lifecycle
 
     private func withLock<T>(_ body: () -> T) -> T {
         lock.lock()
@@ -223,8 +220,6 @@ final class CodexAppServerClient: @unchecked Sendable {
         }
     }
 
-    // MARK: - JSON-RPC over stdio
-
     private func send(_ object: [String: Any]) throws {
         let data = try JSONSerialization.data(withJSONObject: object)
         var line = data
@@ -319,14 +314,12 @@ final class CodexAppServerClient: @unchecked Sendable {
         waiter.timeout.cancel()
 
         if let error = object["error"] as? [String: Any] {
-            let message = error["message"] as? String ?? "неизвестная ошибка API"
+            let message = error["message"] as? String ?? ""
             waiter.continuation.resume(throwing: CodexAppServerError.rpc(Self.shortError(message)))
         } else {
             waiter.continuation.resume(returning: object["result"] as? [String: Any] ?? [:])
         }
     }
-
-    // MARK: - Response parsing
 
     private static func shortError(_ message: String) -> String {
         var text = message
@@ -350,7 +343,6 @@ final class CodexAppServerClient: @unchecked Sendable {
         }
         text = text.replacingOccurrences(of: "\n", with: " ")
             .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ";:.")))
-        if text.isEmpty { text = "ошибка API Codex" }
         if text.count > 160 {
             text = String(text.prefix(160)) + "…"
         }

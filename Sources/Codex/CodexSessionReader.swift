@@ -1,8 +1,6 @@
 import Foundation
 
-/// Читает rollout-сессии Codex из ~/.codex/sessions и ~/.codex/archived_sessions.
-/// Файлы только дописываются, поэтому каждый файл разбирается инкрементально:
-/// храним смещение, хвост незавершённой строки и уже извлечённые записи.
+// Retain incomplete lines until the next read of an append-only session log.
 actor CodexSessionReader {
     private struct FileState {
         var inode: UInt64
@@ -51,7 +49,6 @@ actor CodexSessionReader {
             }
         }
 
-        // Сессии могли удалить или архивировать — убираем их из кэша.
         for key in files.keys where fileURLs[key] == nil {
             files.removeValue(forKey: key)
         }
@@ -63,7 +60,6 @@ actor CodexSessionReader {
 
             var state = files[path] ?? FileState(inode: inode)
             if state.inode != inode || size < state.offset {
-                // Файл переписали или заменили.
                 state = FileState(inode: inode)
             }
 
@@ -76,7 +72,7 @@ actor CodexSessionReader {
                             process(chunk: chunk, into: &state)
                         }
                     } catch {
-                        // Оставляем состояние как есть, попробуем в следующий раз.
+                        // Keep the offset unchanged so the next refresh retries this chunk.
                     }
                     try? handle.close()
                 }
@@ -103,8 +99,6 @@ actor CodexSessionReader {
             latestRateLimitsAt: latestLimitsAt
         )
     }
-
-    // MARK: - Parsing
 
     private func process(chunk: Data, into state: inout FileState) {
         var buffer = state.pending
@@ -169,8 +163,7 @@ actor CodexSessionReader {
     private static func parseLimits(_ raw: [String: Any]) -> CodexRateLimits? {
         let primary = parseWindow(raw["primary"])
         let secondary = parseWindow(raw["secondary"])
-        // У бесплатного плана окна пустые — такие снимки пропускаем,
-        // чтобы не затирать последний осмысленный лимит.
+        // Empty windows must not replace the last usable limits.
         guard primary != nil || secondary != nil else { return nil }
 
         let credits = raw["credits"] as? [String: Any]

@@ -13,11 +13,11 @@ enum CursorAPIError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unauthorized:
-            return "Войдите в Cursor заново и повторите попытку."
+            return localized("cursor.signIn")
         case .http(let code, let body):
-            return "Cursor API вернул HTTP \(code): \(body.prefix(180))"
+            return localized("cursor.http", String(code), String(body.prefix(180)))
         case .badResponse:
-            return "Неожиданный ответ Cursor API."
+            return localized("cursor.response")
         }
     }
 }
@@ -142,8 +142,6 @@ struct CursorAPIClient {
         )
     }
 
-    // MARK: - Parsing
-
     private static func parseAggregated(_ object: [String: Any]) -> CursorPeriodUsage {
         var totals = CursorTokenTotals()
         var byModel: [String: CursorTokenTotals] = [:]
@@ -194,8 +192,6 @@ struct CursorAPIClient {
         return plain.date(from: value)
     }
 }
-
-// MARK: - JSON helpers
 
 extension Dictionary where Key == String, Value == Any {
     func string(_ key: String) -> String? {

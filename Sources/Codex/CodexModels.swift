@@ -1,17 +1,26 @@
 import Foundation
 
 enum CodexPeriod: String, CaseIterable, Identifiable {
-    case fiveHours = "5ч"
-    case week = "7д"
-    case month = "30д"
+    case fiveHours
+    case week
+    case month
+
+    init?(saved: String?) {
+        switch saved {
+        case "5ч": self = .fiveHours
+        case "7д": self = .week
+        case "30д": self = .month
+        default: self.init(rawValue: saved ?? "")
+        }
+    }
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .fiveHours: return "5 часов"
-        case .week: return "7 дней"
-        case .month: return "30 дней"
+        case .fiveHours: return localized("period.hours5")
+        case .week: return localized("period.week")
+        case .month: return localized("period.month")
         }
     }
 }
@@ -24,7 +33,6 @@ struct CodexTokenTotals {
     var total: Int64 = 0
     var requests: Int = 0
 
-    /// Новые входные токены без попаданий в кэш.
     var freshInput: Int64 { max(0, input - cached) }
 
     mutating func add(_ other: CodexTokenTotals) {
