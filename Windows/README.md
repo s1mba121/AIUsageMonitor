@@ -54,6 +54,17 @@ dotnet run --project AIUsage.Windows -c Release -- --demo
 ./Publish.ps1 win-arm64
 ```
 
-The smoke test loads the demo, checks each icon and label off-screen in all three modes and both themes and exits without attaching to Explorer. Check the actual taskbar in an interactive Windows session. The publish script writes unsigned, self-contained ZIP archives and SHA-256 files under `artifacts`. Extract a matching archive and run `AIUsage.exe` without installing the SDK. No Windows automatic updater is included.
+The smoke test loads the demo, checks each icon and label off-screen in all three modes and both themes and exits without attaching to Explorer. Check the actual taskbar in an interactive Windows session. The publish script writes unsigned, self-contained ZIP archives and SHA-256 files under `artifacts`. Extract a matching archive and run `AIUsage.exe` without installing the SDK. Portable builds do not check for updates.
 
 The project uses WPF UI and Microsoft.Windows.CsWin32. Cursor and Codex artwork comes from the same Lobe Icons assets as the macOS app. See [license](../Resources/LobeIcons-LICENSE.txt).
+
+## Windows releases
+
+Use .NET 10 and Inno Setup 6.3 or later on Windows. Run `./Package.ps1` from this folder to create two self-contained installers, two portable ZIPs and `artifacts/SHA256SUMS.txt`. The installers are unsigned. The x64 install/uninstall test runs on a clean Windows CI machine only.
+
+1. Update the three-part version in `Directory.Build.props` and the bilingual [release notes](Release.md). Run **Build Windows packages** manually to check artifacts without creating a draft.
+2. Push a matching annotated tag such as `windows-v1.3.0`. The workflow checks the version, tests the app, packages both architectures and creates a draft after verifying the checksums.
+3. Review all five assets. Test the ARM64 installer on ARM hardware. Publish with **Set as the latest release** unchecked. The macOS Sparkle feed uses GitHub's latest release.
+4. Test the next version from an older installed build. The app checks the 100 most recent GitHub releases at startup and every six hours. Only stable Windows tags with a matching architecture and a GitHub SHA-256 digest are eligible. Clicking **Update and restart** downloads the installer, checks its size and digest, runs setup and relaunches the app. This relies on GitHub release access and does not provide an independent publisher signature.
+
+Setup installs per user. Uninstall keeps preferences and saved account data. Disconnect Cursor in Settings before uninstalling to remove a saved token.

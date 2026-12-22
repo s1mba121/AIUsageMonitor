@@ -5,7 +5,7 @@
 <h1 align="center">AI Usage</h1>
 
 <p align="center">
-  Лимиты Cursor и Codex, время сброса и расход токенов в строке меню macOS.
+  Лимиты Cursor и Codex, время сброса и расход токенов в строке меню macOS и на панели задач Windows 11.
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
   <a href="https://github.com/s1mba121/AIUsageMonitor/releases/latest"><img src="docs/images/download-ru.svg" alt="Скачать для macOS" width="216" height="42"></a>
 </p>
 
-**Предварительная версия для Windows 11** · [Сборка и проверка виджета панели задач](Windows/README.md#проверка-на-windows-11) с SDK .NET 10. Кнопка выше скачивает версию для macOS.
+**Windows 11** · [Установка для x64 и ARM64](#установка-на-windows-11) · [Сборка из исходников](Windows/README.md#проверка-на-windows-11)
 
 <p align="center">
   <img src="docs/images/ru-menu.png" width="180" alt="В строке меню Cursor показывает 42,6%, а Codex — 64% и 32%">
@@ -30,6 +30,14 @@
 </p>
 
 *На скриншотах демонстрационные данные. AI Usage — независимый проект, не связанный с Cursor и OpenAI.*
+
+## Установка на Windows 11
+
+1. В [списке релизов](https://github.com/s1mba121/AIUsageMonitor/releases) найдите **AI Usage for Windows**. До публикации первой версии доступна [сборка из исходников](Windows/README.md#проверка-на-windows-11).
+2. Скачайте `win-x64-Setup.exe` для Intel или AMD либо `win-arm64-Setup.exe` для Windows на ARM. Установщик включает .NET и создаёт ярлык в меню «Пуск». Удалить приложение можно через «Параметры → Приложения → Установленные приложения».
+3. Войдите в Codex CLI командой `codex login`. Токен Cursor можно добавить в настройках. Выберите один или оба сервиса для отображения на панели задач.
+
+Установленная версия проверяет обновления при запуске и каждые шесть часов. Нажмите «Обновить и перезапустить» для установки. Портативный ZIP обновляется вручную. [Подробнее о настройках](Windows/README.md#учётные-записи).
 
 ## Установка на macOS 14 и новее
 

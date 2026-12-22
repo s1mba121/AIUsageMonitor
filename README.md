@@ -5,7 +5,7 @@
 <h1 align="center">AI Usage</h1>
 
 <p align="center">
-  Cursor and Codex limits, reset times and token usage in the macOS menu bar.
+  Cursor and Codex limits, reset times and token usage in the macOS menu bar and Windows 11 taskbar.
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
   <a href="https://github.com/s1mba121/AIUsageMonitor/releases/latest"><img src="docs/images/download-en.svg" alt="Download for macOS" width="216" height="42"></a>
 </p>
 
-**Windows 11 preview** · [Build and test the taskbar widget](Windows/README.md#test-on-windows-11) with the .NET 10 SDK. The download above is for macOS.
+**Windows 11** · [Install for x64 and ARM64](#install-on-windows-11) · [Build from source](Windows/README.md#test-on-windows-11)
 
 <p align="center">
   <img src="docs/images/en-menu.png" width="180" alt="Menu bar showing Cursor at 42.6% and Codex at 64% and 32%">
@@ -30,6 +30,14 @@ Click a provider’s icon to see how much of your quota you’ve used and when i
 </p>
 
 *Screenshots use sample data. AI Usage is an independent project with no affiliation to Cursor or OpenAI.*
+
+## Install on Windows 11
+
+1. Find **AI Usage for Windows** in [Releases](https://github.com/s1mba121/AIUsageMonitor/releases). Until the first release is published, [build from source](Windows/README.md#test-on-windows-11).
+2. Choose the installer ending in `win-x64-Setup.exe` for Intel or AMD, or `win-arm64-Setup.exe` for Windows on ARM. Setup includes .NET and adds a Start menu shortcut. Uninstall through Settings → Apps → Installed apps.
+3. Run `codex login` in the Codex CLI and add a Cursor access token in Settings. Choose either or both providers on the taskbar.
+
+Installed copies check for updates at launch and every six hours. Choose **Update and restart** to install. Portable ZIPs update manually. See [Windows setup](Windows/README.md#test-on-windows-11).
 
 ## Install on macOS 14 or later
 
