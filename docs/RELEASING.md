@@ -32,12 +32,12 @@ The signing step imports the certificate into a temporary keychain on a GitHub-h
 
 ## Prepare a version
 
-Update `CFBundleShortVersionString` in `Info.plist` to the three-part release number and increment `CFBundleVersion`. Add a bilingual `## X.Y.Z` section to [CHANGELOG.md](../CHANGELOG.md). Its body becomes the release notes. The first release uses version `1.0.1` and build `6`.
+Update `CFBundleShortVersionString` in `Info.plist` to the three-part release number and increment `CFBundleVersion`. Add a bilingual `## X.Y.Z` section to [CHANGELOG.md](../CHANGELOG.md). Its body becomes the release notes. The first release uses version `1.0.2` and build `7`.
 
 Run on a Mac with Xcode selected as the developer directory.
 
 ```sh
-Scripts/check-version.sh v1.0.1
+Scripts/check-version.sh v1.0.2
 ./Tests/previews.sh
 ./Tests/packages.sh
 ```
@@ -62,10 +62,10 @@ Commit the prepared changes and confirm the working tree is clean. Check the rem
 
 ```sh
 git status --short
-git ls-remote --tags origin refs/tags/v1.0.1
+git ls-remote --tags origin refs/tags/v1.0.2
 git push origin main
-git tag -a v1.0.1 -m "AI Usage 1.0.1"
-git push origin refs/tags/v1.0.1
+git tag -a v1.0.2 -m "AI Usage 1.0.2"
+git push origin refs/tags/v1.0.2
 ```
 
 1. Check the native builds and headless localization and formatting tests on both Intel and Apple Silicon in **Actions**.
@@ -83,7 +83,7 @@ To test the complete release path on your Mac without uploading assets to GitHub
 ```sh
 xcrun notarytool store-credentials AIUsage --key /path/to/AuthKey.p8 --key-id KEY_ID --issuer ISSUER_ID
 ./build.sh --universal
-NOTARY_PROFILE=AIUsage Scripts/package.sh --release v1.0.1
+NOTARY_PROFILE=AIUsage Scripts/package.sh --release v1.0.2
 ```
 
 If several valid Developer ID Application identities are present, set `SIGNING_IDENTITY` to the chosen certificate’s 40-character fingerprint from `security find-identity -v -p codesigning`. The script needs access to Apple’s services and permission to mount the disk image. It writes the verified DMG, ZIP and `SHA256SUMS.txt` to `build/packages/release/`.
