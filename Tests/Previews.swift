@@ -40,6 +40,7 @@ struct Previews {
         precondition(CursorPeriod(saved: "30 дней") == .monthly)
         precondition(CodexPeriod(saved: "5ч") == .fiveHours)
         try checkTranslations()
+        try checkInstallerCleanup()
         for language in AppLanguage.allCases {
             AppSettings.shared.language = language
             precondition(AppLanguage.current == language)

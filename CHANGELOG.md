@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.6
+
+### English
+
+Open AI Usage from Applications while the installer is mounted. On first launch, you can eject the disk image, eject it and move the DMG to the Trash, or keep it mounted.
+
+### Русский
+
+Запустите AI Usage из «Программ», пока образ установщика подключён. При первом запуске можно извлечь образ, извлечь его и переместить DMG в Корзину или оставить образ подключённым.
+
 ## 1.0.5
 
 ### English

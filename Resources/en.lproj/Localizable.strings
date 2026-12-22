@@ -102,3 +102,11 @@
 "codex.timeout" = "codex app-server timed out";
 "codex.exited" = "codex app-server exited";
 "codex.apiError" = "Codex API error";
+
+"installer.title" = "AI Usage is installed";
+"installer.detail" = "Look for AI Usage in the menu bar. You can eject the installer or eject it and move this file to the Trash:\n\n%@";
+"installer.eject" = "Eject Only";
+"installer.trash" = "Eject and Move to Trash";
+"installer.keep" = "Keep Mounted";
+"installer.failed" = "Couldn’t finish installer cleanup";
+"installer.retry" = "AI Usage is installed. You can finish cleanup in Finder.\n\n%@";
