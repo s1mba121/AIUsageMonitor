@@ -40,12 +40,12 @@ Each stable release must include `appcast.xml` and the matching versioned ZIP. P
 
 ## Prepare a version
 
-Update `CFBundleShortVersionString` in `Info.plist` to the three-part release number and increment `CFBundleVersion`. Add a bilingual `## X.Y.Z` section to [CHANGELOG.md](../CHANGELOG.md). Its body becomes the release notes. The examples below use version `1.1.0` and build `12`.
+Update `CFBundleShortVersionString` in `Info.plist` to the three-part release number and increment `CFBundleVersion`. Add a bilingual `## X.Y.Z` section to [CHANGELOG.md](../CHANGELOG.md). Its body becomes the release notes. The examples below use version `1.2.0` and build `13`.
 
 Run on a Mac with Xcode selected as the developer directory.
 
 ```sh
-Scripts/check-version.sh v1.1.0
+Scripts/check-version.sh v1.2.0
 ./Tests/previews.sh
 ./Tests/appcast.sh
 ./Tests/packages.sh
@@ -85,10 +85,10 @@ Commit the prepared changes and confirm the working tree is clean. Check the rem
 
 ```sh
 git status --short
-git ls-remote --tags origin refs/tags/v1.1.0
+git ls-remote --tags origin refs/tags/v1.2.0
 git push origin main
-git tag -a v1.1.0 -m "AI Usage 1.1.0"
-git push origin refs/tags/v1.1.0
+git tag -a v1.2.0 -m "AI Usage 1.2.0"
+git push origin refs/tags/v1.2.0
 ```
 
 1. Check the Intel tests in **Actions**. Intel runners also build both slices of the universal executable and verify them with `lipo`. The [native Apple Silicon tests](../.github/workflows/apple-silicon.yml) run independently on the same tag so the draft can proceed while an ARM runner is queued.
@@ -106,7 +106,7 @@ To test the complete release path on your Mac without uploading assets to GitHub
 ```sh
 xcrun notarytool store-credentials AIUsage --key /path/to/AuthKey.p8 --key-id KEY_ID --issuer ISSUER_ID
 ./build.sh --universal
-NOTARY_PROFILE=AIUsage Scripts/package.sh --release v1.1.0
+NOTARY_PROFILE=AIUsage Scripts/package.sh --release v1.2.0
 ```
 
 If several valid Developer ID Application identities are present, set `SIGNING_IDENTITY` to the chosen certificate’s 40-character fingerprint from `security find-identity -v -p codesigning`. The script needs access to Apple’s services and permission to mount the disk image. It writes the verified DMG, ZIP and `SHA256SUMS.txt` to `build/packages/release/`.

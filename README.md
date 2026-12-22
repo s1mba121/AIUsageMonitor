@@ -72,21 +72,22 @@ Either tab works independently. Both providers refresh in the background, even i
 
 ## Settings and shortcuts
 
-Open the gear menu and choose **Language → English** or **Русский**. The change takes effect immediately and persists across launches. On first launch the app follows the first supported language in macOS preferences, with English as the fallback.
+Choose **Settings…** from the gear menu or press **⌘,** while the panel is open. Under **Language**, select **English** or **Русский**. The change takes effect immediately and persists across launches. On first launch the app follows the first supported language in macOS preferences, with English as the fallback.
 
-The same menu controls which icons appear, refresh frequency (30 seconds, 1 minute or 5 minutes) and launch at login.
+In Settings, choose the menu bar icons, refresh interval (30 seconds, 1 minute or 5 minutes), launch at login, automatic updates and notifications. Changes apply immediately. Select **About AI Usage** from the gear menu to see the installed version, build number and GitHub link.
 
 | Shortcut | With the panel open |
 | --- | --- |
 | ⌘1 | Show Cursor |
 | ⌘2 | Show Codex |
 | ⌘R | Refresh the selected tab |
+| ⌘, | Open Settings |
 
 ### Updates and alerts
 
 Install version 1.1.0 or later manually once. With **Automatically install updates** enabled, Sparkle checks GitHub Releases in the background on every launch and daily while AI Usage stays open. When an update is ready, choose **Update and Restart** or **Install on Quit**. macOS may ask you to authorize installation.
 
-Enable **Usage alerts at 80%, 90% and 100%** in the gear menu and allow notifications in macOS. AI Usage tracks the active Cursor limit and the five-hour and weekly Codex limits separately. When usage jumps across several thresholds, only the highest one triggers an alert. Notifications are local and off by default.
+Enable **Usage alerts at 80%, 90% and 100%** in Settings and allow notifications in macOS. AI Usage tracks the active Cursor limit and the five-hour and weekly Codex limits separately. When usage jumps across several thresholds, only the highest one triggers an alert. Notifications are local and off by default.
 
 ## Data access
 
