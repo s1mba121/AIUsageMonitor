@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 mkdir -p build
 cp Resources/*.svg build/
 cp -R Resources/*.lproj build/
-swiftc -target "$(uname -m)-apple-macos14.0" \
-    Sources/{InstallerCleanup,Localization,ProviderIcons,MenuBarLabels,AppSettings,LimitRow,RootPopover,Shared,UsageBreakdown}.swift \
-    Sources/*/*Models.swift Sources/*/*UsagePanel.swift Tests/InstallerCleanupTests.swift Tests/Previews.swift -o build/previews
+swiftc -D PREVIEWS -target "$(uname -m)-apple-macos14.0" \
+    Sources/{UsageAlerts,Updates,InstallerCleanup,Localization,ProviderIcons,MenuBarLabels,AppSettings,LimitRow,RootPopover,Shared,UsageBreakdown}.swift \
+    Sources/*/*Models.swift Sources/*/*UsagePanel.swift Tests/AlertTests.swift Tests/InstallerCleanupTests.swift Tests/Previews.swift -o build/previews
 build/previews "$@"

@@ -17,11 +17,16 @@ BIN="$APP/Contents/MacOS/$EXECUTABLE"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
+SPARKLE=$(Scripts/sparkle.sh "$PWD/$APP/Contents/Resources/Sparkle-LICENSE.txt")
+mkdir -p "$APP/Contents/Frameworks"
+ditto "$SPARKLE" "$APP/Contents/Frameworks/Sparkle.framework"
+
 compile() {
   swiftc -O -parse-as-library \
     -target "$1-apple-macos14.0" \
     Sources/*.swift Sources/Cursor/*.swift Sources/Codex/*.swift \
     -o "$2" \
+    -F "$(dirname "$SPARKLE")" -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
     -framework SwiftUI -framework AppKit -framework Security \
     -framework LocalAuthentication -framework ServiceManagement -lsqlite3
 }
@@ -39,6 +44,7 @@ cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 cp Resources/*.svg Resources/LobeIcons-LICENSE.txt "$APP/Contents/Resources/"
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
 cp Info.plist "$APP/Contents/Info.plist"
+Scripts/sign-sparkle.sh "$APP" --sign -
 codesign --force --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 

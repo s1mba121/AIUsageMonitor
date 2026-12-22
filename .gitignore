@@ -5,3 +5,5 @@ build/
 *.p8
 *.cer
 *.keychain-db
+
+sparkle-ed25519

@@ -55,6 +55,7 @@ final class CursorUsageStore: ObservableObject {
                     snapshot = try await CursorAPIClient(token: token).fetchSnapshot(email: email)
                 }
                 failure = nil
+                if let snapshot { UsageAlerts.shared.evaluate([.cursor(snapshot)]) }
             } catch {
                 failure = error
             }

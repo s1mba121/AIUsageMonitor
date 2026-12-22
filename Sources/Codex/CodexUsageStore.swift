@@ -98,6 +98,9 @@ final class CodexUsageStore: ObservableObject {
                 self.failure = error
             }
 
+            if let snapshot = self.snapshot {
+                UsageAlerts.shared.evaluate(UsageLimit.codex(snapshot))
+            }
             self.isLoading = false
             self.isRefreshing = false
         }

@@ -110,3 +110,11 @@
 "installer.keep" = "Keep Mounted";
 "installer.failed" = "Couldn’t finish installer cleanup";
 "installer.retry" = "AI Usage is installed. You can finish cleanup in Finder.\n\n%@";
+
+"alerts.toggle" = "Usage alerts at 80%, 90% and 100%";
+"alerts.denied" = "Allow notifications for AI Usage";
+"alerts.permission" = "Turn on notifications for AI Usage in System Settings, then enable usage alerts again.";
+"alerts.settings" = "Open System Settings";
+"alerts.cancel" = "Cancel";
+"updates.auto" = "Automatically install updates";
+"updates.check" = "Check for Updates…";

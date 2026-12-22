@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0
+
+### English
+
+- AI Usage now checks for updates daily and can install them when you quit. Use the gear menu to change this or check manually.
+- Enable usage notifications for Cursor and Codex at 80%, 90% and 100%. Each limit is tracked separately.
+- Install this version manually once to receive future updates through Sparkle.
+
+### Русский
+
+- AI Usage ежедневно проверяет обновления и может устанавливать их при выходе. В меню с шестерёнкой можно отключить автообновление или проверить обновления вручную.
+- Включите уведомления при расходовании 80%, 90% и 100% лимита. Приложение отслеживает каждый лимит Cursor и Codex отдельно.
+- Один раз установите эту версию вручную. Следующие обновления будут приходить через Sparkle.
+
 ## 1.0.6
 
 ### English

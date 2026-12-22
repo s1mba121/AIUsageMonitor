@@ -101,17 +101,31 @@ def app_finder_info(image, app):
     if not start or size > blocks * block_size or end > len(image):
         raise ValueError("Unexpected HFS+ catalog layout")
 
+    # Index nodes repeat some catalog keys. Only leaf records own Finder metadata.
+    node_size = struct.unpack_from(">H", image, first + 32)[0]
+    if node_size < 512 or size % node_size:
+        raise ValueError("Invalid catalog node size")
+    records = {}
+    for node in range(first, end, node_size):
+        if image[node + 8] != 0xff:
+            continue
+        count = struct.unpack_from(">H", image, node + 10)[0]
+        for index in range(1, count + 1):
+            key = node + struct.unpack_from(">H", image, node + node_size - 2 * index)[0]
+            record = key + 2 + struct.unpack_from(">H", image, key)[0]
+            if image[record:record + 2] not in (b"\0\1", b"\0\2"):
+                continue
+            if key < node + 14 or record + 80 > node + node_size:
+                raise ValueError("Invalid HFS+ file record")
+            records[image[key + 2:record]] = record
+
     def walk(path, parent):
         directory = path.is_dir() and not path.is_symlink()
-        name = unicode_name(path.name)
-        key = struct.pack(">H", 4 + len(name)) + ints(parent) + name
-        key += struct.pack(">H", 1 if directory else 2)
-        if image.count(key, first, end) != 1:
-            raise ValueError(f"Missing or ambiguous HFS+ entry for {path}")
-        record = image.index(key, first, end) + len(key) - 2
-        if record + 80 > end:
-            raise ValueError("Truncated HFS+ catalog entry")
-        yield record + 48
+        record = records[ints(parent) + unicode_name(path.name)]
+        kind = struct.unpack_from(">H", image, record)[0]
+        if kind != (1 if directory else 2):
+            raise ValueError(f"Unexpected HFS+ item type for {path}")
+        yield record + 48, path.is_symlink()
         if directory:
             folder_id = struct.unpack_from(">I", image, record + 8)[0]
             for child in path.iterdir():
@@ -136,8 +150,12 @@ def create(volume, output):
     store.write_bytes(data)
     with output.open("r+b") as disk:
         # makehybrid sets the Finder location to (-1, -1), invalidating strict code checks.
-        for offset in app_finder_info(image, volume / "AI Usage.app"):
+        for offset, symlink in app_finder_info(image, volume / "AI Usage.app"):
             info = image[offset:offset + 32]
+            if symlink and info == b"slnkrhap\x80\x00" + b"\xff" * 4 + bytes(18):
+                disk.seek(offset + 8)
+                disk.write(bytes(6))
+                continue
             if info == bytes(32):
                 continue
             if info != bytes(10) + b"\xff" * 4 + bytes(18):
