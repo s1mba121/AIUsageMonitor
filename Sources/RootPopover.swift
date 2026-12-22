@@ -6,15 +6,10 @@ struct RootPopover: View {
     @ObservedObject var cursorStore: CursorUsageStore
     @ObservedObject var codexStore: CodexUsageStore
 
-    @ObservedObject private var alerts = UsageAlerts.shared
-    @ObservedObject private var updates = Updates.shared
-
     private let initialTab: SourceTab
     @State private var selectedTab: SourceTab
     @State private var contentHeight: CGFloat = 240
     @State private var maxHeight: CGFloat = 620
-    @State private var launchAtLogin = false
-    @State private var loginError: String?
 
     init(
         initialTab: SourceTab,
@@ -35,7 +30,6 @@ struct RootPopover: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    if let loginError { ErrorBanner(text: localized("menu.launchError", loginError)) }
                     panel.id(settings.language)
                 }
                 .frame(maxWidth: .infinity)
@@ -57,7 +51,6 @@ struct RootPopover: View {
             let frame = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }?.visibleFrame
             maxHeight = min(660, max(180, (frame?.height ?? 760) - 128))
             if settings.menuBarMode == .both { selectedTab = initialTab }
-            launchAtLogin = LoginItem.isEnabled
             cursorStore.start()
             codexStore.start()
         }
@@ -190,27 +183,9 @@ struct RootPopover: View {
 
     private var settingsMenu: some View {
         Menu {
-            Picker(localized("menu.mode"), selection: $settings.menuBarMode) {
-                ForEach(MenuBarMode.allCases) { mode in
-                    Label { Text(mode.title) } icon: { mode.menuIcon }.tag(mode)
-                }
-            }
-            Picker(localized("menu.interval"), selection: $settings.refreshInterval) {
-                Text(localized("menu.seconds30")).tag(TimeInterval(30))
-                Text(localized("menu.minute")).tag(TimeInterval(60))
-                Text(localized("menu.minutes5")).tag(TimeInterval(300))
-            }
-            Picker(localized("language"), selection: $settings.language) {
-                ForEach(AppLanguage.allCases, id: \.self) { language in
-                    Text(language.name).tag(language)
-                }
-            }
-            .pickerStyle(.menu)
-            Toggle(localized("menu.launch"), isOn: launchBinding)
-            Toggle(localized("alerts.toggle"), isOn: Binding(get: { alerts.enabled }, set: alerts.setEnabled))
-                .disabled(alerts.requesting)
-            Divider()
-            Toggle(localized("updates.auto"), isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic))
+            Button(localized("menu.settings") + "…") { AppWindows.shared.showSettings() }
+                .keyboardShortcut(",")
+            Button(localized("menu.about")) { AppWindows.shared.showAbout() }
             Divider()
             Button(localized("menu.cursor")) {
                 NSWorkspace.shared.open(SourceTab.cursor.dashboard)
@@ -232,21 +207,5 @@ struct RootPopover: View {
         .fixedSize()
         .help(localized("menu.settingsHelp"))
         .accessibilityLabel(localized("menu.settings"))
-    }
-
-    private var launchBinding: Binding<Bool> {
-        Binding(
-            get: { launchAtLogin },
-            set: { newValue in
-                do {
-                    try LoginItem.set(newValue)
-                    launchAtLogin = newValue
-                    loginError = nil
-                } catch {
-                    launchAtLogin = LoginItem.isEnabled
-                    loginError = error.localizedDescription
-                }
-            }
-        )
     }
 }

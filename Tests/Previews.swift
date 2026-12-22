@@ -42,6 +42,7 @@ struct Previews {
         try checkTranslations()
         try checkInstallerCleanup()
         checkUsageAlerts()
+        if !headless { try checkWindows() }
         for language in AppLanguage.allCases {
             AppSettings.shared.language = language
             precondition(AppLanguage.current == language)
@@ -49,6 +50,35 @@ struct Previews {
             if !headless { try renderExamples(language) }
             print("Passed checks for \(language.rawValue)")
         }
+    }
+
+    @MainActor static func checkWindows() throws {
+        let bundle = Bundle(url: URL(fileURLWithPath: "build/Preview.app"))!
+        let windows = AppWindows(bundle: bundle)
+        for language in AppLanguage.allCases {
+            AppSettings.shared.language = language
+            for (window, name, key) in [(windows.preferences, "settings", "menu.settings"),
+                                        (windows.about, "about", "menu.about")] {
+                let view = window.contentView!
+                for (theme, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                    window.appearance = NSAppearance(named: appearance)
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+                    view.layoutSubtreeIfNeeded()
+                    precondition(window.title == localized(key))
+                    precondition(view.bounds.width > 0 && view.bounds.height > 0)
+                    let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+                    view.cacheDisplay(in: view.bounds, to: bitmap)
+                    let file = "build/\(language.rawValue)-\(name)-\(theme).png"
+                    try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: file))
+                }
+            }
+        }
+        let settingsWindow = windows.preferences
+        let aboutWindow = windows.about
+        settingsWindow.close()
+        aboutWindow.close()
+        precondition(windows.preferences === settingsWindow && windows.about === aboutWindow)
+        precondition(!settingsWindow.isReleasedWhenClosed && !aboutWindow.isReleasedWhenClosed)
     }
 
     static func checkFormatting(_ language: AppLanguage) {

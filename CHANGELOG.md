@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0
+
+### English
+
+- Choose **Settings…** from the gear menu or press **⌘,** to manage language, menu bar icons, refresh interval, launch at login, updates and notifications in one window.
+- Open **About AI Usage** to see your version, build number and a link to the project on GitHub.
+
+### Русский
+
+- Выберите **«Настройки…»** в меню с шестерёнкой или нажмите **⌘,**. В одном окне можно выбрать язык, значки, интервал обновления данных, настроить автозапуск, обновления и уведомления.
+- В окне **«Об AI Usage»** доступны версия приложения, номер сборки и ссылка на проект на GitHub.
+
 ## 1.1.0
 
 ### English

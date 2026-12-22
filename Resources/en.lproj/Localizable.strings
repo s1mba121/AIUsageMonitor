@@ -121,3 +121,10 @@
 "updates.detail" = "We recommend updating now. If you prefer to wait, the update will install when you quit AI Usage.";
 "updates.restart" = "Update and Restart";
 "updates.quit" = "Install on Quit";
+
+"menu.about" = "About AI Usage";
+"settings.general" = "General";
+"settings.usage" = "Usage";
+"settings.notifications" = "Notifications";
+"about.version" = "Version %@ (Build %@)";
+"about.github" = "View on GitHub";

@@ -1,0 +1,173 @@
+import AppKit
+import SwiftUI
+
+@MainActor
+final class AppWindows {
+    static let shared = AppWindows()
+    static let repository = URL(string: "https://github.com/s1mba121/AIUsageMonitor")!
+
+    private let bundle: Bundle
+
+    init(bundle: Bundle = .main) {
+        self.bundle = bundle
+    }
+
+    private(set) lazy var preferences = makeWindow(SettingsView(), title: "menu.settings")
+    private(set) lazy var about = makeWindow(AboutView(bundle: bundle), title: "menu.about")
+
+    func showSettings() { present(preferences) }
+    func showAbout() { present(about) }
+
+    private func present(_ window: NSWindow) {
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    private func makeWindow<Content: View>(_ view: Content, title: String) -> NSWindow {
+        let window = AppWindow(contentRect: .zero, styleMask: [.titled, .closable],
+                               backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.tabbingMode = .disallowed
+        window.title = localized(title)
+        let host = NSHostingView(rootView: WindowContent(content: view) { [weak window] in
+            window?.title = localized(title)
+        })
+        window.contentView = host
+        window.setContentSize(host.fittingSize)
+        window.center()
+        return window
+    }
+}
+
+private final class AppWindow: NSWindow {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command {
+            switch event.charactersIgnoringModifiers {
+            case "w": performClose(nil)
+            case ",": AppWindows.shared.showSettings()
+            default: return super.performKeyEquivalent(with: event)
+            }
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
+private struct WindowContent<Content: View>: View {
+    @ObservedObject private var settings = AppSettings.shared
+    let content: Content
+    let refreshTitle: () -> Void
+
+    init(content: Content, refreshTitle: @escaping () -> Void) {
+        self.content = content
+        self.refreshTitle = refreshTitle
+    }
+
+    var body: some View {
+        content
+            .environment(\.locale, settings.language.locale)
+            .onChange(of: settings.language) { refreshTitle() }
+    }
+}
+
+struct SettingsView: View {
+    @ObservedObject private var settings = AppSettings.shared
+    @ObservedObject private var alerts = UsageAlerts.shared
+    @ObservedObject private var updates = Updates.shared
+    @State private var launchAtLogin = LoginItem.isEnabled
+    @State private var loginError: String?
+
+    var body: some View {
+        Form {
+            Section(localized("settings.general")) {
+                Picker(localized("language"), selection: $settings.language) {
+                    ForEach(AppLanguage.allCases, id: \.self) { language in
+                        Text(language.name).tag(language)
+                    }
+                }
+                Toggle(localized("menu.launch"), isOn: launchBinding)
+                Toggle(localized("updates.auto"), isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic))
+            }
+            Section(localized("settings.usage")) {
+                Picker(localized("menu.mode"), selection: $settings.menuBarMode) {
+                    ForEach(MenuBarMode.allCases) { mode in
+                        Label { Text(mode.title) } icon: { mode.menuIcon }.tag(mode)
+                    }
+                }
+                Picker(localized("menu.interval"), selection: $settings.refreshInterval) {
+                    Text(localized("menu.seconds30")).tag(TimeInterval(30))
+                    Text(localized("menu.minute")).tag(TimeInterval(60))
+                    Text(localized("menu.minutes5")).tag(TimeInterval(300))
+                }
+            }
+            Section(localized("settings.notifications")) {
+                Toggle(localized("alerts.toggle"), isOn: Binding(get: { alerts.enabled }, set: alerts.setEnabled))
+                    .disabled(alerts.requesting)
+            }
+        }
+        .formStyle(.grouped)
+        .toggleStyle(.switch)
+        .frame(width: 472, height: 410)
+        .id(settings.language)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            launchAtLogin = LoginItem.isEnabled
+        }
+        .alert(localized("menu.launch"), isPresented: Binding(
+            get: { loginError != nil }, set: { if !$0 { loginError = nil } }
+        )) {
+            Button("OK") { loginError = nil }
+        } message: {
+            Text(localized("menu.launchError", loginError ?? ""))
+        }
+    }
+
+    private var launchBinding: Binding<Bool> {
+        Binding(get: { launchAtLogin }, set: { enabled in
+            do {
+                try LoginItem.set(enabled)
+            } catch {
+                loginError = error.localizedDescription
+            }
+            launchAtLogin = LoginItem.isEnabled
+        })
+    }
+}
+
+struct AboutView: View {
+    @ObservedObject private var settings = AppSettings.shared
+    private let version: String
+    private let build: String
+    private let icon: NSImage
+
+    init(bundle: Bundle) {
+        version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+        build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
+        icon = bundle.url(forResource: "AppIcon", withExtension: "icns")
+            .flatMap(NSImage.init(contentsOf:)) ?? NSApp.applicationIconImage
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Image(nsImage: icon)
+                .resizable()
+                .frame(width: 96, height: 96)
+                .accessibilityHidden(true)
+            Text("AI Usage").font(.title.bold()).padding(.top, 6)
+            Text(localized("about.version", version, build))
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+                .padding(.top, 4)
+            Link(destination: AppWindows.repository) {
+                HStack(spacing: 4) {
+                    Text(localized("about.github"))
+                    Image(systemName: "arrow.up.right").font(.caption)
+                }
+            }
+            .padding(.top, 18)
+        }
+        .frame(width: 320)
+        .padding(.vertical, 24)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .id(settings.language)
+    }
+}

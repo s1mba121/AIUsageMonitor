@@ -1,7 +1,7 @@
 "language" = "Язык";
 "menu.both" = "Оба";
 "menu.mode" = "В строке меню";
-"menu.interval" = "Обновление";
+"menu.interval" = "Интервал обновления данных";
 "menu.seconds30" = "30 секунд";
 "menu.minute" = "1 минута";
 "menu.minutes5" = "5 минут";
@@ -111,7 +111,7 @@
 "installer.failed" = "Не удалось завершить очистку";
 "installer.retry" = "AI Usage установлено. Завершить очистку можно в Finder.\n\n%@";
 
-"alerts.toggle" = "Уведомления при 80%, 90% и 100%";
+"alerts.toggle" = "При расходовании 80%, 90% и 100% лимита";
 "alerts.denied" = "Разрешите уведомления для AI Usage";
 "alerts.permission" = "Разрешите уведомления для AI Usage в системных настройках и снова включите уведомления о лимитах.";
 "alerts.settings" = "Открыть системные настройки";
@@ -121,3 +121,10 @@
 "updates.detail" = "Рекомендуем обновиться сейчас. Если хотите продолжить работу, обновление установится при выходе из AI Usage.";
 "updates.restart" = "Обновить и перезапустить";
 "updates.quit" = "При выходе";
+
+"menu.about" = "Об AI Usage";
+"settings.general" = "Общие";
+"settings.usage" = "Расход и лимиты";
+"settings.notifications" = "Уведомления";
+"about.version" = "Версия %@ (сборка %@)";
+"about.github" = "Открыть на GitHub";
