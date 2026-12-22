@@ -1,0 +1,27 @@
+# Changelog
+
+## 1.0.0
+
+### English
+
+AI Usage brings Cursor and Codex to the macOS menu bar. Click either icon to see quota usage, reset times, token counts and the models behind them.
+
+- Track the weekly Grok pool or Cursor plan limit, request counts and estimated cost.
+- Check five-hour and weekly Codex limits, credits and 14 days of activity.
+- Switch between English and Russian, choose the menu bar icons and set a refresh interval.
+
+**Install on macOS 14 or later** — Download the universal DMG, drag AI Usage to Applications and open it there. The ZIP contains the same app. Both packages support Apple Silicon and Intel.
+
+The app uses your existing sign-ins. Cursor may request Keychain access. Live Codex limits require the Codex CLI. See the [setup guide](https://github.com/s1mba121/AIUsageMonitor#connect-your-accounts).
+
+### Русский
+
+AI Usage показывает расход Cursor и Codex в строке меню macOS. Нажмите на значок сервиса, чтобы увидеть лимиты, время сброса и расход токенов по моделям.
+
+- Проверяйте недельный пул Grok или лимит тарифа Cursor, число запросов и оценку стоимости.
+- Следите за пятичасовым и недельным лимитами Codex, кредитами и активностью за 14 дней.
+- Переключайте язык между русским и английским, выбирайте значки и частоту обновления.
+
+**Установка на macOS 14 и новее** — Скачайте универсальный DMG, перетащите AI Usage в «Программы» и откройте его оттуда. В ZIP находится то же приложение. Оба пакета подходят для Apple Silicon и Intel.
+
+Приложение использует ваши текущие аккаунты. Для Cursor может понадобиться доступ к связке ключей. Для актуальных лимитов Codex нужен Codex CLI. Подробнее в [инструкции](https://github.com/s1mba121/AIUsageMonitor/blob/main/README.ru.md).

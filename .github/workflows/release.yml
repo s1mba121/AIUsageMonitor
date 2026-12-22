@@ -1,0 +1,67 @@
+name: Prepare macOS release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Check release tag and notes
+        run: Scripts/check-version.sh "$GITHUB_REF_NAME"
+      - name: Build native app and run offline UI checks
+        run: |
+          uname -m
+          ./build.sh
+          ./Tests/previews.sh
+
+  draft:
+    needs: test
+    runs-on: macos-15
+    environment: release
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Build universal app
+        run: |
+          ./build.sh --universal
+          Scripts/check-version.sh "$GITHUB_REF_NAME" > build/notes.md
+      - name: Sign, notarize and verify packages
+        env:
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          ASC_KEY_BASE64: ${{ secrets.ASC_KEY_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: Scripts/sign-ci.sh
+      - name: Create draft with verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: build/packages/release
+        run: |
+          shasum -a 256 -c SHA256SUMS.txt
+          base="AI-Usage-${GITHUB_REF_NAME#v}-universal"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --draft --title "AI Usage ${GITHUB_REF_NAME#v}" \
+            --notes-file ../../notes.md "$base.dmg" "$base.zip" SHA256SUMS.txt

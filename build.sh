@@ -4,30 +4,45 @@ cd "$(dirname "$0")"
 
 APP_NAME="AI Usage"
 EXECUTABLE="AIUsage"
-APP="build/${APP_NAME}.app"
 ARCH="$(uname -m)"
+OUT=build
+case "${1:-}" in
+  --universal) OUT=build/universal ;;
+  ""|--install) ;;
+  *) echo "Usage: $0 [--universal|--install]" >&2; exit 2 ;;
+esac
+APP="$OUT/${APP_NAME}.app"
+BIN="$APP/Contents/MacOS/$EXECUTABLE"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-swiftc -O -parse-as-library \
-  -target "${ARCH}-apple-macos14.0" \
-  Sources/*.swift Sources/Cursor/*.swift Sources/Codex/*.swift \
-  -o "$APP/Contents/MacOS/$EXECUTABLE" \
-  -framework SwiftUI \
-  -framework AppKit \
-  -framework Security \
-  -framework LocalAuthentication \
-  -framework ServiceManagement \
-  -lsqlite3
+compile() {
+  swiftc -O -parse-as-library \
+    -target "$1-apple-macos14.0" \
+    Sources/*.swift Sources/Cursor/*.swift Sources/Codex/*.swift \
+    -o "$2" \
+    -framework SwiftUI -framework AppKit -framework Security \
+    -framework LocalAuthentication -framework ServiceManagement -lsqlite3
+}
 
-swiftc -target "${ARCH}-apple-macos14.0" Sources/AppIcon.swift Tools/RenderIcon.swift -o build/render-icon
-build/render-icon "$APP/Contents/Resources/AppIcon.icns"
+if [[ "${1:-}" == --universal ]]; then
+  compile arm64 "$OUT/arm64"
+  compile x86_64 "$OUT/x86_64"
+  xcrun lipo -create "$OUT/arm64" "$OUT/x86_64" -output "$BIN"
+  xcrun lipo "$BIN" -verify_arch arm64 x86_64
+else
+  compile "$ARCH" "$BIN"
+fi
+
+swiftc -target "${ARCH}-apple-macos14.0" Sources/AppIcon.swift Tools/RenderIcon.swift -o "$OUT/render-icon"
+"$OUT/render-icon" "$APP/Contents/Resources/AppIcon.icns"
 
 cp Resources/*.svg Resources/LobeIcons-LICENSE.txt "$APP/Contents/Resources/"
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
 cp Info.plist "$APP/Contents/Info.plist"
-codesign --force --sign - "$APP" >/dev/null 2>&1 || true
+codesign --force --sign - "$APP"
+codesign --verify --deep --strict "$APP"
 
 echo "Built: $APP"
 
