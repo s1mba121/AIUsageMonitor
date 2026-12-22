@@ -4,6 +4,7 @@ import plistlib
 import struct
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 TITLE = "AI Usage Installer"
@@ -22,25 +23,30 @@ def unicode_name(name):
 def background_alias(image):
     # The HFS+ volume header uses local time. File dates in the catalog use UTC.
     header = image.index(b"H+\x00\x04", 1024)
-    created = image[header + 16:header + 20]
+    created = struct.unpack_from(">I", image, header + 16)[0]
     key = ints(2) + unicode_name(BACKGROUND) + b"\0\x02"
     record = image.index(key) + len(key) - 2
     file_id, date = struct.unpack_from(">II", image, record + 8)
     if header % 512 or file_id < 16:
         raise ValueError("Invalid installer volume or background record")
 
+    zone = int(datetime.fromtimestamp(date - 2082844800).astimezone().utcoffset().total_seconds())
+
     def tag(kind, data):
         return struct.pack(">hH", kind, len(data)) + data + bytes(len(data) % 2)
 
     # Finder's icvp backgroundImageAlias expects an Alias Manager v2 record.
     alias = bytearray(150)
-    struct.pack_into(">HH28p4s2sHI64pII", alias, 6, 2, 0, TITLE.encode(), created,
-                     b"BD", 5, 2, BACKGROUND.encode(), file_id, date)
-    struct.pack_into(">hhI2s", alias, 130, -1, -1, 0x00000A20, b"cu")
+    struct.pack_into(">HH28pI2sHI64pII", alias, 6, 2, 0, TITLE.encode(), created,
+                     b"H+", 5, 2, BACKGROUND.encode(), file_id, date + zone)
+    struct.pack_into(">hhI", alias, 130, -1, -1, 0x00000902)
     alias += tag(0, TITLE.encode())
+    alias += tag(16, struct.pack(">Q", (created - zone) << 16))
+    alias += tag(17, struct.pack(">Q", date << 16))
+    alias += tag(1, b"")
     alias += tag(2, (TITLE + ":" + BACKGROUND).encode())
     alias += tag(14, unicode_name(BACKGROUND)) + tag(15, unicode_name(TITLE))
-    alias += tag(18, BACKGROUND.encode()) + tag(19, ("/Volumes/" + TITLE).encode())
+    alias += tag(18, ("/" + BACKGROUND).encode()) + tag(19, ("/Volumes/" + TITLE).encode())
     alias += tag(-1, b"")
     struct.pack_into(">H", alias, 4, len(alias))
     return bytes(alias)
@@ -60,7 +66,7 @@ def layout(alias):
         settings(b"icvp", viewOptionsVersion=1, iconSize=128.0, textSize=13.0,
                  arrangeBy="none", labelOnBottom=True, showIconPreview=True,
                  showItemInfo=False, gridSpacing=100.0, gridOffsetX=0.0, gridOffsetY=0.0,
-                 scrollPositionX=0.0, scrollPositionY=0.0,
+                 backgroundColorRed=1.0, backgroundColorGreen=1.0, backgroundColorBlue=1.0,
                  backgroundType=2, backgroundImageAlias=alias),
         ints(1) + b"\0.vSrnlong" + ints(1),
         ints(1) + b"\0.vstltypeicnv",
