@@ -7,7 +7,7 @@ using Forms = System.Windows.Forms;
 
 namespace AIUsage.Desktop;
 
-public partial class MainWindow : Window, IDisposable
+public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
 {
     private readonly bool demo;
     private readonly Forms.NotifyIcon tray;
@@ -26,6 +26,7 @@ public partial class MainWindow : Window, IDisposable
     private readonly CancellationTokenSource lifetime = new();
     private Options options;
     private string? token;
+    private bool fromEnvironment, stored, storageFailed, rememberOnSuccess;
     private Usage cursor = Usage.Missing(Status.Loading), codex = Usage.Missing(Status.Loading);
     private bool ready, updating, pending, disposed, attached, saveFailed;
     private DateTimeOffset? checkedAt;
@@ -37,8 +38,28 @@ public partial class MainWindow : Window, IDisposable
         this.demo = demo;
         options = Options.Load(demo);
         if (smoke) options = options with { Pin = false };
-        if (!demo) token = Environment.GetEnvironmentVariable("CURSOR_USAGE_TOKEN");
+        if (!demo)
+        {
+            token = Environment.GetEnvironmentVariable("CURSOR_USAGE_TOKEN");
+            fromEnvironment = !string.IsNullOrWhiteSpace(token);
+            if (!fromEnvironment)
+            {
+                token = WindowsIntegration.ReadToken(out storageFailed);
+                stored = token != null;
+            }
+        }
         InitializeComponent();
+        Height = Math.Clamp(SystemParameters.WorkArea.Height - 16, MinHeight, Height);
+        CursorCard.SetupRequested += () =>
+        {
+            ShowSettings(true);
+            Dispatcher.InvokeAsync(() =>
+            {
+                ConnectCard.BringIntoView();
+                if (Token.IsVisible) Token.Focus();
+                else Connect.Focus();
+            }, DispatcherPriority.Loaded);
+        };
         dock = new(provider =>
         {
             Reveal();
@@ -52,29 +73,26 @@ public partial class MainWindow : Window, IDisposable
         menu.Items.Add("", null, (_, _) => { Reveal(); ShowSettings(true); });
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("", null, (_, _) => Application.Current.Shutdown());
-        tray = new Forms.NotifyIcon { Icon = icon, Text = "AI Usage", ContextMenuStrip = menu, Visible = true };
+        tray = new Forms.NotifyIcon { Icon = icon, Text = "AI Usage", ContextMenuStrip = menu, Visible = !smoke };
         tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) Reveal(); };
         tray.BalloonTipClicked += (_, _) => Reveal();
         refreshTimer.Tick += async (_, _) => await RefreshAsync();
         layoutTimer.Tick += (_, _) => { PositionMeter(); if (DateTimeOffset.Now >= nextExpiry) Render(); };
         Closing += OnClosing;
-        Loaded += Start;
         Localize();
     }
 
-    private async void Start(object sender, RoutedEventArgs e)
+    internal async void StartMonitoring()
     {
-        Loaded -= Start;
         layoutTimer.Start();
         refreshTimer.Start();
         ShowFloating();
         Render();
-        var refresh = RefreshAsync();
         PositionMeter();
-        await refresh;
+        await RefreshAsync();
     }
 
-    private void Reveal()
+    internal void Reveal()
     {
         if (disposed) return;
         ShowSettings(false);
@@ -93,10 +111,11 @@ public partial class MainWindow : Window, IDisposable
 
     private void ShowSettings(bool visible)
     {
+        if (visible != (Preferences.Visibility == Visibility.Visible)) PageScroll.ScrollToTop();
         Preferences.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         Overview.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
         if (!visible) Token.Clear();
-        Heading.Text = visible ? T("Settings", "Настройки") : T("Usage", "Расход");
+        Heading.Text = visible ? T("Settings", "Настройки") : T("Usage overview", "Расход");
         SettingsGlyph.Text = visible ? "\uE72B" : "\uE713";
         Settings.ToolTip = visible ? T("Back", "Назад") : T("Settings", "Настройки");
         System.Windows.Automation.AutomationProperties.SetName(Settings, (string)Settings.ToolTip);
@@ -111,6 +130,13 @@ public partial class MainWindow : Window, IDisposable
         PeriodLabel.Text = T("Token history", "История токенов");
         Period.ItemsSource = new[] { T("Last 7 days", "За 7 дней"), T("Last 30 days", "За 30 дней") };
         Period.SelectedIndex = options.Days == 7 ? 0 : 1;
+        GeneralTitle.Text = T("General", "Основные");
+        TaskbarTitle.Text = T("Taskbar", "Панель задач");
+        AccountsTitle.Text = T("Accounts", "Аккаунты");
+        Startup.Content = T("Start minimized at sign-in", "Запускать в трее при входе в Windows");
+        Startup.Visibility = demo ? Visibility.Collapsed : Visibility.Visible;
+        Startup.IsEnabled = !demo && WindowsIntegration.CanStart;
+        Startup.IsChecked = !demo && WindowsIntegration.StartsAtLogin();
         LanguageLabel.Text = T("Language", "Язык");
         LanguageChoice.SelectedIndex = options.Russian ? 1 : 0;
         IntervalLabel.Text = T("Refresh every", "Обновлять каждые");
@@ -135,19 +161,74 @@ public partial class MainWindow : Window, IDisposable
         Floating.IsChecked = options.Floating;
         Alerts.Content = T("Notify at 80% and 100%", "Уведомлять при 80% и 100%");
         Alerts.IsChecked = options.Alerts;
-        ConnectCard.Visibility = demo ? Visibility.Collapsed : Visibility.Visible;
-        ConnectHelp.Text = T("Cursor access token for this session only. Sent only to api2.cursor.sh.",
-            "Токен доступа Cursor на время сеанса. Отправляется только на api2.cursor.sh.");
+        Accounts.Visibility = demo ? Visibility.Collapsed : Visibility.Visible;
+        CodexHelp.Text = T("Uses your local Codex CLI. Run codex login in Terminal, then refresh. Without the CLI, only local session data is available.",
+            "Для входа выполните codex login в терминале и обновите данные. Без Codex CLI доступна только история локальных сессий.");
+        Remember.Content = T("Remember on this PC", "Запомнить на этом компьютере");
         System.Windows.Automation.AutomationProperties.SetName(Token, T("Cursor access token", "Токен доступа Cursor"));
-        Connect.Content = string.IsNullOrWhiteSpace(token) ? T("Connect", "Подключить") : T("Disconnect", "Отключить");
-        Token.IsEnabled = string.IsNullOrWhiteSpace(token);
-        About.Text = $"AI Usage  {typeof(App).Assembly.GetName().Version?.ToString(3)}  ·  Windows Preview 5";
+        UpdateConnection();
+        About.Text = $"AI Usage  {typeof(App).Assembly.GetName().Version?.ToString(3)}  ·  Windows";
+        foreach (var (box, label) in new[] { (LanguageChoice, LanguageLabel), (Interval, IntervalLabel), (Period, PeriodLabel) })
+            System.Windows.Automation.AutomationProperties.SetName(box, label.Text);
         Quit.Content = T("Quit", "Выйти");
         menu.Items[0].Text = Title;
         menu.Items[1].Text = T("Settings", "Настройки");
         menu.Items[3].Text = T("Quit", "Выйти");
         ShowSettings(Preferences.Visibility == Visibility.Visible);
         ready = true;
+    }
+
+    private void UpdateConnection()
+    {
+        bool connected = !string.IsNullOrWhiteSpace(token);
+        ConnectHelp.Text = fromEnvironment
+            ? T("Using CURSOR_USAGE_TOKEN. Disconnecting lasts until restart.",
+                "Задан CURSOR_USAGE_TOKEN. Отключение действует до перезапуска.")
+            : stored ? T("Saved for your Windows account. Disconnect to remove the token.",
+                "Токен сохранён для вашей учётной записи Windows. Отключите Cursor, чтобы удалить его.")
+            : connected ? T("Token in use for this session.", "Токен действует в этом сеансе.")
+            : T("Enter a Cursor access token, not your password. AI Usage sends it only to api2.cursor.sh.",
+                "Введите токен доступа Cursor. Пароль не подходит. Токен отправляется только на api2.cursor.sh.");
+        Token.Visibility = Remember.Visibility = connected ? Visibility.Collapsed : Visibility.Visible;
+        Connect.Content = connected ? T("Disconnect", "Отключить") : T("Connect", "Подключить");
+    }
+
+    private void ChangeStartup(object sender, RoutedEventArgs e)
+    {
+        if (demo || !ready) return;
+        if (!WindowsIntegration.SetStartup(Startup.IsChecked == true))
+        {
+            Startup.IsChecked = WindowsIntegration.StartsAtLogin();
+            MessageBox.Show(this, T("Could not change startup settings.", "Не удалось изменить автозапуск."), Title);
+        }
+    }
+
+    private void KeyPressed(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Escape)
+        {
+            if (Preferences.IsVisible) ShowSettings(false);
+            else Close();
+            e.Handled = true;
+        }
+        else if (e.Key == System.Windows.Input.Key.F5)
+        {
+            if (!updating) RefreshClick(this, e);
+            e.Handled = true;
+        }
+    }
+
+    internal void VerifyViews()
+    {
+        ShowSettings(true);
+        UpdateLayout();
+        if (!Preferences.IsVisible || ProviderChoice.Items.Count != 3) throw new InvalidOperationException("Settings");
+        LanguageChoice.SelectedIndex = 1 - LanguageChoice.SelectedIndex;
+        ShowSettings(false);
+        UpdateLayout();
+        if (!Overview.IsVisible || !CursorCard.IsVisible || !CodexCard.IsVisible ||
+            cursor.Status != Status.Demo || codex.Totals?.Daily.Length != options.Days)
+            throw new InvalidOperationException("Usage view");
     }
 
     private void Save()
@@ -180,13 +261,29 @@ public partial class MainWindow : Window, IDisposable
     {
         if (!ready) return;
         options = options with { Days = Period.SelectedIndex == 0 ? 7 : 30 };
+        cursor = cursor with { Totals = null };
+        codex = codex with { Totals = null };
+        Render();
         Save();
         await RefreshAsync();
     }
 
     private async void ConnectClick(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(token) && string.IsNullOrWhiteSpace(Token.Password)) return;
+        if (demo) return;
+        if (string.IsNullOrWhiteSpace(token) && string.IsNullOrWhiteSpace(Token.Password))
+        {
+            Token.Focus();
+            return;
+        }
+        if (stored && !WindowsIntegration.StoreToken(null))
+        {
+            MessageBox.Show(this, T("Could not delete the saved token.", "Не удалось удалить токен."), Title);
+            return;
+        }
+        rememberOnSuccess = string.IsNullOrWhiteSpace(token) && Remember.IsChecked == true;
+        Remember.IsChecked = false;
+        stored = storageFailed = fromEnvironment = false;
         token = string.IsNullOrWhiteSpace(token) ? Token.Password.Trim() : null;
         Token.Clear();
         cursor = Usage.Missing(token == null ? Status.Disconnected : Status.Loading);
@@ -275,6 +372,7 @@ public partial class MainWindow : Window, IDisposable
         if (updating) { pending = true; return; }
         updating = true;
         Refresh.IsEnabled = false;
+        Footer.Text = T("Refreshing…", "Обновление…");
         int days = options.Days;
         var key = token;
         var ct = lifetime.Token;
@@ -285,8 +383,10 @@ public partial class MainWindow : Window, IDisposable
                 var now = DateTimeOffset.Now;
                 cursor = new(new(new(42.6, now.AddDays(3)), Plan: "Pro"),
                     new([new("Grok", days * 18400), new("Auto", days * 4300)], days * 8, days * 0.81), Status.Demo);
+                var activity = Enumerable.Range(0, days).Select(i => new ActivityDay(
+                    DateOnly.FromDateTime(now.LocalDateTime.AddDays(i + 1 - days)), (i * 19753 + 8400) % 72000)).ToArray();
                 codex = new(new(new(64, now.AddHours(2)), new(32, now.AddDays(4)), "Plus"),
-                    new([new("GPT-5", days * 36110)]), Status.Demo);
+                    new([new("GPT-5", activity.Sum(x => x.Tokens))]) { Daily = activity }, Status.Demo);
             }
             else
             {
@@ -299,12 +399,20 @@ public partial class MainWindow : Window, IDisposable
                     catch (Exception ex) when (ex is HttpRequestException or FormatException or OperationCanceledException
                         or ArgumentException or System.Text.Json.JsonException) { data = Usage.Missing(Status.Failed); }
                     if (disposed || key != token || days != options.Days) return;
-                    cursor = data;
+                    if (rememberOnSuccess && data.Status == Status.Live)
+                    {
+                        stored = WindowsIntegration.StoreToken(key);
+                        storageFailed = !stored;
+                        rememberOnSuccess = false;
+                        UpdateConnection();
+                    }
+                    if (data.Status == Status.Unauthorized) rememberOnSuccess = false;
+                    cursor = cursor.OnRefresh(data, DateTimeOffset.Now);
                     Render();
                 }
                 var cursorUpdate = UpdateCursor();
                 var result = await codexTask;
-                if (!disposed && days == options.Days) { codex = result; Render(); }
+                if (!disposed && days == options.Days) { codex = codex.OnRefresh(result, DateTimeOffset.Now); Render(); }
                 await cursorUpdate;
             }
             if (disposed) return;
@@ -356,6 +464,7 @@ public partial class MainWindow : Window, IDisposable
         Alert(1, "Codex " + shortLabel, b.Primary);
         Alert(2, "Codex " + week, b.Weekly);
         Footer.Text = saveFailed ? T("Could not save settings", "Не удалось сохранить настройки")
+            : storageFailed ? T("Could not access saved Cursor token", "Не удалось прочитать или сохранить токен Cursor")
             : demo ? T("Demo · Sample data", "Демо · Примеры данных")
             : checkedAt == null ? T("Checking…", "Проверка…")
             : T("Checked at ", "Проверено в ") + checkedAt.Value.ToString("HH:mm");

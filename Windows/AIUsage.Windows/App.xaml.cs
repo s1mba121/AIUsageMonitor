@@ -5,30 +5,40 @@ namespace AIUsage.Desktop;
 
 public partial class App : Application
 {
-    private Mutex? mutex;
+    private EventWaitHandle? activate;
+    private RegisteredWaitHandle? listener;
     private MainWindow? main;
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         bool smoke = e.Args.Contains("--smoke-test");
         bool demo = smoke || e.Args.Contains("--demo");
-        mutex = new Mutex(true, demo ? @"Local\AIUsage.Demo" : @"Local\AIUsage", out bool created);
-        if (!created)
+        bool background = !demo && e.Args.Contains("--background");
+        if (!smoke)
         {
-            MessageBox.Show(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru"
-                ? "AI Usage уже работает. Нажмите значок в трее." : "AI Usage is running. Click the tray icon.", "AI Usage");
-            Shutdown();
-            return;
+            activate = new EventWaitHandle(false, EventResetMode.AutoReset,
+                demo ? @"Local\AIUsage.Demo.Show" : @"Local\AIUsage.Show", out bool created);
+            if (!created)
+            {
+                if (!background) activate.Set();
+                Shutdown();
+                return;
+            }
         }
         var light = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
             "AppsUseLightTheme", 1);
         ApplicationThemeManager.Apply(light is 0 ? ApplicationTheme.Dark : ApplicationTheme.Light);
         main = new MainWindow(demo, smoke);
         MainWindow = main;
-        main.Show();
+        if (activate != null)
+            listener = ThreadPool.RegisterWaitForSingleObject(activate,
+                (_, _) => Dispatcher.InvokeAsync(main.Reveal), null, Timeout.Infinite, false);
+        if (!background) main.Show();
+        main.StartMonitoring();
         if (smoke)
         {
             main.UpdateLayout();
+            main.VerifyViews();
             TaskbarSurface.VerifyDemo();
             Dispatcher.InvokeAsync(() => Shutdown());
         }
@@ -37,7 +47,8 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         main?.Dispose();
-        mutex?.Dispose();
+        listener?.Unregister(null);
+        activate?.Dispose();
         base.OnExit(e);
     }
 }

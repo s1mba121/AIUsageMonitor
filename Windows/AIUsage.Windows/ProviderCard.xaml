@@ -1,18 +1,45 @@
 <UserControl x:Class="AIUsage.Desktop.ProviderCard"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
- xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Border Style="{StaticResource Card}">
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+ Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+    <Border Style="{StaticResource Card}" Padding="0">
         <StackPanel>
-            <DockPanel>
-                <Path x:Name="Logo" Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,9,0"/>
-                <TextBlock x:Name="Provider" FontWeight="SemiBold" FontSize="17"/>
-                <TextBlock x:Name="Plan" TextAlignment="Right" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
-            </DockPanel>
-            <StackPanel x:Name="Rows"/>
-            <TextBlock x:Name="Hint" Style="{StaticResource Muted}" Margin="0,10,0,0"/>
-            <Expander x:Name="Breakdown" Margin="0,10,0,0" HorizontalContentAlignment="Stretch">
-                <StackPanel x:Name="Models"/>
-            </Expander>
+            <StackPanel Margin="18,15,18,14">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="Signal" Width="7" Height="7" Margin="8,0,6,0"/>
+                        <TextBlock x:Name="State" Style="{StaticResource Muted}"/>
+                    </StackPanel>
+                    <Path x:Name="Logo" Width="23" Height="23" Stretch="Uniform" Fill="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,10,0"/>
+                    <TextBlock x:Name="Provider" FontWeight="SemiBold" FontSize="18" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="Plan" TextTrimming="CharacterEllipsis" Margin="8,2,0,0" FontSize="12" Opacity=".72" VerticalAlignment="Center"/>
+                </DockPanel>
+                <StackPanel x:Name="Rows"/>
+                <TextBlock x:Name="Hint" Style="{StaticResource Muted}" Margin="0,10,0,0"/>
+                <ui:Button x:Name="Setup" Margin="0,12,0,0" Click="OpenSetup" Visibility="Collapsed"/>
+            </StackPanel>
+            <Border x:Name="History" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                <StackPanel>
+                    <ui:Button x:Name="Details" Appearance="Transparent" HorizontalAlignment="Stretch"
+                               HorizontalContentAlignment="Stretch" Padding="18,10" Click="ToggleBreakdown">
+                        <DockPanel>
+                            <TextBlock x:Name="Arrow" DockPanel.Dock="Right" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                       FontSize="11" Margin="12,0,0,0" VerticalAlignment="Center" Text="&#xE70D;"/>
+                            <TextBlock x:Name="Total" DockPanel.Dock="Right" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="TokensLabel" Opacity=".8"/>
+                        </DockPanel>
+                    </ui:Button>
+                    <StackPanel x:Name="Breakdown" Visibility="Collapsed" Margin="18,0,18,14">
+                        <UniformGrid x:Name="Activity" Rows="1" Height="58" Margin="0,8,0,0"/>
+                        <DockPanel x:Name="Dates" Margin="0,4,0,4">
+                            <TextBlock x:Name="End" DockPanel.Dock="Right" Style="{StaticResource Muted}"/>
+                            <TextBlock x:Name="Start" Style="{StaticResource Muted}"/>
+                        </DockPanel>
+                        <StackPanel x:Name="Models"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </Border>
 </UserControl>
