@@ -109,6 +109,7 @@ python3 Scripts/installer.py "$volume" "$work/base.dmg"
 hdiutil convert -quiet "$work/base.dmg" -format UDZO -o "$dmg"
 
 if [[ "$mode" == release ]]; then
+  python3 -B Tests/installer.py "$dmg" "$volume/AI Usage.app"
   echo "Signing disk image"
   "${sign[@]}" "$dmg"
   notarize "$dmg" "$dmg"
