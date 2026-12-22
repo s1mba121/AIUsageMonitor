@@ -105,25 +105,15 @@ ditto "$app" "$volume/AI Usage.app"
 ln -s /Applications "$volume/Applications"
 cp "$app/Contents/Resources/AppIcon.icns" "$volume/.VolumeIcon.icns"
 xcrun SetFile -a C "$volume"
-cat > "$volume/Install AI Usage.txt" <<'TXT'
-Drag AI Usage to Applications, then open it from there.
-Look for Cursor and Codex in the menu bar.
-
-Перетащите AI Usage в папку «Программы» и откройте его оттуда.
-Значки Cursor и Codex появятся в строке меню.
-TXT
+python3 Scripts/installer.py "$volume" "$work/base.dmg"
+hdiutil convert -quiet "$work/base.dmg" -format UDZO -o "$dmg"
 
 if [[ "$mode" == release ]]; then
-  hdiutil create -quiet -fs HFS+ -format UDZO -volname "AI Usage" -srcfolder "$volume" "$dmg"
   echo "Signing disk image"
   "${sign[@]}" "$dmg"
   notarize "$dmg" "$dmg"
   codesign --verify --strict "$dmg"
   spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
-else
-  # The local smoke test also runs on hosts without disk mounting support.
-  hdiutil makehybrid -quiet -hfs -hfs-volume-name "AI Usage" -hfs-openfolder "$volume" -o "$work/base.dmg" "$volume"
-  hdiutil convert -quiet "$work/base.dmg" -format UDZO -o "$dmg"
 fi
 hdiutil verify "$dmg"
 
@@ -133,7 +123,8 @@ if [[ "$mode" == release ]]; then
   mounted=true
   verify_app "$mount/AI Usage.app"
   test "$(readlink "$mount/Applications")" = /Applications
-  test -s "$mount/Install AI Usage.txt"
+  cmp "$volume/.DS_Store" "$mount/.DS_Store"
+  cmp Packaging/Installer.tiff "$mount/.background.tiff"
   hdiutil detach "$mount"
   mounted=false
 fi
