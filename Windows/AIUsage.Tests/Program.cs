@@ -52,6 +52,10 @@ Check(TaskbarLayout.Place(1200, 44, 5, [new(0, 980)], trayStart: 990) == null, "
 Check(TaskbarLayout.Place(1200, 44, 5, [new(0, 1200)], 100, 990) == 941, "Manual override");
 Check(TaskbarLayout.Place(1200, 44, 5, [], 0, 990) == 5, "Manual left edge");
 Check(TaskbarLayout.Place(1800, 66, 8, [new(600, 1350)], trayStart: 1500) == 1358, "150 percent DPI");
+Check(TaskbarLayout.VerticalPosition(1032, 1082, 0, 1080, 26) == 1043, "Taskbar border extends below desktop");
+Check(TaskbarLayout.VerticalPosition(-2, 48, 0, 1080, 26) == 11, "Top edge extends beyond desktop");
+Check(TaskbarLayout.VerticalPosition(1078, 1126, 0, 1080, 26) == null, "Auto-hidden taskbar");
+Check(TaskbarLayout.VerticalPosition(-60, 2, -1440, 0, 33) == -47, "Scaled taskbar on negative coordinates");
 var home = Directory.CreateTempSubdirectory();
 try
 {

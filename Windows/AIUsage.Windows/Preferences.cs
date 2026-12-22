@@ -5,6 +5,7 @@ namespace AIUsage.Desktop;
 
 internal sealed record Options(bool Russian, int Seconds, int Days, bool Pin, bool Floating, bool Alerts)
 {
+    public bool Embedded { get; init; }
     public int? Position { get; init; }
 
     private static readonly string PathName = Path.Combine(Environment.GetFolderPath(

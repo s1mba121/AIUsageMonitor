@@ -47,6 +47,8 @@
                             </DockPanel>
                             <CheckBox x:Name="Pin" Margin="0,14,0,0" Click="OptionsChanged"/>
                             <StackPanel x:Name="Placement" Margin="22,0,0,6">
+                                <TextBlock x:Name="MeterDetail" Style="{StaticResource Muted}" Margin="0,2,0,6"/>
+                                <CheckBox x:Name="Embedded" Click="OptionsChanged"/>
                                 <CheckBox x:Name="Manual" Click="OptionsChanged"/>
                                 <Slider x:Name="BarPosition" Minimum="0" Maximum="100" Value="75"
                                         ValueChanged="MoveMeter" Margin="0,6,0,6"/>

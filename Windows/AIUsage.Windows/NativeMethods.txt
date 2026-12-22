@@ -2,6 +2,7 @@ FindWindow
 FindWindowEx
 GetDpiForWindow
 GetForegroundWindow
+GetParent
 GetWindowRect
 IsWindowVisible
 SetWindowPos

@@ -4,6 +4,15 @@ public readonly record struct SpanX(int Start, int End);
 
 public static class TaskbarLayout
 {
+    public static int? VerticalPosition(int top, int bottom, int screenTop, int screenBottom, int height)
+    {
+        int visibleTop = Math.Max(top, screenTop);
+        int visibleBottom = Math.Min(bottom, screenBottom);
+        int space = visibleBottom - visibleTop;
+        if (space < height || height <= 0) return null;
+        return visibleTop + (space - height) / 2;
+    }
+
     // All coordinates are physical pixels relative to the primary taskbar.
     public static int? Place(int width, int required, int gap, IEnumerable<SpanX> occupied,
         int? manualPercent = null, int? trayStart = null)

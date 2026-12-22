@@ -19,13 +19,13 @@
 
 ### Панель задач
 
-Три столбика в прозрачном окне поверх основной панели задач показывают расход Cursor и двух лимитов Codex. Наведите мышь для точных процентов или нажмите, чтобы открыть приложение. Индикатор ищет свободное место рядом со значками. Если он не появился или перекрывает кнопку, откройте **Настройки → Показывать на панели задач → Выбрать положение вручную** и переместите ползунок. Ручной режим не проверяет занятость позиции. В полноэкранном режиме и при скрытой панели индикатор скрывается.
+Три столбика в прозрачном окне поверх основной панели задач показывают расход Cursor и двух лимитов Codex. Наведите мышь для точных процентов или нажмите, чтобы открыть приложение. Индикатор ищет свободное место рядом со значками. Если он не появился или перекрывает кнопку, откройте **Настройки → Показывать на панели задач → Выбрать положение вручную** и переместите ползунок. Ручной режим не проверяет занятость позиции. Под флажком показа виджета видны координаты или причина скрытия. Если индикатор перекрыт панелью, включите экспериментальный режим **Встроить в Проводник**.
 
 ## Test on Windows 11
 
 Extract the entire archive. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and allow NuGet access for the first build. Open the `Windows` folder and run **Run-Demo.cmd** for sample data. Demo mode skips account access and settings writes. Choose **Quit** from the tray, then use **Run.cmd** for live usage. No elevation is required.
 
-The transparent overlay on the primary taskbar shows three bars for Cursor, Codex five-hour usage and Codex weekly usage. Hover for exact percentages or click to open details. If the meter is missing or overlaps an icon, go to **Settings → Show on the taskbar → Choose position manually** and move the slider to an empty space. Manual placement ignores occupied slots. Closing the main window keeps the app in the tray.
+The transparent overlay on the primary taskbar shows three bars for Cursor, Codex five-hour usage and Codex weekly usage. Hover for exact percentages or click to open details. If the meter is missing or overlaps an icon, go to **Settings → Show on the taskbar → Choose position manually** and move the slider to an empty space. Manual placement ignores occupied slots. Settings show coordinates or the reason the meter is hidden. Try **Embed directly in Explorer** if the overlay is obscured. Closing the main window keeps the app in the tray.
 
 - Codex uses the local signed-in CLI or falls back to local JSONL sessions under `CODEX_HOME` (default `%USERPROFILE%\.codex`). Use `codex login` for live data. The executable override is `CODEX_USAGE_CODEX_BIN`. Local limits expire after one hour or at reset.
 - Supply a Cursor access token in Settings for this session or via `CURSOR_USAGE_TOKEN`. It goes only to `api2.cursor.sh`. This preview does not reuse Cursor desktop sign-in.
