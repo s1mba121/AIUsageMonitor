@@ -6,6 +6,9 @@ struct RootPopover: View {
     @ObservedObject var cursorStore: CursorUsageStore
     @ObservedObject var codexStore: CodexUsageStore
 
+    @ObservedObject private var alerts = UsageAlerts.shared
+    @ObservedObject private var updates = Updates.shared
+
     private let initialTab: SourceTab
     @State private var selectedTab: SourceTab
     @State private var contentHeight: CGFloat = 240
@@ -204,6 +207,12 @@ struct RootPopover: View {
             }
             .pickerStyle(.menu)
             Toggle(localized("menu.launch"), isOn: launchBinding)
+            Toggle(localized("alerts.toggle"), isOn: Binding(get: { alerts.enabled }, set: alerts.setEnabled))
+                .disabled(alerts.requesting)
+            Divider()
+            Toggle(localized("updates.auto"), isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic))
+            Button(localized("updates.check")) { updates.check() }
+                .disabled(!updates.canCheck)
             Divider()
             Button(localized("menu.cursor")) {
                 NSWorkspace.shared.open(SourceTab.cursor.dashboard)

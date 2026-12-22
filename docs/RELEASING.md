@@ -7,7 +7,7 @@ A push of a stable version tag runs the [macOS release workflow](../.github/work
 1. In the repository’s **Settings → Environments**, create [the GitHub environment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) named `release`. Restrict deployment to tags matching `v*`. Enable required reviewers and select a maintainer. With a single maintainer, allow that person to review their own deployments. Limit who can create or change release tags using a repository ruleset.
 2. On the signing Mac, check `security find-identity -v -p codesigning`. In Keychain Access → My Certificates, export the **Developer ID Application** identity with its private key as a password-protected `.p12`. The downloaded `.cer` alone cannot sign software. See [GitHub’s certificate guide](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications).
 3. Obtain an App Store Connect **team** API key for Apple notarization. Keep its private `.p8` file, key ID and issuer ID. The workflow uses the team key form of `notarytool` with an issuer ID. See [Apple’s notarization guide](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow).
-4. Store the five values below as **environment secrets** under `release`. Keep the files outside the checkout. Never put keys, passwords or base64 strings in source control, issues or logs.
+4. Store the six values below as **environment secrets** under `release`. Keep the files outside the checkout. Never put keys, passwords or base64 strings in source control, issues or logs.
 
 | Secret | Value |
 | --- | --- |
@@ -16,8 +16,9 @@ A push of a stable version tag runs the [macOS release workflow](../.github/work
 | `ASC_KEY_BASE64` | Base64 of the team API key file |
 | `ASC_KEY_ID` | Key ID from App Store Connect |
 | `ASC_ISSUER_ID` | Issuer ID from App Store Connect |
+| `SPARKLE_PRIVATE_KEY` | Base64 of the 32-byte Ed25519 seed matching `SUPublicEDKey` in Info.plist |
 
-With the GitHub CLI signed in, run these commands from the repository. Substitute your local file paths. The final three commands prompt for values.
+With the GitHub CLI signed in, run these commands from the repository. Substitute your local file paths. The Apple password and two IDs are entered interactively.
 
 ```sh
 base64 -i /path/to/DeveloperID.p12 | gh secret set DEVELOPER_ID_P12_BASE64 --env release
@@ -25,20 +26,28 @@ base64 -i /path/to/AuthKey.p8 | gh secret set ASC_KEY_BASE64 --env release
 gh secret set DEVELOPER_ID_P12_PASSWORD --env release
 gh secret set ASC_KEY_ID --env release
 gh secret set ASC_ISSUER_ID --env release
+gh secret set SPARKLE_PRIVATE_KEY --env release < "$HOME/.config/AIUsage/sparkle-ed25519"
 gh secret list --env release
 ```
 
 The signing step imports the certificate into a temporary keychain on a GitHub-hosted Mac. It deletes the keychain and temporary key files on exit. Only approve a deployment after reviewing the tagged commit, including its workflow and scripts.
 
+## Update distribution
+
+Keep an encrypted backup of the update signing key outside the repository. The local key file above already contains base64. Upload it unchanged. The workflow checks the key against the public key in the app before building and signs the final notarized ZIP with CryptoKit. Never replace the public key without planning [key rotation](https://sparkle-project.org/documentation/#rotating-signing-keys).
+
+Each stable release must include `appcast.xml` and the matching versioned ZIP. Publish the release as **latest** so GitHub serves the feed from `releases/latest/download/appcast.xml`. Keep the old ZIP available for clients that already fetched its feed. Do not edit the ZIP after signing. The draft stays outside the update channel until publication.
+
 ## Prepare a version
 
-Update `CFBundleShortVersionString` in `Info.plist` to the three-part release number and increment `CFBundleVersion`. Add a bilingual `## X.Y.Z` section to [CHANGELOG.md](../CHANGELOG.md). Its body becomes the release notes. The examples below use version `1.0.6` and build `11`.
+Update `CFBundleShortVersionString` in `Info.plist` to the three-part release number and increment `CFBundleVersion`. Add a bilingual `## X.Y.Z` section to [CHANGELOG.md](../CHANGELOG.md). Its body becomes the release notes. The examples below use version `1.1.0` and build `12`.
 
 Run on a Mac with Xcode selected as the developer directory.
 
 ```sh
-Scripts/check-version.sh v1.0.6
+Scripts/check-version.sh v1.1.0
 ./Tests/previews.sh
+./Tests/appcast.sh
 ./Tests/packages.sh
 ```
 
@@ -76,15 +85,15 @@ Commit the prepared changes and confirm the working tree is clean. Check the rem
 
 ```sh
 git status --short
-git ls-remote --tags origin refs/tags/v1.0.6
+git ls-remote --tags origin refs/tags/v1.1.0
 git push origin main
-git tag -a v1.0.6 -m "AI Usage 1.0.6"
-git push origin refs/tags/v1.0.6
+git tag -a v1.1.0 -m "AI Usage 1.1.0"
+git push origin refs/tags/v1.1.0
 ```
 
 1. Check the Intel tests in **Actions**. Intel runners also build both slices of the universal executable and verify them with `lipo`. The [native Apple Silicon tests](../.github/workflows/apple-silicon.yml) run independently on the same tag so the draft can proceed while an ARM runner is queued.
 2. If approval is required, review the tagged commit and approve the `release` environment. The job builds the universal app, signs it with Hardened Runtime and a secure timestamp, and submits it to Apple in a temporary ZIP. It staples the ticket to the app before packaging the final ZIP. The DMG is separately signed, notarized and stapled.
-3. The workflow assesses Gatekeeper, validates tickets, checks the mounted DMG, checks the extracted ZIP and generates SHA-256 checksums. Inspect the draft in **Releases**. Download the three assets into one folder and run `shasum -a 256 -c SHA256SUMS.txt` there.
+3. The workflow assesses Gatekeeper, validates tickets, checks the mounted DMG, checks the extracted ZIP and generates SHA-256 checksums. Inspect the draft in **Releases**. Confirm the draft contains `appcast.xml`. Download the DMG, ZIP and checksum file into one folder and run `shasum -a 256 -c SHA256SUMS.txt` there.
 4. Test both installation methods on a clean Mac. Check the icon, language switch, menu bar, launch at login and provider sign-ins. Keep private account information out of public logs.
 5. Check the Apple Silicon test result for the same tag and review the release notes, mark the stable release as latest and click **Publish release**. Verify the download buttons in both READMEs.
 
@@ -97,7 +106,7 @@ To test the complete release path on your Mac without uploading assets to GitHub
 ```sh
 xcrun notarytool store-credentials AIUsage --key /path/to/AuthKey.p8 --key-id KEY_ID --issuer ISSUER_ID
 ./build.sh --universal
-NOTARY_PROFILE=AIUsage Scripts/package.sh --release v1.0.6
+NOTARY_PROFILE=AIUsage Scripts/package.sh --release v1.1.0
 ```
 
 If several valid Developer ID Application identities are present, set `SIGNING_IDENTITY` to the chosen certificate’s 40-character fingerprint from `security find-identity -v -p codesigning`. The script needs access to Apple’s services and permission to mount the disk image. It writes the verified DMG, ZIP and `SHA256SUMS.txt` to `build/packages/release/`.

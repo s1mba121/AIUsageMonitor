@@ -28,6 +28,7 @@ jobs:
           ./build.sh
           cmp Resources/AppIcon.icns "build/AI Usage.app/Contents/Resources/AppIcon.icns"
           ./Tests/previews.sh --headless
+          ./Tests/appcast.sh
 
   draft:
     needs: test
@@ -40,6 +41,10 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
+      - name: Validate update signing key
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: swift Tools/Appcast.swift --validate
       - name: Build universal app
         run: |
           ./build.sh --universal
@@ -52,6 +57,10 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: Scripts/sign-ci.sh
+      - name: Sign notarized update and create Sparkle feed
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: swift Tools/Appcast.swift
       - name: Create draft with verified assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,4 +70,4 @@ jobs:
           base="AI-Usage-${GITHUB_REF_NAME#v}-universal"
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --draft --title "AI Usage ${GITHUB_REF_NAME#v}" \
-            --notes-file ../../notes.md "$base.dmg" "$base.zip" SHA256SUMS.txt
+            --notes-file ../../notes.md "$base.dmg" "$base.zip" SHA256SUMS.txt appcast.xml

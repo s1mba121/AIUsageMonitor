@@ -80,8 +80,10 @@ notarize() {
 }
 
 if [[ "$mode" == release ]]; then
-  sign=(codesign --force --timestamp --sign "$SIGNING_IDENTITY")
-  if [[ -n "${SIGNING_KEYCHAIN:-}" ]]; then sign+=(--keychain "$SIGNING_KEYCHAIN"); fi
+  signing_options=(--timestamp --sign "$SIGNING_IDENTITY")
+  if [[ -n "${SIGNING_KEYCHAIN:-}" ]]; then signing_options+=(--keychain "$SIGNING_KEYCHAIN"); fi
+  Scripts/sign-sparkle.sh "$app" "${signing_options[@]}"
+  sign=(codesign --force "${signing_options[@]}")
   echo "Signing universal app"
   "${sign[@]}" --options runtime "$app"
   codesign --verify --strict --all-architectures "$app"

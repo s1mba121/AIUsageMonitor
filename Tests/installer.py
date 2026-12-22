@@ -16,8 +16,9 @@ with tempfile.TemporaryDirectory() as folder:
     image = raw.read_bytes()
 
 app = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("build/universal/AI Usage.app")
-for offset in app_finder_info(image, app):
-    if image[offset:offset + 32] != bytes(32):
+for offset, symlink in app_finder_info(image, app):
+    expected = b"slnkrhap" + bytes(24) if symlink else bytes(32)
+    if image[offset:offset + 32] != expected:
         raise ValueError("Unexpected com.apple.FinderInfo in the packaged app")
 
 assert Path("Packaging/Installer.tiff").read_bytes() in image

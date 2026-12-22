@@ -63,6 +63,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var debugWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if ProcessInfo.processInfo.environment["AI_USAGE_DEBUG_WINDOW"] == nil {
+            UsageAlerts.shared.start()
+            Updates.shared.start()
+        }
         AppSettings.shared.syncStores()
         CursorUsageStore.shared.start()
         CodexUsageStore.shared.start()

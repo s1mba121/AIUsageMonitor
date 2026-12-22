@@ -41,7 +41,7 @@ The ZIP contains the same app. Extract it and move the app to Applications. To u
 
 ## Build from source
 
-You need **macOS 14 or later** and a recent Swift toolchain with the macOS SDK. The build uses SwiftUI and AppKit and has no third-party package dependencies. If the command line tools are missing, run `xcode-select --install` first.
+You need **macOS 14 or later** and a recent Swift toolchain with the macOS SDK. The first build downloads [Sparkle](https://sparkle-project.org/) from GitHub and verifies the archive checksum. If the command line tools are missing, run `xcode-select --install` first.
 
 ```sh
 git clone https://github.com/s1mba121/AIUsageMonitor.git
@@ -81,6 +81,12 @@ The same menu controls which icons appear, refresh frequency (30 seconds, 1 minu
 | ⌘1 | Show Cursor |
 | ⌘2 | Show Codex |
 | ⌘R | Refresh the selected tab |
+
+### Updates and alerts
+
+Install version 1.1.0 or later manually once. With **Automatically install updates** enabled, Sparkle checks GitHub Releases daily and can install a signed update when you quit. Use **Check for Updates…** to check immediately. macOS may ask you to authorize installation.
+
+Enable **Usage alerts at 80%, 90% and 100%** in the gear menu and allow notifications in macOS. AI Usage tracks the active Cursor limit and the five-hour and weekly Codex limits separately. When usage jumps across several thresholds, only the highest one triggers an alert. Notifications are local and off by default.
 
 ## Data access
 
