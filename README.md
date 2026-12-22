@@ -32,8 +32,8 @@ Click a provider’s icon to see how much of your quota you’ve used and when i
 ## Install on macOS 14 or later
 
 1. Open the [latest release](https://github.com/s1mba121/AIUsageMonitor/releases/latest) and download the **universal DMG** for Apple Silicon and Intel.
-2. Open the disk image, drag **AI Usage** into **Applications**, then eject the image.
-3. Launch AI Usage from Applications. Look for its icons in the menu bar.
+2. Open the disk image, drag **AI Usage** into **Applications**.
+3. Open AI Usage from Applications. On the first launch of each build, if the matching installer is still mounted, choose whether to eject it, eject it and move the DMG to the Trash, or keep it mounted. Look for AI Usage in the menu bar.
 
 The ZIP contains the same app. Extract it and move the app to Applications. To update, quit the previous version before replacing it. If no release has been published yet, build from source below.
 

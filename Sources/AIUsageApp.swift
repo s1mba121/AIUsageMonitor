@@ -68,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         CodexUsageStore.shared.start()
 
         guard ProcessInfo.processInfo.environment["AI_USAGE_DEBUG_WINDOW"] != nil else {
+            InstallerCleanup.offerIfInstalled()
             return
         }
 

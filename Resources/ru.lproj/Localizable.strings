@@ -102,3 +102,11 @@
 "codex.timeout" = "codex app-server не ответил вовремя";
 "codex.exited" = "codex app-server завершился";
 "codex.apiError" = "Ошибка API Codex";
+
+"installer.title" = "AI Usage установлено";
+"installer.detail" = "Значки AI Usage находятся в строке меню. Можно просто извлечь образ или ещё и переместить этот файл в Корзину:\n\n%@";
+"installer.eject" = "Только извлечь";
+"installer.trash" = "Извлечь и переместить в Корзину";
+"installer.keep" = "Оставить подключённым";
+"installer.failed" = "Не удалось завершить очистку";
+"installer.retry" = "AI Usage установлено. Завершить очистку можно в Finder.\n\n%@";
