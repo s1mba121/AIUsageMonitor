@@ -11,3 +11,4 @@ ScreenToClient
 SetParent
 SetWindowLong
 SetWindowPos
+WindowFromPoint

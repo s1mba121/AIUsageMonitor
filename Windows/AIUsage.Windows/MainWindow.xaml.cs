@@ -132,7 +132,7 @@ public partial class MainWindow : Window, IDisposable
         System.Windows.Automation.AutomationProperties.SetName(Token, T("Cursor access token", "Токен доступа Cursor"));
         Connect.Content = string.IsNullOrWhiteSpace(token) ? T("Connect", "Подключить") : T("Disconnect", "Отключить");
         Token.IsEnabled = string.IsNullOrWhiteSpace(token);
-        About.Text = $"AI Usage  {typeof(App).Assembly.GetName().Version?.ToString(3)}  ·  Windows Preview";
+        About.Text = $"AI Usage  {typeof(App).Assembly.GetName().Version?.ToString(3)}  ·  Windows Preview 4";
         Quit.Content = T("Quit", "Выйти");
         menu.Items[0].Text = Title;
         menu.Items[1].Text = T("Settings", "Настройки");

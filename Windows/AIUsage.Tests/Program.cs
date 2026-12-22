@@ -56,6 +56,22 @@ Check(TaskbarLayout.VerticalPosition(1032, 1082, 0, 1080, 26) == 1043, "Taskbar 
 Check(TaskbarLayout.VerticalPosition(-2, 48, 0, 1080, 26) == 11, "Top edge extends beyond desktop");
 Check(TaskbarLayout.VerticalPosition(1078, 1126, 0, 1080, 26) == null, "Auto-hidden taskbar");
 Check(TaskbarLayout.VerticalPosition(-60, 2, -1440, 0, 33) == -47, "Scaled taskbar on negative coordinates");
+Check(TaskbarLayout.Place(1920, 44, 5, [new(791, 1137)], trayStart: 1600) == 1142 &&
+    TaskbarLayout.VerticalPosition(1032, 1080, 0, 1080, 26) == 1043, "1920x1080 demo taskbar location");
+var fallback = new TaskbarFallback();
+fallback.Observe(false, true);
+fallback.Observe(false, true);
+Check(!fallback.Active, "Allow Explorer to complete a transient redraw");
+fallback.Observe(true, true);
+fallback.Observe(false, true);
+Check(!fallback.Active, "A successful hit test clears prior misses");
+fallback.Observe(false, true);
+fallback.Observe(false, true);
+Check(fallback.Active, "Switch to an independent overlay after persistent occlusion");
+fallback.Observe(true, false);
+Check(fallback.Active, "Keep working overlay without oscillating");
+fallback.Reset();
+Check(!fallback.Active, "Retry embedding after Explorer restarts");
 var home = Directory.CreateTempSubdirectory();
 try
 {

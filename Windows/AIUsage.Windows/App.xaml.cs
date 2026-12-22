@@ -29,6 +29,7 @@ public partial class App : Application
         if (smoke)
         {
             main.UpdateLayout();
+            TaskbarSurface.VerifyDemo();
             Dispatcher.InvokeAsync(() => Shutdown());
         }
     }

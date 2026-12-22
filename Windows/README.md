@@ -19,13 +19,13 @@
 
 ### Панель задач
 
-Три столбика на основной панели задач показывают расход Cursor и двух лимитов Codex. Наведите мышь для точных процентов или нажмите, чтобы открыть приложение. Индикатор ищет свободное место рядом со значками. Если он не появился или перекрывает кнопку, откройте **Настройки → Показывать на панели задач → Выбрать положение вручную** и переместите ползунок. Ручной режим не проверяет занятость позиции. Под флажком показа виджета видны координаты или причина скрытия. По умолчанию включено **Встроить в Проводник**. Снимите флажок для перехода к отдельному прозрачному окну поверх панели.
+Три столбика на основной панели задач показывают расход Cursor и двух лимитов Codex. Наведите мышь для точных процентов или нажмите, чтобы открыть приложение. Индикатор ищет свободное место рядом со значками. Если он не появился или перекрывает кнопку, откройте **Настройки → Показывать на панели задач → Выбрать положение вручную** и переместите ползунок. Ручной режим не проверяет занятость позиции. В настройках видны фактические координаты, размеры окна и результат проверки отрисовки. По умолчанию включено **Встроить в Проводник**. Если индикатор перекрыт или не отрисован три проверки подряд, приложение само переключается на отдельное окно поверх той же панели. Для принудительного переключения снимите флажок.
 
 ## Test on Windows 11
 
 Extract the entire archive. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and allow NuGet access for the first build. Open the `Windows` folder and run **Run-Demo.cmd** for sample data. Demo mode skips account access and settings writes. Choose **Quit** from the tray, then use **Run.cmd** for live usage. No elevation is required.
 
-The meter on the primary taskbar shows three bars for Cursor, Codex five-hour usage and Codex weekly usage. Hover for exact percentages or click to open details. If the meter is missing or overlaps an icon, go to **Settings → Show on the taskbar → Choose position manually** and move the slider to an empty space. Manual placement ignores occupied slots. Settings show coordinates or the reason the meter is hidden. Embedding is on by default. Clear **Embed directly in Explorer** to use a separate overlay. Closing the main window keeps the app in the tray.
+The meter on the primary taskbar shows three bars for Cursor, Codex five-hour usage and Codex weekly usage. Hover for exact percentages or click to open details. If the meter is missing or overlaps an icon, go to **Settings → Show on the taskbar → Choose position manually** and move the slider to an empty space. Manual placement ignores occupied slots. Settings report the actual window bounds, painting and hit test results. Embedding is on by default. Three consecutive failures switch the meter to an independent overlay at the same location. Clear **Embed directly in Explorer** to use a separate overlay. Closing the main window keeps the app in the tray.
 
 - Codex uses the local signed-in CLI or falls back to local JSONL sessions under `CODEX_HOME` (default `%USERPROFILE%\.codex`). Use `codex login` for live data. The executable override is `CODEX_USAGE_CODEX_BIN`. Local limits expire after one hour or at reset.
 - Supply a Cursor access token in Settings for this session or via `CURSOR_USAGE_TOKEN`. It goes only to `api2.cursor.sh`. This preview does not reuse Cursor desktop sign-in.
@@ -44,6 +44,6 @@ dotnet run --project AIUsage.Windows -c Release -- --demo
 ./Publish.ps1 win-arm64
 ```
 
-The smoke test loads the WPF window with sample data and exits without attaching to Explorer. Check the actual taskbar in an interactive Windows session. The publish script writes unsigned, self-contained ZIP archives and SHA-256 files under `artifacts`. Extract a matching archive and run `AIUsage.exe` without installing the SDK. No Windows automatic updater is included.
+The smoke test loads the demo, checks the pixels in all three meter bars off-screen and exits without attaching to Explorer. Check the actual taskbar in an interactive Windows session. The publish script writes unsigned, self-contained ZIP archives and SHA-256 files under `artifacts`. Extract a matching archive and run `AIUsage.exe` without installing the SDK. No Windows automatic updater is included.
 
 The project uses WPF UI and Microsoft.Windows.CsWin32. Cursor and Codex artwork comes from the same Lobe Icons assets as the macOS app. See [license](../Resources/LobeIcons-LICENSE.txt).
