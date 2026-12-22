@@ -1,0 +1,38 @@
+name: Test Windows preview
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'Windows/**'
+      - '.github/workflows/windows.yml'
+      - 'Resources/LobeIcons-LICENSE.txt'
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Check provider logic and taskbar placement
+        run: dotnet run --project Windows/AIUsage.Tests -c Release
+      - name: Compile WPF and load the demo window
+        run: ./Windows/Run.cmd --smoke-test
+      - name: Package portable preview
+        run: |
+          ./Windows/Publish.ps1 win-x64
+          ./Windows/Publish.ps1 win-arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AI-Usage-Windows-preview
+          path: Windows/artifacts/*.zip*
+          if-no-files-found: error
+          retention-days: 7
