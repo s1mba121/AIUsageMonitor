@@ -16,6 +16,8 @@
   <a href="https://github.com/s1mba121/AIUsageMonitor/releases/latest"><img src="docs/images/download-en.svg" alt="Download for macOS" width="216" height="42"></a>
 </p>
 
+**Windows 11 preview** · [Build and test the taskbar widget](Windows/README.md#test-on-windows-11) with the .NET 10 SDK. The download above is for macOS.
+
 <p align="center">
   <img src="docs/images/en-menu.png" width="180" alt="Menu bar showing Cursor at 42.6% and Codex at 64% and 32%">
 </p>

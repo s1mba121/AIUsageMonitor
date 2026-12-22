@@ -7,3 +7,8 @@ build/
 *.keychain-db
 
 sparkle-ed25519
+
+Windows/**/bin/
+Windows/**/obj/
+Windows/.vs/
+Windows/artifacts/

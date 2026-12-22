@@ -16,6 +16,8 @@
   <a href="https://github.com/s1mba121/AIUsageMonitor/releases/latest"><img src="docs/images/download-ru.svg" alt="Скачать для macOS" width="216" height="42"></a>
 </p>
 
+**Предварительная версия для Windows 11** · [Сборка и проверка виджета панели задач](Windows/README.md#проверка-на-windows-11) с SDK .NET 10. Кнопка выше скачивает версию для macOS.
+
 <p align="center">
   <img src="docs/images/ru-menu.png" width="180" alt="В строке меню Cursor показывает 42,6%, а Codex — 64% и 32%">
 </p>

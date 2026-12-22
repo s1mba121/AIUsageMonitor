@@ -1,0 +1,7 @@
+FindWindow
+GetDpiForWindow
+GetParent
+GetWindowRect
+IsWindow
+SetParent
+SetWindowPos

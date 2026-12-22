@@ -1,0 +1,69 @@
+<Window x:Class="AIUsage.Desktop.MainWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+ xmlns:local="clr-namespace:AIUsage.Desktop"
+ Title="AI Usage" Icon="AIUsage.ico" Width="440" Height="625" MinWidth="395" MinHeight="410"
+ WindowStartupLocation="CenterScreen" Background="{DynamicResource ApplicationBackgroundBrush}"
+ Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontFamily="Segoe UI Variable Text, Segoe UI"
+ UseLayoutRounding="True">
+    <DockPanel Margin="20,12,20,16">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+            <ui:Button DockPanel.Dock="Right" x:Name="Settings" Appearance="Transparent" Click="ToggleSettings" Padding="9">
+                <TextBlock x:Name="SettingsGlyph" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE713;" FontSize="17"/>
+            </ui:Button>
+            <ui:Button DockPanel.Dock="Right" x:Name="Refresh" Appearance="Transparent" Click="RefreshClick" Padding="9">
+                <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72C;" FontSize="17"/>
+            </ui:Button>
+            <TextBlock x:Name="Heading" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <ui:Button x:Name="Quit" DockPanel.Dock="Right" Appearance="Transparent" Click="QuitClick" Padding="10,5"/>
+            <TextBlock x:Name="Footer" VerticalAlignment="Center" Style="{StaticResource Muted}"/>
+        </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid>
+                <StackPanel x:Name="Overview">
+                    <DockPanel Margin="0,0,0,14">
+                        <ComboBox x:Name="Period" DockPanel.Dock="Right" MinWidth="133" SelectionChanged="PeriodChanged"/>
+                        <TextBlock x:Name="PeriodLabel" VerticalAlignment="Center" Opacity=".8"/>
+                    </DockPanel>
+                    <local:ProviderCard x:Name="CursorCard"/>
+                    <local:ProviderCard x:Name="CodexCard"/>
+                    <TextBlock x:Name="DockStatus" Margin="2,2" Style="{StaticResource Muted}"/>
+                </StackPanel>
+                <StackPanel x:Name="Preferences" Visibility="Collapsed">
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <ComboBox DockPanel.Dock="Right" MinWidth="135" x:Name="LanguageChoice" SelectionChanged="OptionsChanged">
+                                    <ComboBoxItem Content="English"/><ComboBoxItem Content="Русский"/>
+                                </ComboBox>
+                                <TextBlock x:Name="LanguageLabel" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <DockPanel>
+                                <ComboBox DockPanel.Dock="Right" MinWidth="135" x:Name="Interval" SelectionChanged="OptionsChanged"/>
+                                <TextBlock x:Name="IntervalLabel" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <CheckBox x:Name="Pin" Margin="0,14,0,0" Click="OptionsChanged"/>
+                            <CheckBox x:Name="Floating" Click="OptionsChanged"/>
+                            <CheckBox x:Name="Alerts" Click="OptionsChanged"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" x:Name="ConnectCard">
+                        <StackPanel>
+                            <TextBlock Text="Cursor" FontWeight="SemiBold" FontSize="16"/>
+                            <TextBlock x:Name="ConnectHelp" Margin="0,6,0,10" Style="{StaticResource Muted}"/>
+                            <DockPanel>
+                                <ui:Button DockPanel.Dock="Right" x:Name="Connect" Margin="6,0,0,0" Click="ConnectClick"/>
+                                <PasswordBox x:Name="Token" MaxLength="16384"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="About" Style="{StaticResource Muted}" Margin="2,4,0,6"/>
+                    <ui:Button Content="GitHub  ↗" Click="GitHubClick" Appearance="Transparent"/>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
