@@ -12,6 +12,7 @@ esac
 if [[ "$mode" == release ]]; then
   Scripts/check-version.sh "${2:?Missing release tag}" >/dev/null
   if [[ -z "${SIGNING_IDENTITY:-}" ]]; then
+    echo "Looking up Developer ID Application identity"
     SIGNING_IDENTITY=$(security find-identity -v -p codesigning ${SIGNING_KEYCHAIN:+"$SIGNING_KEYCHAIN"} |
       awk '/"Developer ID Application: / { print $2 }')
   fi
@@ -64,6 +65,7 @@ verify_app() {
 notarize() {
   local upload="$1" target="$2"
   local result="$work/notary.json"
+  echo "Submitting $(basename "$upload") for notarization"
   if ! xcrun notarytool submit "$upload" "${notary_args[@]}" --wait --timeout 30m --output-format json > "$result"; then
     cat "$result" >&2
     exit 1
@@ -80,6 +82,7 @@ notarize() {
 if [[ "$mode" == release ]]; then
   sign=(codesign --force --timestamp --sign "$SIGNING_IDENTITY")
   if [[ -n "${SIGNING_KEYCHAIN:-}" ]]; then sign+=(--keychain "$SIGNING_KEYCHAIN"); fi
+  echo "Signing universal app"
   "${sign[@]}" --options runtime "$app"
   codesign --verify --strict --all-architectures "$app"
   identity=$(codesign --display --verbose=4 "$app" 2>&1)
@@ -112,6 +115,7 @@ TXT
 
 if [[ "$mode" == release ]]; then
   hdiutil create -quiet -fs HFS+ -format UDZO -volname "AI Usage" -srcfolder "$volume" "$dmg"
+  echo "Signing disk image"
   "${sign[@]}" "$dmg"
   notarize "$dmg" "$dmg"
   codesign --verify --strict "$dmg"

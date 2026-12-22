@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.1
+## 1.0.2
 
 ### English
 
@@ -25,6 +25,12 @@ AI Usage показывает расход Cursor и Codex в строке ме�
 **Установка на macOS 14 и новее** — Скачайте универсальный DMG, перетащите AI Usage в «Программы» и откройте его оттуда. В ZIP находится то же приложение. Оба пакета подходят для Apple Silicon и Intel.
 
 Приложение использует ваши текущие аккаунты. Для Cursor может понадобиться доступ к связке ключей. Для актуальных лимитов Codex нужен Codex CLI. Подробнее в [инструкции](https://github.com/s1mba121/AIUsageMonitor/blob/main/README.ru.md).
+
+## 1.0.1
+
+Both native builds passed. The release stopped during signing setup.
+
+Обе сборки прошли тесты. Подготовка релиза остановилась на этапе настройки подписи.
 
 ## 1.0.0
 
