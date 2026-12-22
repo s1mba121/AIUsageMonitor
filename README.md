@@ -139,3 +139,7 @@ For [bug reports](https://github.com/s1mba121/AIUsageMonitor/issues), include yo
 ## Credits
 
 The tabs use artwork from installed apps when available. The menu bar and fallback artwork use [Lobe Icons](https://github.com/lobehub/lobe-icons) under the [MIT license for those assets](Resources/LobeIcons-LICENSE.txt).
+
+## License
+
+AI Usage is released under the [MIT License](LICENSE). Third-party components remain under their own licenses.

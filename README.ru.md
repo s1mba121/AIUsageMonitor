@@ -139,3 +139,7 @@ AI_USAGE_DEBUG_WINDOW=1 AI_USAGE_TAB=codex "./build/AI Usage.app/Contents/MacOS/
 ## Значки
 
 Для вкладок используются иконки установленных приложений, если они доступны. Значки строки меню и запасные иконки взяты из [Lobe Icons](https://github.com/lobehub/lobe-icons). На эти ресурсы распространяется [лицензия MIT](Resources/LobeIcons-LICENSE.txt).
+
+## Лицензия
+
+AI Usage распространяется под [лицензией MIT](LICENSE). Сторонние компоненты сохраняют собственные лицензии.
