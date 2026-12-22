@@ -43,9 +43,15 @@ Check(aggregate.Count == 11 && aggregate.Cost == .75 && aggregate.Models.Length 
 var alert = new Threshold();
 Check(!alert.Crossed(new(70, now)) && alert.Crossed(new(80, now)) && !alert.Crossed(new(85, now)) &&
     alert.Crossed(new(100, now)) && !alert.Crossed(new(100, now.AddDays(1))), "Threshold crossings per window");
-Check(TaskbarLayout.Place(1200, 180, 10, [new(0, 200), new(430, 800), new(1060, 1200)]) == 870, "Rightmost free gap");
+Check(TaskbarLayout.Place(1200, 180, 10, [new(0, 200), new(430, 800), new(1060, 1200)]) == 810, "Next to centered application buttons");
 Check(TaskbarLayout.Place(800, 200, 10, [new(0, 430), new(410, 600), new(750, 800)]) == null, "No overlap when crowded");
 Check(TaskbarLayout.Place(800, 200, 10, []) == null, "Unknown shell layout fails closed");
+Check(TaskbarLayout.Place(1200, 44, 5, [], trayStart: 990) == 941, "Missing automation data uses tray edge");
+Check(TaskbarLayout.Place(1200, 44, 5, [new(400, 900)], trayStart: 990) == 905, "Fits compact gap");
+Check(TaskbarLayout.Place(1200, 44, 5, [new(0, 980)], trayStart: 990) == null, "Protect tray");
+Check(TaskbarLayout.Place(1200, 44, 5, [new(0, 1200)], 100, 990) == 941, "Manual override");
+Check(TaskbarLayout.Place(1200, 44, 5, [], 0, 990) == 5, "Manual left edge");
+Check(TaskbarLayout.Place(1800, 66, 8, [new(600, 1350)], trayStart: 1500) == 1358, "150 percent DPI");
 var home = Directory.CreateTempSubdirectory();
 try
 {

@@ -19,13 +19,13 @@
 
 ### Панель задач
 
-Встраивание в Проводник экспериментальное. Виджет ищет свободное место между элементами основной горизонтальной панели и не меняет расположение её кнопок. При нехватке места используйте трей или плавающий виджет. Пока окно открыто или свёрнуто, под значком приложения отображается наибольший процент расхода. В настройках можно отключить оба индикатора панели задач. Для проверки попробуйте масштаб 100%, 125% и 150%, смену расположения кнопок и заполненную панель.
+Три столбика в прозрачном окне поверх основной панели задач показывают расход Cursor и двух лимитов Codex. Наведите мышь для точных процентов или нажмите, чтобы открыть приложение. Индикатор ищет свободное место рядом со значками. Если он не появился или перекрывает кнопку, откройте **Настройки → Показывать на панели задач → Выбрать положение вручную** и переместите ползунок. Ручной режим не проверяет занятость позиции. В полноэкранном режиме и при скрытой панели индикатор скрывается.
 
 ## Test on Windows 11
 
 Extract the entire archive. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and allow NuGet access for the first build. Open the `Windows` folder and run **Run-Demo.cmd** for sample data. Demo mode skips account access and settings writes. Choose **Quit** from the tray, then use **Run.cmd** for live usage. No elevation is required.
 
-The experimental primary taskbar meter shows Cursor followed by the five-hour and weekly Codex percentages. Click to open details. If Explorer does not expose a free gap, use the tray or turn on the draggable floating widget and double-click it. The app button shows the highest quota while the window is open or minimized. Closing the window keeps the app in the tray.
+The transparent overlay on the primary taskbar shows three bars for Cursor, Codex five-hour usage and Codex weekly usage. Hover for exact percentages or click to open details. If the meter is missing or overlaps an icon, go to **Settings → Show on the taskbar → Choose position manually** and move the slider to an empty space. Manual placement ignores occupied slots. Closing the main window keeps the app in the tray.
 
 - Codex uses the local signed-in CLI or falls back to local JSONL sessions under `CODEX_HOME` (default `%USERPROFILE%\.codex`). Use `codex login` for live data. The executable override is `CODEX_USAGE_CODEX_BIN`. Local limits expire after one hour or at reset.
 - Supply a Cursor access token in Settings for this session or via `CURSOR_USAGE_TOKEN`. It goes only to `api2.cursor.sh`. This preview does not reuse Cursor desktop sign-in.

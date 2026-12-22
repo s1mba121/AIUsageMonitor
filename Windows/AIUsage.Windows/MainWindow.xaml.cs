@@ -17,7 +17,7 @@ public partial class MainWindow : Window, IDisposable
     private readonly Meter desktop = new();
     private Window? floatingWindow;
     private readonly DispatcherTimer refreshTimer = new();
-    private readonly DispatcherTimer layoutTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private readonly DispatcherTimer layoutTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
     private readonly HttpClient http = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(10) };
     private readonly Sessions sessions = new(Environment.GetEnvironmentVariable("CODEX_HOME") ??
@@ -39,7 +39,7 @@ public partial class MainWindow : Window, IDisposable
         if (smoke) options = options with { Pin = false };
         if (!demo) token = Environment.GetEnvironmentVariable("CURSOR_USAGE_TOKEN");
         InitializeComponent();
-        dock = new(this, Reveal);
+        dock = new(Reveal);
         using var resource = Application.GetResourceStream(new Uri("AIUsage.ico", UriKind.Relative))!.Stream;
         using var loaded = new System.Drawing.Icon(resource, 32, 32);
         icon = (System.Drawing.Icon)loaded.Clone();
@@ -51,7 +51,7 @@ public partial class MainWindow : Window, IDisposable
         tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) Reveal(); };
         tray.BalloonTipClicked += (_, _) => Reveal();
         refreshTimer.Tick += async (_, _) => await RefreshAsync();
-        layoutTimer.Tick += async (_, _) => { await PositionAsync(); if (DateTimeOffset.Now >= nextExpiry) Render(); };
+        layoutTimer.Tick += (_, _) => { PositionMeter(); if (DateTimeOffset.Now >= nextExpiry) Render(); };
         Closing += OnClosing;
         Loaded += Start;
         Localize();
@@ -65,7 +65,7 @@ public partial class MainWindow : Window, IDisposable
         ShowFloating();
         Render();
         var refresh = RefreshAsync();
-        await PositionAsync();
+        PositionMeter();
         await refresh;
     }
 
@@ -114,6 +114,12 @@ public partial class MainWindow : Window, IDisposable
         refreshTimer.Interval = TimeSpan.FromSeconds(options.Seconds);
         Pin.Content = T("Show on the taskbar", "Показывать на панели задач");
         Pin.IsChecked = options.Pin;
+        Placement.Visibility = options.Pin ? Visibility.Visible : Visibility.Collapsed;
+        Manual.Content = T("Choose position manually", "Выбрать положение вручную");
+        Manual.IsChecked = options.Position.HasValue;
+        BarPosition.Visibility = options.Position.HasValue ? Visibility.Visible : Visibility.Collapsed;
+        BarPosition.Value = options.Position ?? 75;
+        System.Windows.Automation.AutomationProperties.SetName(BarPosition, T("Taskbar position", "Положение на панели задач"));
         Floating.Content = T("Floating widget", "Плавающий виджет");
         Floating.IsChecked = options.Floating;
         Alerts.Content = T("Notify at 80% and 100%", "Уведомлять при 80% и 100%");
@@ -138,7 +144,7 @@ public partial class MainWindow : Window, IDisposable
         saveFailed = !demo && !options.Save();
     }
 
-    private async void OptionsChanged(object sender, RoutedEventArgs e)
+    private void OptionsChanged(object sender, RoutedEventArgs e)
     {
         if (!ready) return;
         options = options with
@@ -146,6 +152,7 @@ public partial class MainWindow : Window, IDisposable
             Russian = LanguageChoice.SelectedIndex == 1,
             Seconds = Interval.SelectedIndex switch { 0 => 30, 1 => 60, _ => 300 },
             Pin = Pin.IsChecked == true,
+            Position = Manual.IsChecked == true ? (int)BarPosition.Value : null,
             Floating = Floating.IsChecked == true,
             Alerts = Alerts.IsChecked == true
         };
@@ -153,7 +160,7 @@ public partial class MainWindow : Window, IDisposable
         Localize();
         ShowFloating();
         Render();
-        await PositionAsync();
+        PositionMeter();
     }
 
     private async void PeriodChanged(object sender, RoutedEventArgs e)
@@ -177,14 +184,21 @@ public partial class MainWindow : Window, IDisposable
         await RefreshAsync();
     }
 
-    private async Task PositionAsync()
+    private void MoveMeter(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!ready || !options.Position.HasValue) return;
+        options = options with { Position = (int)Math.Round(e.NewValue) };
+        Save();
+        PositionMeter();
+    }
+
+    private void PositionMeter()
     {
         if (disposed) return;
-        if (!options.Pin) { dock.Dispose(); attached = false; }
-        else attached = await dock.PositionAsync();
-        if (!disposed) DockStatus.Text = !options.Pin ? T("Available in the system tray.", "Доступно в трее.")
-            : attached ? T("On taskbar  ·  Cursor / Codex 5h / week", "На панели задач  ·  Cursor / Codex 5 ч / неделя")
-            : T("Taskbar unavailable. Use the tray or enable the floating widget.", "Панель задач недоступна. Используйте трей или включите плавающий виджет.");
+        attached = options.Pin ? dock.Position(options.Position) : dock.Hide();
+        DockStatus.Text = !options.Pin ? T("Available in the system tray.", "Доступно в трее.")
+            : attached ? T("Taskbar bars from left to right · Cursor, Codex 5h, week", "Столбики слева направо · Cursor, Codex 5 ч, неделя")
+            : T("No taskbar slot. Try manual placement in Settings.", "Нет места на панели задач. Выберите положение вручную в настройках.");
     }
 
     private void ShowFloating()
