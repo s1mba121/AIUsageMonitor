@@ -18,7 +18,7 @@ struct CursorMenuBarLabel: View {
 
     private var menuBarHelp: String {
         guard let snapshot = store.snapshot else { return "Cursor / Grok" }
-        return "\(snapshot.limitTitle) · занято \(usage)"
+        return localized("menu.usage", snapshot.limitTitle, usage)
     }
 }
 
@@ -42,7 +42,7 @@ struct CodexMenuBarLabel: View {
         switch (primary, secondary) {
         case let (p?, s?): return "\(p) · \(s)"
         case let (p?, nil): return p
-        case let (nil, s?): return "нед \(s)"
+        case let (nil, s?): return localized("menu.week", s)
         case (nil, nil): return "—"
         }
     }
@@ -52,6 +52,6 @@ struct CodexMenuBarLabel: View {
         let now = Date()
         let primary = CodexUsageMath.effectivePercent(limits.primary, now: now).map { Format.percent($0) } ?? "—"
         let secondary = CodexUsageMath.effectivePercent(limits.secondary, now: now).map { Format.percent($0) } ?? "—"
-        return "Codex · 5 часов: \(primary) · неделя: \(secondary)"
+        return localized("menu.codexHelp", primary, secondary)
     }
 }

@@ -31,6 +31,37 @@ extension PreviewStore where Snapshot == CursorSnapshot {
 struct Previews {
     @MainActor static func main() throws {
         _ = NSApplication.shared
+        let saved = UserDefaults.standard.object(forKey: AppLanguage.preferenceKey)
+        defer { UserDefaults.standard.set(saved, forKey: AppLanguage.preferenceKey) }
+        precondition(AppLanguage.preferred(in: ["ru-RU", "en"]) == .russian)
+        precondition(AppLanguage.preferred(in: ["de", "en-GB"]) == .english)
+        precondition(AppLanguage.preferred(in: ["fr"]) == .english)
+        precondition(CursorPeriod(saved: "30 дней") == .monthly)
+        precondition(CodexPeriod(saved: "5ч") == .fiveHours)
+        try checkTranslations()
+        for language in AppLanguage.allCases {
+            AppSettings.shared.language = language
+            precondition(AppLanguage.current == language)
+            try renderExamples(language)
+        }
+    }
+
+    static func checkTranslations() throws {
+        func placeholders(_ language: AppLanguage) throws -> [String: Int] {
+            let url = language.bundle.url(forResource: "Localizable", withExtension: "strings")!
+            let strings = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as! [String: String]
+            precondition(!strings.isEmpty && !strings.values.contains(""))
+            return strings.mapValues { $0.components(separatedBy: "%@").count - 1 }
+        }
+        let english = try placeholders(.english)
+        let russian = try placeholders(.russian)
+        precondition(english == russian)
+        print("Checked \(english.count) translations and placeholders")
+    }
+
+    @MainActor static func renderExamples(_ language: AppLanguage) throws {
+        cursor.errorMessage = nil
+        codex.warningMessage = nil
         let date = Date()
         let reset = date.addingTimeInterval(184320)
         let email = "alex@example.com"
@@ -71,7 +102,7 @@ struct Previews {
         let menu = ImageRenderer(content: labels.padding(8).foregroundStyle(.black).background(.white))
         menu.scale = 2
         let png = NSBitmapImageRep(cgImage: menu.cgImage!).representation(using: .png, properties: [:])!
-        try png.write(to: URL(fileURLWithPath: "build/menu.png"))
+        try png.write(to: URL(fileURLWithPath: "build/\(language.rawValue)-menu.png"))
         for tab in SourceTab.allCases {
             try render(tab, theme: .light, name: tab.rawValue)
             try render(tab, theme: .dark, name: tab.rawValue + "-dark")
@@ -79,7 +110,7 @@ struct Previews {
         codex.snapshot = sample(date.addingTimeInterval(35), percent: 100)
         try render(.codex, theme: .light, name: "blocked")
         codex.snapshot = sample(date.addingTimeInterval(-3600))
-        codex.warningMessage = "Не удалось обновить лимиты. Данные могут быть устаревшими."
+        codex.warningMessage = localized("codex.refreshError", localized("codex.timeout"))
         try render(.codex, theme: .dark, name: "expired")
         var longUsage = usage
         longUsage.models[0] = CursorModelUsage(name: String(repeating: "long-model-name-", count: 8), tokens: 7625000, costCents: 0)
@@ -95,11 +126,22 @@ struct Previews {
                                          updatedAt: date, isGrokPool: false)
         try render(.cursor, theme: .dark, name: "missing")
         cursor.snapshot = nil
-        cursor.errorMessage = "Войдите в Cursor и повторите попытку."
+        cursor.errorMessage = localized("cursor.signIn")
         try render(.cursor, theme: .light, name: "error")
         precondition(CodexUsageMath.effectivePercent(codex.snapshot?.rateLimits?.primary, now: date) == nil)
-        precondition(Format.resetLabel(date.addingTimeInterval(35), now: date) == "Сброс в течение минуты")
-        precondition(Format.requests(21) == "21 запрос" && Format.requests(112) == "112 запросов")
+        let soon = Format.resetLabel(date.addingTimeInterval(35), now: date)
+        if language == .english {
+            precondition(soon == "Resets in under a minute")
+            precondition(Format.requests(1) == "1 request" && Format.requests(21) == "21 requests")
+            precondition(Format.percent(42.6) == "42.6%")
+            precondition(CursorPeriod.monthly.title == "30 days")
+        } else {
+            precondition(soon == "Сброс в течение минуты")
+            precondition(Format.requests(21) == "21 запрос" && Format.requests(112) == "112 запросов")
+            precondition(Format.requests(22) == "22 запроса" && Format.requests(11) == "11 запросов")
+            precondition(Format.percent(42.6) == "42,6%")
+            precondition(CursorPeriod.monthly.title == "30 дней")
+        }
     }
 
     @MainActor static func render(_ tab: SourceTab, theme: ColorScheme, name: String) throws {
@@ -114,11 +156,24 @@ struct Previews {
             host.layoutSubtreeIfNeeded()
             RunLoop.main.run(until: Date().addingTimeInterval(0.08))
         }
-        print(name, host.bounds.size)
+        let filename = AppLanguage.current.rawValue + "-" + name
+        print(filename, host.bounds.size)
         precondition(host.bounds.width == 360 && host.bounds.height <= 756)
-        let image = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
-        host.cacheDisplay(in: host.bounds, to: image)
-        let file = URL(fileURLWithPath: "build/\(name).png")
-        try image.representation(using: .png, properties: [:])!.write(to: file)
+        func capture() -> Data {
+            let image = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+            host.cacheDisplay(in: host.bounds, to: image)
+            return image.representation(using: .png, properties: [:])!
+        }
+        let original = capture()
+        try original.write(to: URL(fileURLWithPath: "build/\(filename).png"))
+        if filename == "en-cursor" {
+            AppSettings.shared.language = .russian
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            host.layoutSubtreeIfNeeded()
+            let switched = capture()
+            precondition(switched != original)
+            try switched.write(to: URL(fileURLWithPath: "build/switched-to-ru.png"))
+            AppSettings.shared.language = .english
+        }
     }
 }

@@ -11,26 +11,35 @@ enum CursorTokenError: LocalizedError {
     case stateValueMissing(String)
     case keychainDenied(OSStatus)
     case decryptionFailed
-    case refreshFailed(String)
+    case refreshFailed(Int)
+    case noResponse
+    case unexpectedResponse
+    case expired
 
     var errorDescription: String? {
         switch self {
         case .cursorNotFound:
-            return "Не найдена база Cursor. Установлен ли Cursor?"
+            return localized("cursor.notFound")
         case .stateValueMissing(let key):
-            return "В базе Cursor нет значения \(key). Войдите в Cursor."
+            return localized("cursor.missing", key)
         case .keychainDenied(let status):
             if status == errSecUserCanceled {
-                return "Доступ к Keychain отменён. Нажмите «Обновить» и разрешите доступ."
+                return localized("cursor.cancelled")
             }
             if status == errSecItemNotFound {
-                return "В Keychain нет ключа Cursor Safe Storage. Запустите Cursor и войдите в аккаунт."
+                return localized("cursor.noKey")
             }
-            return "Keychain вернул ошибку \(status). Разрешите доступ приложению."
+            return localized("cursor.keychainError", String(status))
         case .decryptionFailed:
-            return "Не удалось расшифровать токен Cursor."
-        case .refreshFailed(let message):
-            return "Не удалось обновить токен Cursor: \(message)"
+            return localized("cursor.decrypt")
+        case .refreshFailed(let status):
+            return localized("cursor.refreshError", "HTTP \(status)")
+        case .noResponse:
+            return localized("cursor.noResponse")
+        case .unexpectedResponse:
+            return localized("cursor.unexpected")
+        case .expired:
+            return localized("cursor.expired")
         }
     }
 }
@@ -86,23 +95,21 @@ actor CursorTokenProvider {
 
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else {
-            throw CursorTokenError.refreshFailed("нет ответа")
+            throw CursorTokenError.noResponse
         }
         guard (200..<300).contains(http.statusCode) else {
-            throw CursorTokenError.refreshFailed("HTTP \(http.statusCode)")
+            throw CursorTokenError.refreshFailed(http.statusCode)
         }
         guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw CursorTokenError.refreshFailed("неожиданный ответ")
+            throw CursorTokenError.unexpectedResponse
         }
         let shouldLogout = object["shouldLogout"] as? Bool ?? false
         guard let token = object["access_token"] as? String, !token.isEmpty, !shouldLogout else {
-            throw CursorTokenError.refreshFailed("сессия истекла, войдите в Cursor заново")
+            throw CursorTokenError.expired
         }
         cachedAccessToken = token
         return token
     }
-
-    // MARK: - SQLite
 
     private func stateValue(_ key: String) throws -> String {
         guard FileManager.default.fileExists(atPath: dbPath) else {
@@ -114,9 +121,7 @@ actor CursorTokenProvider {
         } catch {
             firstError = error
         }
-        // Когда Cursor закрыт, рядом с WAL-базой нет -shm/-wal, и SQLite в режиме
-        // read-only не может её открыть. В этот момент WAL уже применён к основной
-        // базе, поэтому безопасно дочитать значение как immutable.
+        // Only use immutable mode when there are no outstanding WAL files.
         if isWALMissingOrEmpty, let value = try? queryStateValue(key, immutable: true) {
             return value
         }
@@ -154,8 +159,6 @@ actor CursorTokenProvider {
         return String(cString: cString)
     }
 
-    // MARK: - Keychain / safe storage
-
     private func decryptIfNeeded(_ value: String) throws -> String {
         let prefix = "cursor-safe-storage:v1:"
         guard value.hasPrefix(prefix) else {
@@ -189,7 +192,7 @@ actor CursorTokenProvider {
     private func keychainPassword() throws -> String {
         if let cachedKeychainPassword { return cachedKeychainPassword }
         let context = LAContext()
-        context.localizedReason = "AI Usage читает токен Cursor, чтобы показать расход токенов."
+        context.localizedReason = localized("cursor.keychainReason")
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "Cursor Safe Storage",

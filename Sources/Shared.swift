@@ -3,81 +3,78 @@ import SwiftUI
 import AppKit
 import ServiceManagement
 
-// MARK: - Formatting
-
 enum Format {
+    static func number<T: BinaryInteger>(_ value: T) -> String {
+        IntegerFormatStyle<T>(locale: AppLanguage.current.locale).format(value)
+    }
+
     static func compactTokens(_ value: Int64) -> String {
         let v = Double(value)
-        if v >= 1_000_000_000 { return String(format: "%.2fB", v / 1_000_000_000) }
-        if v >= 1_000_000 { return String(format: "%.1fM", v / 1_000_000) }
-        if v >= 1_000 { return String(format: "%.0fK", v / 1_000) }
-        return "\(value)"
+        let locale = AppLanguage.current.locale
+        if v >= 1_000_000_000 { return String(format: "%.2fB", locale: locale, v / 1_000_000_000) }
+        if v >= 1_000_000 { return String(format: "%.1fM", locale: locale, v / 1_000_000) }
+        if v >= 1_000 { return String(format: "%.0fK", locale: locale, v / 1_000) }
+        return String(value)
     }
 
     static func requests(_ count: Int) -> String {
-        let noun: String
-        switch (count % 100, count % 10) {
-        case (11...14, _): noun = "запросов"
-        case (_, 1): noun = "запрос"
-        case (_, 2...4): noun = "запроса"
-        default: noun = "запросов"
+        let value = number(count)
+        if AppLanguage.current == .english {
+            return count == 1 ? localized("requests.one", value) : localized("requests.many", value)
         }
-        return "\(count.formatted()) \(noun)"
+        switch (count % 100, count % 10) {
+        case (11...14, _): return localized("requests.many", value)
+        case (_, 1): return localized("requests.one", value)
+        case (_, 2...4): return localized("requests.few", value)
+        default: return localized("requests.many", value)
+        }
     }
 
     static func percent(_ value: Double) -> String {
-        String(format: "%.1f%%", value)
+        String(format: "%.1f%%", locale: AppLanguage.current.locale, value)
     }
 
     static func displayPercent(_ value: Double) -> String {
         let bounded = min(100, max(0, value))
         return bounded.rounded() == bounded ? percentShort(bounded) : percent(bounded)
     }
+
     static func percentShort(_ value: Double) -> String {
         String(format: "%.0f%%", value)
     }
 
     static func dollars(cents: Double) -> String {
-        String(format: "$%.2f", cents / 100)
+        String(format: "$%.2f", locale: AppLanguage.current.locale, cents / 100)
     }
 
     static func resetLabel(_ date: Date, now: Date) -> String {
         let seconds = max(0, date.timeIntervalSince(now))
-        if seconds < 60 { return "Сброс в течение минуты" }
+        if seconds < 60 { return localized("reset.soon") }
         let totalMinutes = Int(seconds / 60)
         let days = totalMinutes / (24 * 60)
         let hours = (totalMinutes % (24 * 60)) / 60
         let minutes = totalMinutes % 60
-        if days > 0 { return "Сброс через \(days) д \(hours) ч" }
-        if hours > 0 { return "Сброс через \(hours) ч \(minutes) мин" }
-        return "Сброс через \(minutes) мин"
+        if days > 0 { return localized("reset.days", String(days), String(hours)) }
+        if hours > 0 { return localized("reset.hours", String(hours), String(minutes)) }
+        return localized("reset.minutes", String(minutes))
     }
 
-    static let resetFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "ru_RU")
-        f.dateFormat = "d MMM, HH:mm"
-        return f
-    }()
+    static func resetDate(_ date: Date) -> String {
+        date.formatted(.dateTime.month(.abbreviated).day().hour().minute().locale(AppLanguage.current.locale))
+    }
 
-    static let timeFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "ru_RU")
-        f.dateFormat = "HH:mm:ss"
-        return f
-    }()
+    static func time(_ date: Date) -> String {
+        date.formatted(.dateTime.hour().minute().second().locale(AppLanguage.current.locale))
+    }
+
+    static func dayLabel(_ date: Date) -> String {
+        date.formatted(.dateTime.month(.abbreviated).day().locale(AppLanguage.current.locale))
+    }
 
     static let dayKeyFormatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
-
-    static let dayLabelFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "ru_RU")
-        f.dateFormat = "d MMM"
         return f
     }()
 
@@ -89,8 +86,6 @@ enum Format {
         dayKeyFormatter.date(from: key)
     }
 }
-
-// MARK: - Launch at login
 
 enum LoginItem {
     static var isEnabled: Bool {
@@ -130,7 +125,7 @@ struct ErrorBanner: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             if let retry {
-                Button("Повторить", action: retry)
+                Button(localized("retry"), action: retry)
                     .buttonStyle(.plain)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.primary)
@@ -160,7 +155,7 @@ struct EmptyErrorState: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("Повторить", action: retry)
+            Button(localized("retry"), action: retry)
                 .buttonStyle(.borderedProminent)
                 .controlSize(.regular)
         }

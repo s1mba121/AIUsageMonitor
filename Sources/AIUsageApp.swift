@@ -9,7 +9,6 @@ struct AIUsageApp: App {
     @StateObject private var codexStore = CodexUsageStore.shared
 
     var body: some Scene {
-        // Отдельный индикатор Cursor в строке меню.
         MenuBarExtra(isInserted: cursorInserted) {
             RootPopover(
                 initialTab: .cursor,
@@ -18,11 +17,10 @@ struct AIUsageApp: App {
                 codexStore: codexStore
             )
         } label: {
-            CursorMenuBarLabel(store: cursorStore)
+            CursorMenuBarLabel(store: cursorStore).id(settings.language)
         }
         .menuBarExtraStyle(.window)
 
-        // Отдельный индикатор Codex в строке меню.
         MenuBarExtra(isInserted: codexInserted) {
             RootPopover(
                 initialTab: .codex,
@@ -31,7 +29,7 @@ struct AIUsageApp: App {
                 codexStore: codexStore
             )
         } label: {
-            CodexMenuBarLabel(store: codexStore)
+            CodexMenuBarLabel(store: codexStore).id(settings.language)
         }
         .menuBarExtraStyle(.window)
     }

@@ -6,7 +6,8 @@ final class CursorUsageStore: ObservableObject {
     static let shared = CursorUsageStore()
 
     @Published private(set) var snapshot: CursorSnapshot?
-    @Published private(set) var errorMessage: String?
+    @Published private var failure: Error?
+    var errorMessage: String? { failure?.localizedDescription }
     @Published private(set) var isLoading = false
     @Published var refreshInterval: TimeInterval = 30 {
         didSet {
@@ -53,9 +54,9 @@ final class CursorUsageStore: ObservableObject {
                     }
                     snapshot = try await CursorAPIClient(token: token).fetchSnapshot(email: email)
                 }
-                errorMessage = nil
+                failure = nil
             } catch {
-                errorMessage = error.localizedDescription
+                failure = error
             }
         }
     }
