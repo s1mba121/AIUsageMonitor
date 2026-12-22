@@ -1,0 +1,23 @@
+name: Test Apple Silicon
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Build native app and check resources without a GPU
+        run: |
+          test "$(uname -m)" = arm64
+          ./build.sh
+          cmp Resources/AppIcon.icns "build/AI Usage.app/Contents/Resources/AppIcon.icns"
+          ./Tests/previews.sh --headless
