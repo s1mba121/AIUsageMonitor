@@ -1,4 +1,4 @@
-# AI Usage for Windows · Preview
+# AI Usage for Windows
 
 [Русский](#проверка-на-windows-11) · [English](#test-on-windows-11)
 
@@ -6,15 +6,17 @@
 
 Распакуйте архив целиком. Для сборки нужны [SDK .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0) и доступ к NuGet. Файлы запуска находятся в папке `Windows`. Права администратора приложению не нужны.
 
-1. Запустите **Run-Demo.cmd**. В деморежиме используются примеры данных. Приложение не читает историю, не обращается к сервисам и не сохраняет настройки.
-2. Проверьте индикатор на основной панели задач. Слева показан расход Cursor, справа — расход Codex за 5 часов и неделю. Щелчок открывает окно с лимитами и временем сброса. Раскройте «Токены» для разбивки по моделям.
-3. Откройте настройки. Проверьте смену языка, обновление и плавающий виджет. Его можно переместить мышью и дважды щёлкнуть для открытия окна.
-4. Закройте окно крестиком. Приложение останется в трее. Выберите **Выйти** в меню значка, затем запустите **Run.cmd** для своих данных.
+1. Завершите старую версию через значок в трее → **Выйти**. Запустите **Build.cmd**. Скрипт проверит логику, соберёт автономную версию для x64 или ARM64, проверит окна в деморежиме и запустит приложение с вашими данными.
+2. Для следующих запусков открывайте **AIUsage.exe** в `Windows\artifacts\AI-Usage-win-x64` или `Windows\artifacts\AI-Usage-win-arm64`. При переносе копируйте папку целиком. В настройках можно включить запуск в трее при входе в Windows. Если перенесёте приложение, включите автозапуск заново из новой папки.
+3. Щёлкните по сервису на панели задач, чтобы увидеть лимиты и время сброса. Раскройте «Токены» для разбивки по моделям и графика Codex. История охватывает последние 7 или 30 календарных дней, включая сегодня. Наведите мышь на столбец для точного значения.
+4. F5 обновляет данные. Esc закрывает настройки или сворачивает окно в трей. Повторный запуск возвращает окно. Для полного выхода выберите **Выйти**.
+
+**Run.cmd** запускает приложение из исходников, **Run-Demo.cmd** показывает примеры без чтения аккаунтов, записи настроек и запросов к сервисам.
 
 ### Учётные записи
 
 - **Codex**. Выполните `codex login` в установленном Codex CLI. Приложение запрашивает лимиты у локального `codex app-server`. Поддерживаются `codex.exe`, установка через npm с Node.js и абсолютный путь к исполняемому файлу в `CODEX_USAGE_CODEX_BIN`. При недоступности CLI приложение показывает сведения из локальных сессий в `CODEX_HOME` или `%USERPROFILE%\.codex`. Для лимитов используются записи не старше часа. Прочерк означает отсутствие актуальных данных.
-- **Cursor**. Введите собственный токен доступа Cursor в настройках на время сеанса или укажите его через `CURSOR_USAGE_TOKEN` перед запуском. Пароль от аккаунта не подходит. Приложение отправляет токен только на `api2.cursor.sh` и не сохраняет его в настройках. Вход через уже установленное приложение Cursor в этой версии не реализован.
+- **Cursor**. В настройках введите свой токен доступа Cursor. По умолчанию он действует до выхода. Если выбрать «Запомнить на этом компьютере», после успешной проверки приложение сохранит токен через Windows DPAPI в `%LOCALAPPDATA%\AI Usage\cursor.dat` для текущего пользователя. «Отключить» удалит сохранённый токен. Переменная `CURSOR_USAGE_TOKEN` имеет приоритет при запуске. Приложение отправляет токен только на `api2.cursor.sh`. Автоматического входа через установленный Cursor нет.
 - Настройки хранятся в `%LOCALAPPDATA%\AI Usage\settings.json`. Уведомления выключены по умолчанию. При включении они появляются при пересечении 80% и 100% в пределах одного периода.
 
 ### Панель задач
@@ -27,14 +29,16 @@
 
 ## Test on Windows 11
 
-Extract the entire archive. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and allow NuGet access for the first build. Open the `Windows` folder and run **Run-Demo.cmd** for sample data. Demo mode skips account access and settings writes. Choose **Quit** from the tray, then use **Run.cmd** for live usage. No elevation is required.
+Extract the entire archive. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and allow NuGet access for the first build. Quit any older copy from the tray. In the `Windows` folder, run **Build.cmd** to test, publish a self-contained x64 or ARM64 build, smoke-test the UI and launch live usage. No elevation is required. Next time, open **AIUsage.exe** under `Windows\artifacts\AI-Usage-win-x64` or `Windows\artifacts\AI-Usage-win-arm64`. Keep the entire output folder together. Enable sign-in startup in Settings after moving it to a permanent location.
+
+**Run.cmd** runs live from source. **Run-Demo.cmd** skips account access and settings writes. F5 refreshes usage. Esc returns from settings or hides the window. Expand Tokens for model counts and daily Codex activity over 7 or 30 local calendar days including today. Hover over a bar for the exact count.
 
 The meter uses the first free space at the left edge of the primary taskbar. Choose **Both**, **Cursor** or **Codex** in **Settings → Show on the taskbar → Services**. The Cursor icon shows usage to one decimal place. Codex shows five-hour and weekly usage in that order. A lone weekly percentage is marked “wk”. Click an icon or percentage to open the corresponding provider card. This selection updates the taskbar and tray tooltip, and leaves both providers in the main window. Normal launches remember the selection. Demo mode starts with both.
 
 For manual positioning, enable **Choose position manually** and move the slider to a free space. The default display mode is an overlay. If **Embed directly in Explorer** is enabled, three consecutive display failures switch back to the overlay. Hover over the position hint in Settings for actual window coordinates and rendering diagnostics. Closing the main window keeps the app in the tray.
 
 - Codex uses the local signed-in CLI or falls back to local JSONL sessions under `CODEX_HOME` (default `%USERPROFILE%\.codex`). Use `codex login` for live data. The executable override is `CODEX_USAGE_CODEX_BIN`. Local limits expire after one hour or at reset.
-- Supply a Cursor access token in Settings for this session or via `CURSOR_USAGE_TOKEN`. It goes only to `api2.cursor.sh`. This preview does not reuse Cursor desktop sign-in.
+- Enter a Cursor access token in Settings. It goes only to `api2.cursor.sh`. Opt in to remember it after a successful check using Windows DPAPI for the current user in `%LOCALAPPDATA%\AI Usage\cursor.dat`. Disconnect removes the saved token. An explicit `CURSOR_USAGE_TOKEN` overrides storage at startup. Cursor desktop sign-in is not imported.
 - Preferences are saved in `%LOCALAPPDATA%\AI Usage\settings.json` without tokens. Optional notifications fire when usage crosses 80% or 100% in a given window.
 
 ## Build and test
