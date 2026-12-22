@@ -1,6 +1,6 @@
 # Releasing AI Usage
 
-A push of a stable version tag, starting with `v1.0.0`, runs the [macOS release workflow](../.github/workflows/release.yml). The tag is public immediately. The release stays a draft until a maintainer publishes it.
+A push of a stable version tag runs the [macOS release workflow](../.github/workflows/release.yml). The tag is public immediately. The release stays a draft until a maintainer publishes it.
 
 ## One-time setup
 
@@ -32,17 +32,29 @@ The signing step imports the certificate into a temporary keychain on a GitHub-h
 
 ## Prepare a version
 
-Update `CFBundleShortVersionString` in `Info.plist` to the three-part release number and increment `CFBundleVersion`. Add a bilingual `## X.Y.Z` section to [CHANGELOG.md](../CHANGELOG.md). Its body becomes the release notes. The first release uses version `1.0.0` and build `5`.
+Update `CFBundleShortVersionString` in `Info.plist` to the three-part release number and increment `CFBundleVersion`. Add a bilingual `## X.Y.Z` section to [CHANGELOG.md](../CHANGELOG.md). Its body becomes the release notes. The first release uses version `1.0.1` and build `6`.
 
 Run on a Mac with Xcode selected as the developer directory.
 
 ```sh
-Scripts/check-version.sh v1.0.0
+Scripts/check-version.sh v1.0.1
 ./Tests/previews.sh
 ./Tests/packages.sh
 ```
 
 The package test builds both CPU architectures, verifies the universal binary, extracts the ZIP and validates the DMG checksum. Files under `build/packages/local/` are ad hoc signed for local testing only. Never publish them.
+
+GitHub runners use `./Tests/previews.sh --headless` to skip window creation and SwiftUI rendering. Run the full preview tests locally to check layout in both themes.
+
+### Updating the app icon
+
+Builds copy the checked-in icon so they can run without Metal. After changing `Sources/AppIcon.swift` or the renderer, regenerate the icon on a Mac with a display and commit `Resources/AppIcon.icns` with the source changes.
+
+```sh
+mkdir -p build
+swiftc -target "$(uname -m)-apple-macos14.0" Sources/AppIcon.swift Tools/RenderIcon.swift -o build/render-icon
+build/render-icon Resources/AppIcon.icns
+```
 
 ## Create the draft
 
@@ -50,14 +62,14 @@ Commit the prepared changes and confirm the working tree is clean. Check the rem
 
 ```sh
 git status --short
-git ls-remote --tags origin refs/tags/v1.0.0
+git ls-remote --tags origin refs/tags/v1.0.1
 git push origin main
-git tag -a v1.0.0 -m "AI Usage 1.0.0"
-git push origin refs/tags/v1.0.0
+git tag -a v1.0.1 -m "AI Usage 1.0.1"
+git push origin refs/tags/v1.0.1
 ```
 
-1. Check the native builds and offline preview tests on both Intel and Apple Silicon in **Actions**.
-2. Approve the `release` environment after checking the commit. The job builds the universal app, signs it with Hardened Runtime and a secure timestamp, and submits it to Apple in a temporary ZIP. It staples the ticket to the app before packaging the final ZIP. The DMG is separately signed, notarized and stapled.
+1. Check the native builds and headless localization and formatting tests on both Intel and Apple Silicon in **Actions**.
+2. If approval is required, review the tagged commit and approve the `release` environment. The job builds the universal app, signs it with Hardened Runtime and a secure timestamp, and submits it to Apple in a temporary ZIP. It staples the ticket to the app before packaging the final ZIP. The DMG is separately signed, notarized and stapled.
 3. The workflow assesses Gatekeeper, validates tickets, checks the mounted DMG, checks the extracted ZIP and generates SHA-256 checksums. Inspect the draft in **Releases**. Download the three assets into one folder and run `shasum -a 256 -c SHA256SUMS.txt` there.
 4. Test both installation methods on a clean Mac. Check the icon, language switch, menu bar, launch at login and provider sign-ins. Keep private account information out of public logs.
 5. Check the release notes, mark the stable release as latest and click **Publish release**. Verify the download buttons in both READMEs.
@@ -71,7 +83,7 @@ To test the complete release path on your Mac without uploading assets to GitHub
 ```sh
 xcrun notarytool store-credentials AIUsage --key /path/to/AuthKey.p8 --key-id KEY_ID --issuer ISSUER_ID
 ./build.sh --universal
-NOTARY_PROFILE=AIUsage Scripts/package.sh --release v1.0.0
+NOTARY_PROFILE=AIUsage Scripts/package.sh --release v1.0.1
 ```
 
 If several valid Developer ID Application identities are present, set `SIGNING_IDENTITY` to the chosen certificate’s 40-character fingerprint from `security find-identity -v -p codesigning`. The script needs access to Apple’s services and permission to mount the disk image. It writes the verified DMG, ZIP and `SHA256SUMS.txt` to `build/packages/release/`.
