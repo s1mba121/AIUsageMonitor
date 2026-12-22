@@ -30,7 +30,8 @@ extension PreviewStore where Snapshot == CursorSnapshot {
 @main
 struct Previews {
     @MainActor static func main() throws {
-        _ = NSApplication.shared
+        let headless = CommandLine.arguments.contains("--headless")
+        if !headless { _ = NSApplication.shared }
         let saved = UserDefaults.standard.object(forKey: AppLanguage.preferenceKey)
         defer { UserDefaults.standard.set(saved, forKey: AppLanguage.preferenceKey) }
         precondition(AppLanguage.preferred(in: ["ru-RU", "en"]) == .russian)
@@ -42,7 +43,28 @@ struct Previews {
         for language in AppLanguage.allCases {
             AppSettings.shared.language = language
             precondition(AppLanguage.current == language)
-            try renderExamples(language)
+            checkFormatting(language)
+            if !headless { try renderExamples(language) }
+            print("Passed checks for \(language.rawValue)")
+        }
+    }
+
+    static func checkFormatting(_ language: AppLanguage) {
+        let date = Date()
+        let expired = CodexRateWindow(usedPercent: 70, windowMinutes: 300, resetsAt: date)
+        precondition(CodexUsageMath.effectivePercent(expired, now: date) == nil)
+        let soon = Format.resetLabel(date.addingTimeInterval(35), now: date)
+        if language == .english {
+            precondition(soon == "Resets in under a minute")
+            precondition(Format.requests(1) == "1 request" && Format.requests(21) == "21 requests")
+            precondition(Format.percent(42.6) == "42.6%")
+            precondition(CursorPeriod.monthly.title == "30 days")
+        } else {
+            precondition(soon == "Сброс в течение минуты")
+            precondition(Format.requests(21) == "21 запрос" && Format.requests(112) == "112 запросов")
+            precondition(Format.requests(22) == "22 запроса" && Format.requests(11) == "11 запросов")
+            precondition(Format.percent(42.6) == "42,6%")
+            precondition(CursorPeriod.monthly.title == "30 дней")
         }
     }
 
@@ -128,20 +150,6 @@ struct Previews {
         cursor.snapshot = nil
         cursor.errorMessage = localized("cursor.signIn")
         try render(.cursor, theme: .light, name: "error")
-        precondition(CodexUsageMath.effectivePercent(codex.snapshot?.rateLimits?.primary, now: date) == nil)
-        let soon = Format.resetLabel(date.addingTimeInterval(35), now: date)
-        if language == .english {
-            precondition(soon == "Resets in under a minute")
-            precondition(Format.requests(1) == "1 request" && Format.requests(21) == "21 requests")
-            precondition(Format.percent(42.6) == "42.6%")
-            precondition(CursorPeriod.monthly.title == "30 days")
-        } else {
-            precondition(soon == "Сброс в течение минуты")
-            precondition(Format.requests(21) == "21 запрос" && Format.requests(112) == "112 запросов")
-            precondition(Format.requests(22) == "22 запроса" && Format.requests(11) == "11 запросов")
-            precondition(Format.percent(42.6) == "42,6%")
-            precondition(CursorPeriod.monthly.title == "30 дней")
-        }
     }
 
     @MainActor static func render(_ tab: SourceTab, theme: ColorScheme, name: String) throws {

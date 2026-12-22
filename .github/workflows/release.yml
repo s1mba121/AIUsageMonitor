@@ -26,11 +26,12 @@ jobs:
           persist-credentials: false
       - name: Check release tag and notes
         run: Scripts/check-version.sh "$GITHUB_REF_NAME"
-      - name: Build native app and run offline UI checks
+      - name: Build native app and check resources without a GPU
         run: |
           uname -m
           ./build.sh
-          ./Tests/previews.sh
+          cmp Resources/AppIcon.icns "build/AI Usage.app/Contents/Resources/AppIcon.icns"
+          ./Tests/previews.sh --headless
 
   draft:
     needs: test

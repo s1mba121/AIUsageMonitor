@@ -54,7 +54,7 @@ verify_app() {
   for lang in en ru; do
     cmp "Resources/$lang.lproj/Localizable.strings" "$bundle/Contents/Resources/$lang.lproj/Localizable.strings"
   done
-  test -s "$bundle/Contents/Resources/AppIcon.icns"
+  cmp Resources/AppIcon.icns "$bundle/Contents/Resources/AppIcon.icns"
   if [[ "$mode" == release ]]; then
     xcrun stapler validate "$bundle"
     spctl --assess --type execute --verbose=2 "$bundle"

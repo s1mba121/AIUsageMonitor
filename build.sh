@@ -35,9 +35,7 @@ else
   compile "$ARCH" "$BIN"
 fi
 
-swiftc -target "${ARCH}-apple-macos14.0" Sources/AppIcon.swift Tools/RenderIcon.swift -o "$OUT/render-icon"
-"$OUT/render-icon" "$APP/Contents/Resources/AppIcon.icns"
-
+cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 cp Resources/*.svg Resources/LobeIcons-LICENSE.txt "$APP/Contents/Resources/"
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
 cp Info.plist "$APP/Contents/Info.plist"

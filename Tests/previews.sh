@@ -7,4 +7,4 @@ cp -R Resources/*.lproj build/
 swiftc -target "$(uname -m)-apple-macos14.0" \
     Sources/{Localization,ProviderIcons,MenuBarLabels,AppSettings,LimitRow,RootPopover,Shared,UsageBreakdown}.swift \
     Sources/*/*Models.swift Sources/*/*UsagePanel.swift Tests/Previews.swift -o build/previews
-build/previews
+build/previews "$@"
