@@ -24,6 +24,7 @@ swiftc -O -parse-as-library \
 swiftc -target "${ARCH}-apple-macos14.0" Sources/AppIcon.swift Tools/RenderIcon.swift -o build/render-icon
 build/render-icon "$APP/Contents/Resources/AppIcon.icns"
 
+cp Resources/*.svg Resources/LobeIcons-LICENSE.txt "$APP/Contents/Resources/"
 cp Info.plist "$APP/Contents/Info.plist"
 codesign --force --sign - "$APP" >/dev/null 2>&1 || true
 

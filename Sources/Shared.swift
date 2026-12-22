@@ -29,6 +29,10 @@ enum Format {
         String(format: "%.1f%%", value)
     }
 
+    static func displayPercent(_ value: Double) -> String {
+        let bounded = min(100, max(0, value))
+        return bounded.rounded() == bounded ? percentShort(bounded) : percent(bounded)
+    }
     static func percentShort(_ value: Double) -> String {
         String(format: "%.0f%%", value)
     }

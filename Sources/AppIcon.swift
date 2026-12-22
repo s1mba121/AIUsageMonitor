@@ -1,53 +1,76 @@
 import SwiftUI
 
-/// The same mark is used in the toolbar and the Finder icon.
+/// A mechanical meter. The face is drawn in a 100 × 100 coordinate system.
 struct AppIcon: View {
-    private struct Spark: Shape {
-        func path(in rect: CGRect) -> Path {
-            let r = rect.width / 2
-            let c = rect.midX
-            var path = Path()
-            path.move(to: CGPoint(x: c, y: 0))
-            path.addCurve(to: CGPoint(x: 2*r, y: r), control1: CGPoint(x: 1.15*r, y: 0.72*r), control2: CGPoint(x: 1.28*r, y: 0.85*r))
-            path.addCurve(to: CGPoint(x: r, y: 2*r), control1: CGPoint(x: 1.28*r, y: 1.15*r), control2: CGPoint(x: 1.15*r, y: 1.28*r))
-            path.addCurve(to: CGPoint(x: 0, y: r), control1: CGPoint(x: 0.85*r, y: 1.28*r), control2: CGPoint(x: 0.72*r, y: 1.15*r))
-            path.addCurve(to: CGPoint(x: r, y: 0), control1: CGPoint(x: 0.72*r, y: 0.85*r), control2: CGPoint(x: 0.85*r, y: 0.72*r))
-            return path
-        }
-    }
+    private let ink = Color(white: 0.13)
+    private let vermilion = Color(red: 0.90, green: 0.23, blue: 0.10)
 
     var body: some View {
         GeometryReader { proxy in
-            let s = proxy.size.width
-            let tile = RoundedRectangle(cornerRadius: s * 0.224, style: .continuous)
+            let side = proxy.size.width
+            let shell = RoundedRectangle(cornerRadius: side * 0.225, style: .continuous)
+            let rim = RoundedRectangle(cornerRadius: side * 0.17, style: .continuous)
             ZStack {
-                tile.fill(LinearGradient(colors: [
-                    Color(red: 0.19, green: 0.22, blue: 0.38),
-                    Color(red: 0.075, green: 0.09, blue: 0.17),
-                    Color(red: 0.04, green: 0.045, blue: 0.12)
-                ], startPoint: .topLeading, endPoint: .bottomTrailing))
-                tile.strokeBorder(.white.opacity(0.16), lineWidth: s * 0.006)
-                Circle().trim(from: 0, to: 0.75)
-                    .stroke(LinearGradient(colors: [
-                        Color(red: 0.27, green: 0.51, blue: 1),
-                        Color(red: 0.25, green: 1, blue: 0.84)
-                    ], startPoint: .topTrailing, endPoint: .bottomLeading),
-                    style: StrokeStyle(lineWidth: s * 0.098, lineCap: .round))
-                    .frame(width: s * 0.65, height: s * 0.65)
-                Circle().trim(from: 0, to: 0.70)
-                    .stroke(LinearGradient(colors: [
-                        Color(red: 0.52, green: 0.40, blue: 1),
-                        Color(red: 0.84, green: 0.69, blue: 1)
-                    ], startPoint: .bottomLeading, endPoint: .topTrailing),
-                    style: StrokeStyle(lineWidth: s * 0.094, lineCap: .round))
-                    .rotationEffect(.degrees(9))
-                    .frame(width: s * 0.345, height: s * 0.345)
-                Spark().fill(.white)
-                    .frame(width: s * 0.31, height: s * 0.31)
-                    .offset(x: s * 0.205, y: -s * 0.205)
+                shell.fill(LinearGradient(colors: [Color(white: 0.39), Color(white: 0.16), Color(white: 0.10)],
+                                          startPoint: .top, endPoint: .bottom))
+                shell.strokeBorder(.black.opacity(0.42), lineWidth: side * 0.009)
+                shell.strokeBorder(.white.opacity(0.28), lineWidth: side * 0.007)
+                    .padding(side * 0.009)
+                rim.fill(LinearGradient(colors: [Color(white: 0.055), Color(white: 0.42)],
+                                        startPoint: .top, endPoint: .bottom))
+                    .padding(side * 0.065)
+                rim.fill(LinearGradient(colors: [
+                    Color(red: 0.83, green: 0.82, blue: 0.76),
+                    Color(red: 1.00, green: 0.99, blue: 0.94),
+                    Color(red: 0.94, green: 0.93, blue: 0.88)
+                ], startPoint: .top, endPoint: .bottom))
+                .padding(side * 0.088)
+                Canvas { context, size in
+                    context.scaleBy(x: size.width / 100, y: size.width / 100)
+                    drawDial(in: &context, small: side < 48)
+                }
             }
         }
         .aspectRatio(1, contentMode: .fit)
-        .accessibilityLabel("AI Usage")
+    }
+
+    private func drawDial(in context: inout GraphicsContext, small: Bool) {
+        let pivot = CGPoint(x: 50, y: 71)
+        func point(_ angle: Double, _ radius: CGFloat) -> CGPoint {
+            let a = angle * Double.pi / 180
+            return CGPoint(x: pivot.x + sin(a) * radius, y: pivot.y - cos(a) * radius)
+        }
+        for tick in stride(from: -8, through: 8, by: small ? 4 : 1) {
+            let major = tick.isMultiple(of: 4)
+            let angle = Double(tick) * 5
+            var mark = Path()
+            mark.move(to: point(angle, major ? 38 : 43))
+            mark.addLine(to: point(angle, 49))
+            context.stroke(mark, with: .color(tick >= 5 ? vermilion : ink),
+                           lineWidth: small ? 5 : (major ? 3.2 : 1.3))
+        }
+        if !small {
+            var limit = Path()
+            limit.addArc(center: pivot, radius: 52, startAngle: .degrees(-65), endAngle: .degrees(-49), clockwise: false)
+            context.stroke(limit, with: .color(vermilion), lineWidth: 3)
+        }
+        let angle = 18.0
+        var needle = Path()
+        let width: CGFloat = small ? 4 : 2.7
+        needle.move(to: point(angle - 90, width))
+        needle.addLine(to: point(angle - 1.5, 47))
+        needle.addLine(to: point(angle + 1.5, 47))
+        needle.addLine(to: point(angle + 90, width))
+        needle.closeSubpath()
+        if !small {
+            context.fill(needle.applying(.init(translationX: 1, y: 2)), with: .color(.black.opacity(0.12)))
+        }
+        context.fill(needle, with: .color(vermilion))
+        context.fill(Path(ellipseIn: CGRect(x: 41, y: 62, width: 18, height: 18)), with: .color(ink))
+        if !small {
+            context.fill(Path(ellipseIn: CGRect(x: 46, y: 67, width: 8, height: 8)),
+                         with: .linearGradient(Gradient(colors: [Color(white: 0.85), Color(white: 0.38)]),
+                                               startPoint: CGPoint(x: 50, y: 67), endPoint: CGPoint(x: 50, y: 75)))
+        }
     }
 }

@@ -28,20 +28,6 @@ enum SourceTab: String, CaseIterable, Identifiable {
         case .codex: return URL(string: "https://chatgpt.com/settings/usage")!
         }
     }
-
-    var accent: Color {
-        switch self {
-        case .cursor: return Color(red: 0.53, green: 0.40, blue: 0.98)
-        case .codex: return Color(red: 0.0, green: 0.65, blue: 0.58)
-        }
-    }
-
-    var highlight: Color {
-        switch self {
-        case .cursor: return Color(red: 0.78, green: 0.70, blue: 1)
-        case .codex: return Color(red: 0.35, green: 0.96, blue: 0.82)
-        }
-    }
 }
 
 enum MenuBarMode: String, CaseIterable, Identifiable {
@@ -59,11 +45,11 @@ enum MenuBarMode: String, CaseIterable, Identifiable {
         }
     }
 
-    var icon: String {
+    var menuIcon: Image {
         switch self {
-        case .cursor: return "cursorarrow.rays"
-        case .codex: return "chevron.left.forwardslash.chevron.right"
-        case .both: return "square.split.2x1"
+        case .cursor: return SourceTab.cursor.menuIcon
+        case .codex: return SourceTab.codex.menuIcon
+        case .both: return Image(systemName: "square.split.2x1")
         }
     }
 

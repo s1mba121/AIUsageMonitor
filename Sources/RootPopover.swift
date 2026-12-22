@@ -29,14 +29,15 @@ struct RootPopover: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
+            Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if let loginError { ErrorBanner(text: loginError) }
                     panel
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, 14)
-                .padding(.bottom, 10)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
                     contentHeight = $0.rounded(.up)
                 }
@@ -46,8 +47,8 @@ struct RootPopover: View {
             .id(selectedTab)
             footer
         }
-        .frame(width: 404)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .frame(width: 360)
+        .background(.regularMaterial)
         .onAppear {
             let frame = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }?.visibleFrame
             maxHeight = min(660, max(180, (frame?.height ?? 760) - 128))
@@ -94,42 +95,30 @@ struct RootPopover: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 6) {
-            AppIcon().frame(width: 30, height: 30).help("AI Usage")
-            HStack(spacing: 2) {
-                ForEach(SourceTab.allCases) { tab in
-                    let selected = selectedTab == tab
-                    Button { selectedTab = tab } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: tab.icon)
-                                .foregroundStyle(selected ? tab.accent : Color.secondary)
-                            Text(tab.title)
-                        }
-                        .font(.system(size: 13, weight: .semibold))
-                        .frame(width: 98, height: 28)
-                        .background {
-                            if selected {
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(Color(nsColor: .controlBackgroundColor))
-                                    .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
-                            }
-                        }
-                        .contentShape(Rectangle())
+        HStack(spacing: 3) {
+            ForEach(SourceTab.allCases) { tab in
+                let selected = selectedTab == tab
+                Button { selectedTab = tab } label: {
+                    HStack(spacing: 4) {
+                        tab.appIcon.accessibilityHidden(true)
+                        Text(tab.title).fontWeight(selected ? .semibold : .regular)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                    .keyboardShortcut(tab == .cursor ? "1" : "2")
+                    .padding(.leading, 5)
+                    .padding(.trailing, 10)
+                    .frame(height: 32)
+                    .contentShape(Rectangle())
+                    .background(.primary.opacity(selected ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 6))
                 }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .keyboardShortcut(tab == .cursor ? "1" : "2")
             }
-            .padding(3)
-            .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .padding(.leading, 6)
             Spacer(minLength: 0)
             refreshButton
             settingsMenu
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
     }
 
     private var footer: some View {
@@ -137,13 +126,11 @@ struct RootPopover: View {
         let date = cursor ? cursorStore.snapshot?.updatedAt : codexStore.snapshot?.updatedAt
         let warning = cursor ? cursorStore.errorMessage : (codexStore.warningMessage ?? codexStore.errorMessage)
         return HStack(spacing: 6) {
-            Circle().fill(warning != nil ? Color.orange : (activeIsLoading ? .secondary : .green))
-                .frame(width: 7, height: 7)
             if let date {
                 Text(warning == nil ? "Обновлено \(Format.timeFormatter.string(from: date))" : "Сбой обновления")
                     .monospacedDigit()
-                if !cursor, warning == nil, let snapshot = codexStore.snapshot {
-                    Text(snapshot.limitsAreLive ? "· API" : "· локально")
+                if !cursor, warning == nil, codexStore.snapshot?.limitsAreLive == false {
+                    Text("· локально")
                 }
             } else {
                 Text(activeIsLoading ? "Обновление…" : "Нет данных")
@@ -151,12 +138,12 @@ struct RootPopover: View {
             Spacer()
             Link(destination: selectedTab.dashboard) {
                 HStack(spacing: 4) {
-                    Text(cursor ? "Дашборд Cursor" : "Лимиты ChatGPT")
+                    Text(cursor ? "Кабинет Cursor" : "Лимиты ChatGPT")
                     Image(systemName: "arrow.up.right").font(.caption)
                 }
             }
         }
-        .font(.system(size: 12))
+        .font(.callout)
         .foregroundStyle(.secondary)
         .padding(.horizontal, 18)
         .frame(height: 36)
@@ -201,7 +188,7 @@ struct RootPopover: View {
         Menu {
             Picker("В строке меню", selection: $settings.menuBarMode) {
                 ForEach(MenuBarMode.allCases) { mode in
-                    Label(mode.title, systemImage: mode.icon).tag(mode)
+                    Label { Text(mode.title) } icon: { mode.menuIcon }.tag(mode)
                 }
             }
             Picker("Обновление", selection: $settings.refreshInterval) {
@@ -211,7 +198,7 @@ struct RootPopover: View {
             }
             Toggle("Запускать при входе", isOn: launchBinding)
             Divider()
-            Button("Дашборд Cursor") {
+            Button("Кабинет Cursor") {
                 NSWorkspace.shared.open(SourceTab.cursor.dashboard)
             }
             Button("Лимиты ChatGPT") {

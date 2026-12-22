@@ -84,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         let hosting = NSHostingView(rootView: root)
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 404, height: 360),
+            contentRect: NSRect(x: 0, y: 0, width: 360, height: 360),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false

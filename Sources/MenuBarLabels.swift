@@ -5,7 +5,7 @@ struct CursorMenuBarLabel: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: "cursorarrow.rays")
+            SourceTab.cursor.menuIcon
             Text(usage)
                 .monospacedDigit()
         }
@@ -27,7 +27,7 @@ struct CodexMenuBarLabel: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "chevron.left.forwardslash.chevron.right")
+            SourceTab.codex.menuIcon
             Text(labelText)
                 .monospacedDigit()
         }
