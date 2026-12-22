@@ -17,6 +17,7 @@ fi
 
 ./build.sh --universal
 Scripts/package.sh --local
+python3 Tests/installer.py "build/packages/local/AI-Usage-$version-universal-local.dmg"
 cd build/packages/local
 shasum -a 256 -c SHA256SUMS.txt
 unzip -tq "AI-Usage-$version-universal-local.zip"

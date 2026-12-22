@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.4
+
+### English
+
+The universal DMG now opens in a compact installer window. Drag AI Usage onto Applications, then launch it from Applications. The app supports macOS 14 or later on Apple Silicon and Intel.
+
+### Русский
+
+Универсальный DMG теперь открывается в компактном окне установки. Перетащите AI Usage в «Программы» и запустите приложение оттуда. Поддерживаются Mac с Apple Silicon и Intel на macOS 14 и новее.
+
 ## 1.0.3
 
 ### English
