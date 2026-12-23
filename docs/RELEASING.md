@@ -44,9 +44,58 @@ Keep an encrypted backup of the update signing key outside the repository. The l
 
 Each stable release must include `appcast.xml` and the matching versioned ZIP. Publish the release as **latest** so GitHub serves the feed from `releases/latest/download/appcast.xml`. Keep the old ZIP available for clients that already fetched its feed. Do not edit the ZIP after signing. The draft stays outside the update channel until publication.
 
+## Microsoft Store channel
+
+Windows Store packages are submitted to Partner Center separately from the GitHub draft release. The standalone Inno Setup installers, portable ZIPs and GitHub updater keep their existing release path; Store builds install and update through Microsoft Store and disable the in-app GitHub updater.
+
+The package identity is fixed in `Windows/AIUsage.Windows/Package.appxmanifest` and checked by `Windows/AIUsage.Tests`:
+
+| Field | Value |
+| --- | --- |
+| Package name | `s1mba121.AIUsageMonitor` |
+| Publisher | `CN=71D4C92F-A4FC-4522-A3FF-23EBFBE88DE1` |
+| Publisher display name | `s1mba121` |
+| Package family name | `s1mba121.AIUsageMonitor_3g39c16cndfwa` |
+| Store ID | `9N0WT3LJK1KX` |
+| Target | `Windows.Desktop`, minimum `10.0.22000.0`, x64 and ARM64 |
+| Package version | Four numeric parts padded from `Windows/Directory.Build.props` (currently `1.4.0.0`) |
+| Capability | `runFullTrust` only |
+| Startup | `uap5:startupTask` task `AIUsageStartup` launches `AIUsageStartup.exe`, initially disabled |
+| Store data | `%LOCALAPPDATA%\Packages\s1mba121.AIUsageMonitor_3g39c16cndfwa\LocalCache\Local\AI Usage` |
+
+### Build the package
+
+The `store` job in [windows.yml](../.github/workflows/windows.yml) runs the cross-platform tests, runs `Windows/Package.Msix.ps1`, and uploads the `AI-Usage-Windows-Store` artifact containing `AI-Usage-<version>.msixbundle`, the x64 and ARM64 `.msix` files and `SHA256SUMS.txt`. Trigger **Build Windows packages** manually or let it run on the release tag. Locally, use Windows 11 with the .NET 10 SDK and Windows 11 SDK (`makeappx.exe` and `makepri.exe`):
+
+```powershell
+dotnet run --project Windows/AIUsage.Tests -c Release
+./Windows/Package.Msix.ps1
+```
+
+The script validates the three-part version in `Directory.Build.props`, pads it to four parts, publishes self-contained x64 and ARM64 builds with the startup launcher, generates `resources.pri` for the scale-qualified logos and target-size icons, and bundles both architectures. The outputs are unsigned; Microsoft Store signs packages submitted through Partner Center.
+
+### Submit to Partner Center
+
+1. Update the version in `Windows/Directory.Build.props` and `Windows/AIUsage.Windows/Package.appxmanifest`, update [CHANGELOG.md](../CHANGELOG.md) and any changed privacy or listing text, and run the Windows tests and package workflow. The manifest version must match the four-part version from `Directory.Build.props`.
+2. Download `AI-Usage-Windows-Store` from the workflow run and inspect `SHA256SUMS.txt`. In Partner Center for app `9N0WT3LJK1KX`, start a new submission and upload `AI-Usage-<version>.msixbundle` on the **Packages** page. Do not upload the standalone Setup executable, ZIP archives or the macOS package. Keep the manifest identity and publisher unchanged.
+3. Check the Store listing before submission: privacy policy URL `https://github.com/s1mba121/AIUsageMonitor/blob/main/docs/privacy.md`, support URL `https://github.com/s1mba121/AIUsageMonitor/issues` or the repository, Windows 11 system requirements, and descriptions matching the app's real behavior. Do not claim demo mode or any feature that is not available in the Store build.
+4. Submit the package for certification. After it passes, publish the submission. The Store signs the package and delivers future updates after a new version is uploaded and published.
+
+### Validate the Store package
+
+Test the submitted package (or its signed flight package) on clean x64 and ARM64 Windows 11 22000+ images as well as in the Windows App Certification Kit (WACK):
+
+- Install, launch, uninstall and reinstall; verify one running instance, tray menu, taskbar meter, notifications and the Store build notes in **Settings** and **About**.
+- Confirm the app never queries GitHub for updates or starts Setup in the Store build; Store updates arrive only through a new submission with a higher version.
+- Toggle **Start minimized at sign-in** in Settings. Confirm the package `startupTask` state follows the checkbox, `AIUsageStartup.exe` starts `AIUsage.exe --background` at sign-in, and disabled-by-user or disabled-by-policy states explain what to do.
+- Place legacy `%LOCALAPPDATA%\AI Usage\settings.json` and `cursor.dat`, launch the Store build, and verify they are copied once into package storage without overwriting existing packaged files. Confirm retry behavior after an I/O failure and that deleting packaged data leaves legacy files intact.
+- Verify settings and an optional DPAPI-protected Cursor token persist in package-local storage, **Disconnect** removes the token, and uninstalling the Store package removes package-local data.
+- Verify Codex Desktop runtime discovery without a package query and check the taskbar and Start icons at 100-400% scale using the generated `resources.pri`.
+- Run WACK and address certification warnings before submitting to Partner Center.
+
 ## Prepare a version
 
-Update `CFBundleShortVersionString` in `Info.plist` to the three-part release number and increment `CFBundleVersion`. Set the same three-part version in `Windows/Directory.Build.props`. Run `python3 Tests/release.py` and the [Windows checks](../Windows/README.md#build-and-test). Add a bilingual `## X.Y.Z` section to [CHANGELOG.md](../CHANGELOG.md). Its body becomes the release notes. The examples below use version `1.4.0` and build `15`.
+Update `CFBundleShortVersionString` in `Info.plist` to the three-part release number and increment `CFBundleVersion`. Set the same three-part version in `Windows/Directory.Build.props` and the matching four-part version in `Windows/AIUsage.Windows/Package.appxmanifest`. Run `python3 Tests/release.py` and the [Windows checks](../Windows/README.md#build-and-test). Add a bilingual `## X.Y.Z` section to [CHANGELOG.md](../CHANGELOG.md). Its body becomes the release notes. The examples below use version `1.4.0` and build `15`.
 
 Run on a Mac with Xcode selected as the developer directory.
 

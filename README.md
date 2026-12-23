@@ -52,15 +52,17 @@ To add a widget, right-click your desktop and choose **Edit Widgets → AI Usage
 
 ## Install on Windows 11
 
-1. In [Releases](https://github.com/s1mba121/AIUsageMonitor/releases), choose **win-x64-Setup.exe** for Intel or AMD, or **win-arm64-Setup.exe** for Windows on ARM. Both installers include .NET and are unsigned. See `SHA256SUMS.txt` for file hashes.
+Install from the [Microsoft Store](https://apps.microsoft.com/detail/9N0WT3LJK1KX) for automatic Store updates, or choose a standalone installer:
+
+1. For a standalone install, choose **win-x64-Setup.exe** for Intel or AMD, or **win-arm64-Setup.exe** for Windows on ARM, from [Releases](https://github.com/s1mba121/AIUsageMonitor/releases). Both installers include .NET and are unsigned. See `SHA256SUMS.txt` for file hashes.
 2. Sign in to Codex Desktop. Open **Accounts** to refresh Codex and optionally enter a Cursor token.
 3. Choose your services and taskbar position in **Settings**.
 
-**Upgrading from Windows 1.3.x** requires a one-time manual installation of 1.4.0. Quit AI Usage from the tray and run Setup. Starting with 1.4.0, installed copies check shared releases at launch and every six hours. Portable ZIPs update manually. [Windows builds and setup](Windows/README.md#test-on-windows-11)
+**Upgrading from Windows 1.3.x** requires a one-time manual installation of 1.4.0. Quit AI Usage from the tray before installing. Starting with 1.4.0, installed standalone copies check shared releases at launch and every six hours, while portable ZIPs update manually. Microsoft Store builds update through the Store and do not run the GitHub updater; on first launch they import existing standalone settings and a saved Cursor token once. [Windows builds and setup](Windows/README.md#test-on-windows-11)
 
 ## Data and privacy
 
-AI Usage has no separate backend or analytics service. It queries Cursor directly, uses local Codex sessions and checks GitHub for updates. Cursor may request Keychain access on Mac. On Windows, saving a Cursor token is optional and uses DPAPI. [macOS data access](docs/macOS.md#data-access) · [Windows setup](Windows/README.md#test-on-windows-11)
+AI Usage has no separate backend or analytics service. It queries Cursor directly, uses local Codex sessions and only checks GitHub for updates in standalone Windows builds and macOS builds. Cursor may request Keychain access on Mac. On Windows, saving a Cursor token is optional and uses DPAPI. [Privacy policy](docs/privacy.md) · [macOS data access](docs/macOS.md#data-access) · [Windows setup](Windows/README.md#test-on-windows-11)
 
 ## Contributing
 

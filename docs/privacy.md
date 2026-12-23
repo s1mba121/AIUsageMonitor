@@ -12,7 +12,7 @@ AI Usage is not affiliated with, endorsed by, or sponsored by Cursor, OpenAI, or
 - **No developer servers.** AI Usage has no backend of its own. We do not receive, collect, or store your personal information on servers we control.
 - **No telemetry.** The app contains no analytics, crash reporting, advertising, or cross-site tracking.
 - **Local processing.** Information read from your accounts and local files stays on your device.
-- **Direct connections only.** To show your usage, the app communicates directly with Cursor's API using your own authorization token and with GitHub to check for updates. If you use Codex, the app starts your locally installed Codex component, which communicates with OpenAI under your own account.
+- **Direct connections only.** To show your usage, the app communicates directly with Cursor's API using your own authorization token. Builds distributed outside the Microsoft Store also check GitHub for updates. If you use Codex, the app starts your locally installed Codex component, which communicates with OpenAI under your own account.
 - **Your choice.** You decide whether to connect each service, enable notifications, or keep automatic updates on.
 
 ## Scope
@@ -33,7 +33,7 @@ It does not apply to third-party services such as Cursor, OpenAI or Codex, GitHu
 
 **Windows**
 
-- **Access token.** You provide a Cursor access token yourself. It is kept in memory for the current session. If you explicitly choose to remember it, the token is encrypted with Windows Data Protection API (DPAPI) for your Windows user account and saved to `%LOCALAPPDATA%\AI Usage\cursor.dat`. Selecting "Disconnect" deletes the saved token. The Windows version does not read your Cursor email address.
+- **Access token.** You provide a Cursor access token yourself. It is kept in memory for the current session. If you explicitly choose to remember it, the token is encrypted with Windows Data Protection API (DPAPI) for your Windows user account and saved as `cursor.dat` in the Windows app data folder described below. Selecting "Disconnect" deletes the saved token. The Windows version does not read your Cursor email address.
 - **Usage data.** The app sends requests to Cursor's API using the provided token and receives usage information similar to the macOS version.
 
 ### Codex
@@ -44,7 +44,8 @@ It does not apply to third-party services such as Cursor, OpenAI or Codex, GitHu
 
 ### App data stored on your device
 
-- **Settings.** Your preferences, such as language, refresh interval, selected reporting period, menu bar or taskbar options, startup behavior, notification settings, and update preferences, are stored locally. On macOS they are stored in UserDefaults; on Windows they are stored in `%LOCALAPPDATA%\AI Usage\settings.json`.
+- **Settings.** Your preferences, such as language, refresh interval, selected reporting period, menu bar or taskbar options, startup behavior, notification settings, and update preferences, are stored locally. On macOS they are stored in UserDefaults; on Windows they are stored as `settings.json` in the Windows app data folder described below.
+- **Windows app data location.** Standalone Windows builds store `settings.json` and `cursor.dat` in `%LOCALAPPDATA%\AI Usage`. Builds installed from the Microsoft Store use the package's local storage at `%LOCALAPPDATA%\Packages\s1mba121.AIUsageMonitor_3g39c16cndfwa\LocalCache\Local\AI Usage`. When a Store build starts for the first time, it checks the standalone location once and copies `settings.json` and `cursor.dat` if they do not already exist in the package storage. It never overwrites files already saved by the Store build. The original standalone files are left in place until you remove them or uninstall the standalone app.
 - **Notification history (macOS).** To avoid repeating notifications for the same limit, the app stores the last notified threshold and the relevant reset time locally. This record is keyed by a SHA-256 hash of your lowercased account email address. On Windows, alert state is kept only in memory.
 - **Widget data (macOS).** The app writes a small shared file to its App Group container for the desktop widgets. It contains usage percentages, reset times, observation times, and the selected language. It does not contain your email address, tokens, or token breakdowns.
 - **Notifications.** Limit alerts are generated locally on your device. The notification text includes the limit name, usage percentage, and reset time; it does not include your email address. On macOS, notifications are delivered by the system notification center; on Windows, by a local tray notification.
@@ -78,8 +79,8 @@ Because AI Usage does not send data to us, there is no server-side data to retai
 
 On your device:
 
-- Settings remain until you change them or uninstall the app.
-- On Windows, a remembered Cursor token remains in `cursor.dat` until you select "Disconnect" or uninstall the app.
+- Settings remain until you change them or remove them.
+- On Windows, a remembered Cursor token remains in `cursor.dat` until you select "Disconnect" or remove the app's data. Uninstalling a Microsoft Store build removes its package local storage, including imported copies of `settings.json` and `cursor.dat`. Uninstalling a standalone build keeps its data in `%LOCALAPPDATA%\AI Usage`; delete that folder if you also want to remove it.
 - On macOS, notification history remains in the app's preferences until you reset or uninstall the app.
 - Widget data remains until it is overwritten or the app is uninstalled.
 - You can also remove local app data manually according to your operating system's usual procedures.
@@ -95,7 +96,7 @@ AI Usage is designed to keep your information on your device. Authentication tok
 - Disconnect any connected account in the app's Accounts settings, which removes access tokens saved by AI Usage.
 - Disable notifications in the app or in your system settings.
 - Disable automatic update checks in the app (for versions distributed outside the Microsoft Store).
-- Uninstall the app to remove its local data.
+- Uninstall the app to remove its local data. For standalone Windows builds, also delete `%LOCALAPPDATA%\AI Usage` if you want to remove saved settings and a remembered Cursor token.
 
 Depending on where you live, you may have rights under applicable data protection laws, such as the right to access, correct, delete, or restrict processing of your personal information. Because we do not hold your personal information, we cannot retrieve or delete data held on your device or by third-party services. You can exercise your choices directly through the app and by contacting the relevant service providers.
 

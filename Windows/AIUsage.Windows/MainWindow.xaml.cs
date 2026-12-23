@@ -167,8 +167,25 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         TaskbarTitle.Text = T("Taskbar", "Панель задач");
         Startup.Content = T("Start minimized at sign-in", "Запускать в трее при входе в Windows");
         Startup.Visibility = demo ? Visibility.Collapsed : Visibility.Visible;
-        Startup.IsEnabled = !demo && WindowsIntegration.CanStart;
-        Startup.IsChecked = !demo && WindowsIntegration.StartsAtLogin();
+        if (demo)
+        {
+            Startup.IsChecked = false;
+            Startup.IsEnabled = false;
+        }
+        else if (!PackagedApp.IsPackaged)
+        {
+            Startup.IsEnabled = WindowsIntegration.CanStart;
+            Startup.IsChecked = Startup.IsEnabled && WindowsIntegration.StartsAtLogin();
+        }
+        else
+        {
+            Startup.IsEnabled = false;
+            Startup.ToolTip = null;
+            _ = RefreshStartupAsync();
+        }
+        StoreUpdates.Visibility = PackagedApp.IsPackaged ? Visibility.Visible : Visibility.Collapsed;
+        StoreUpdates.Text = T("Microsoft Store installs updates automatically.",
+            "Microsoft Store устанавливает обновления автоматически.");
         LanguageLabel.Text = T("Language", "Язык");
         LanguageChoice.SelectedIndex = options.Russian ? 1 : 0;
         IntervalLabel.Text = T("Refresh every", "Обновлять каждые");
@@ -201,8 +218,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         LicenseTitle.Text = T("Open source licenses", "Лицензии открытого ПО");
         if (LicenseRows.Children.Count == 0) AddLicenses();
         About.Text = $"Windows  ·  {VersionText.Text}";
-        AboutText.Text = T("Track Cursor and Codex usage from your Windows taskbar. AI Usage is independent of Cursor and OpenAI.",
+        var about = T("Track Cursor and Codex usage from your Windows taskbar. AI Usage is independent of Cursor and OpenAI.",
             "Следите за расходом Cursor и Codex на панели задач Windows. AI Usage — независимое приложение, не связанное с Cursor или OpenAI.");
+        if (PackagedApp.IsPackaged)
+            about += "\n\n" + T("Microsoft Store build. Updates are delivered by Microsoft Store.",
+                "Сборка Microsoft Store. Обновления устанавливаются через Microsoft Store.");
+        AboutText.Text = about;
+        Privacy.Content = T("Privacy Policy  ↗", "Политика конфиденциальности  ↗");
         foreach (var (box, label) in new[] { (LanguageChoice, LanguageLabel), (Interval, IntervalLabel), (Period, PeriodLabel) })
             System.Windows.Automation.AutomationProperties.SetName(box, label.Text);
         Quit.Content = T("Quit", "Выйти");
@@ -235,14 +257,57 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         Connect.Content = connected ? T("Disconnect", "Отключить") : T("Connect", "Подключить");
     }
 
-    private void ChangeStartup(object sender, RoutedEventArgs e)
+    private async void ChangeStartup(object sender, RoutedEventArgs e)
     {
         if (demo || !ready) return;
-        if (!WindowsIntegration.SetStartup(Startup.IsChecked == true))
+        bool enable = Startup.IsChecked == true;
+        Startup.IsEnabled = false;
+        var result = await WindowsIntegration.SetStartupAsync(enable);
+        if (disposed) return;
+        if (!PackagedApp.IsPackaged)
         {
-            Startup.IsChecked = WindowsIntegration.StartsAtLogin();
-            MessageBox.Show(this, T("Could not change startup settings.", "Не удалось изменить автозапуск."), Title);
+            Startup.IsEnabled = WindowsIntegration.CanStart;
+            Startup.IsChecked = Startup.IsEnabled && WindowsIntegration.StartsAtLogin();
+            if (result != StartupChangeResult.Success)
+                MessageBox.Show(this, T("Could not change startup settings.", "Не удалось изменить автозапуск."), Title);
+            return;
         }
+        await RefreshStartupAsync();
+        if (disposed) return;
+        switch (result)
+        {
+            case StartupChangeResult.DisabledByUser:
+                MessageBox.Show(this, T("Startup is disabled for AI Usage in Windows Settings. Open Settings → Apps → Startup and turn on AI Usage.",
+                    "Автозапуск AI Usage отключён в параметрах Windows. Откройте «Параметры → Приложения → Автозагрузка» и включите AI Usage."), Title);
+                break;
+            case StartupChangeResult.DisabledByPolicy:
+                MessageBox.Show(this, T("Startup is disabled by your organization's policy.",
+                    "Автозапуск отключён политикой организации."), Title);
+                break;
+            case StartupChangeResult.Success:
+                break;
+            default:
+                MessageBox.Show(this, T("Could not change startup settings.", "Не удалось изменить автозапуск."), Title);
+                break;
+        }
+    }
+
+    private async Task RefreshStartupAsync()
+    {
+        if (demo || disposed || !PackagedApp.IsPackaged) return;
+        var state = await WindowsIntegration.GetStartupStateAsync();
+        if (disposed || demo || !PackagedApp.IsPackaged) return;
+        Startup.IsChecked = state == StartupState.Enabled;
+        Startup.IsEnabled = state is StartupState.Enabled or StartupState.Disabled;
+        Startup.ToolTip = state switch
+        {
+            StartupState.DisabledByUser => T("Disabled in Windows Settings. Turn on AI Usage in Settings → Apps → Startup.",
+                "Отключено в параметрах Windows. Включите AI Usage в «Параметры → Приложения → Автозагрузка»."),
+            StartupState.DisabledByPolicy => T("Disabled by organization policy", "Отключено политикой организации"),
+            StartupState.Unavailable => T("Startup settings are unavailable", "Настройки автозапуска недоступны"),
+            _ => null
+        };
+        System.Windows.Automation.AutomationProperties.SetHelpText(Startup, Startup.ToolTip as string ?? "");
     }
 
     private void KeyPressed(object sender, System.Windows.Input.KeyEventArgs e)
@@ -558,9 +623,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
 
     private void GitHubClick(object sender, RoutedEventArgs e)
     {
-        const string url = "https://github.com/s1mba121/AIUsageMonitor";
+        OpenUrl("https://github.com/s1mba121/AIUsageMonitor", "GitHub");
+    }
+
+    private void PrivacyClick(object sender, RoutedEventArgs e)
+    {
+        OpenUrl("https://github.com/s1mba121/AIUsageMonitor/blob/main/docs/privacy.md",
+            T("Privacy Policy", "Политика конфиденциальности"));
+    }
+
+    private void OpenUrl(string url, string title)
+    {
         try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-        catch (Win32Exception) { MessageBox.Show(this, url, "GitHub"); }
+        catch (Win32Exception) { MessageBox.Show(this, url, title); }
     }
 
     public void Dispose()
@@ -568,9 +643,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         disposed = true;
         refreshTimer.Stop();
         layoutTimer.Stop();
-        updateTimer.Stop();
+        updateTimer?.Stop();
         lifetime.Cancel();
-        updates.Dispose();
+        updates?.Dispose();
         dock.Dispose();
         tray.Visible = false;
         tray.Dispose();

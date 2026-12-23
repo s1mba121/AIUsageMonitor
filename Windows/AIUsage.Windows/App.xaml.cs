@@ -15,6 +15,11 @@ public partial class App : Application
         bool demo = smoke || e.Args.Contains("--demo");
         bool fromBuild = e.Args.Contains("--from-build");
         bool background = !demo && e.Args.Contains("--background");
+        if (PackagedApp.IsPackaged && PackagedApp.DataDirectory != null)
+        {
+            AppData.UseDirectory(PackagedApp.DataDirectory);
+            if (!demo) AppData.MigrateFrom(AppData.LegacyDirectory, AppData.Directory);
+        }
         if (!smoke)
         {
             activate = new EventWaitHandle(false, EventResetMode.AutoReset,

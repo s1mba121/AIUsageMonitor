@@ -8,23 +8,24 @@ namespace AIUsage.Desktop;
 
 public partial class MainWindow
 {
-    private readonly DispatcherTimer updateTimer = new() { Interval = TimeSpan.FromHours(6) };
-    private readonly HttpClient updates = new() { Timeout = TimeSpan.FromSeconds(30) };
+    private DispatcherTimer? updateTimer;
+    private HttpClient? updates;
     private WindowsRelease? available;
     private bool checking, installing;
-    private string UpdateDirectory => Path.Combine(Environment.GetFolderPath(
-        Environment.SpecialFolder.LocalApplicationData), "AI Usage", "Updates");
 
     private void StartUpdates()
     {
-        if (demo || !File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe"))) return;
+        // Store builds are updated by Microsoft Store and never use the standalone installer updater.
+        if (demo || PackagedApp.IsPackaged || !File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe"))) return;
         try
         {
-            if (Directory.Exists(UpdateDirectory))
-                foreach (var old in Directory.EnumerateFiles(UpdateDirectory, "Setup-*.exe"))
+            if (Directory.Exists(AppData.UpdatesDirectory))
+                foreach (var old in Directory.EnumerateFiles(AppData.UpdatesDirectory, "Setup-*.exe"))
                     if (File.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddDays(-1)) File.Delete(old);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        updates = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(6) };
         updateTimer.Tick += async (_, _) => await CheckUpdates();
         updateTimer.Start();
         _ = CheckUpdates();
@@ -32,13 +33,14 @@ public partial class MainWindow
 
     private async Task CheckUpdates()
     {
-        if (checking || installing || disposed) return;
+        var service = updates;
+        if (checking || installing || disposed || service == null) return;
         checking = true;
         try
         {
             var current = Version.Parse(typeof(App).Assembly.GetName().Version!.ToString(3));
             var arch = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64";
-            var release = await WindowsRelease.CheckAsync(updates, current, arch, lifetime.Token);
+            var release = await WindowsRelease.CheckAsync(service, current, arch, lifetime.Token);
             if (disposed || installing) return;
             bool notify = release != null && release.Version != available?.Version;
             available = release;
@@ -60,17 +62,18 @@ public partial class MainWindow
 
     private async Task InstallAsync()
     {
-        if (installing || available == null) return;
+        var service = updates;
+        if (installing || available == null || service == null) return;
         installing = true;
         InstallUpdate.IsEnabled = false;
         LocalizeUpdate();
-        var file = Path.Combine(UpdateDirectory, $"Setup-{Guid.NewGuid():N}.exe");
+        var file = Path.Combine(AppData.UpdatesDirectory, $"Setup-{Guid.NewGuid():N}.exe");
         try
         {
-            Directory.CreateDirectory(UpdateDirectory);
+            Directory.CreateDirectory(AppData.UpdatesDirectory);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
             timeout.CancelAfter(TimeSpan.FromMinutes(10));
-            await available.DownloadAsync(updates, file, timeout.Token);
+            await available.DownloadAsync(service, file, timeout.Token);
             if (disposed) return;
             var launch = new ProcessStartInfo(file, "/SILENT /NORESTART /RESTARTAPP=1") { UseShellExecute = false };
             launch.Environment.Remove("CURSOR_USAGE_TOKEN");

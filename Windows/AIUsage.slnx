@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="AIUsage.Core/AIUsage.Core.csproj" />
+  <Project Path="AIUsage.Startup/AIUsage.Startup.csproj" />
   <Project Path="AIUsage.Tests/AIUsage.Tests.csproj" />
   <Project Path="AIUsage.Windows/AIUsage.Windows.csproj" />
 </Solution>
