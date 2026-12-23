@@ -263,7 +263,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         if (!Accounts.IsVisible || !ConnectCard.IsVisible) throw new InvalidOperationException("Accounts");
         SelectPage(AboutTab);
         UpdateLayout();
-        if (!InfoPage.IsVisible) throw new InvalidOperationException("About");
+        if (!InfoPage.IsVisible || AboutIcon.Source is not DrawingImage { Drawing: not null })
+            throw new InvalidOperationException("About page or vector icon missing");
         SelectPage(SettingsTab);
         UpdateLayout();
         if (!Preferences.IsVisible || ProviderChoice.Items.Count != 3) throw new InvalidOperationException("Settings");
