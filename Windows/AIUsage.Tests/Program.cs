@@ -115,10 +115,28 @@ var old = Environment.GetEnvironmentVariable("CODEX_USAGE_CODEX_BIN");
 try
 {
     Environment.SetEnvironmentVariable("CODEX_USAGE_CODEX_BIN", Environment.ProcessPath);
-    var live = await CodexClient.LiveAsync(default);
-    Check(live?.Primary?.Used == 29, "Codex app-server handshake and unrelated notifications");
+    var (live, desktop) = await CodexClient.LiveAsync(default, []);
+    Check(!desktop && live?.Primary?.Used == 29, "Codex app-server handshake and unrelated notifications");
 }
 finally { Environment.SetEnvironmentVariable("CODEX_USAGE_CODEX_BIN", old); }
+var desktopRoot = Directory.CreateTempSubdirectory();
+try
+{
+    var store = desktopRoot.CreateSubdirectory("store");
+    var runtime = desktopRoot.CreateSubdirectory(Path.Combine("OpenAI", "Codex", "bin", "1234abcd"));
+    File.WriteAllText(Path.Combine(runtime.FullName, "codex.exe"), "");
+    var candidates = CodexDesktop.Executables(desktopRoot.FullName, store.FullName).ToArray();
+    Check(candidates.First() == Path.Combine(store.FullName, "app", "resources", "codex.exe"), "Codex Desktop Store path");
+    Check(candidates.Contains(Path.Combine(runtime.FullName, "codex.exe")), "Codex Desktop managed runtime");
+    Environment.SetEnvironmentVariable("CODEX_USAGE_CODEX_BIN", null);
+    var (live, desktop) = await CodexClient.LiveAsync(default, [candidates[0], Environment.ProcessPath!]);
+    Check(desktop && live?.Primary?.Used == 29, "Bundled app-server without a separate CLI");
+}
+finally
+{
+    Environment.SetEnvironmentVariable("CODEX_USAGE_CODEX_BIN", old);
+    desktopRoot.Delete(true);
+}
 
 using var client = new HttpClient(new CursorFixture());
 var api = new CursorClient(client);

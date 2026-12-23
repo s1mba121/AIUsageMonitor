@@ -31,6 +31,7 @@ public record Totals(Tokens[] Models, long? Requests = null, double? Cost = null
 public enum Status { Loading, Live, Local, Disconnected, Failed, Demo, Unauthorized, Cached }
 public record Usage(Limits Limits, Totals? Totals, Status Status, DateTimeOffset? Observed = null)
 {
+    public bool FromDesktop { get; init; }
     public static Usage Missing(Status reason) => new(new(null), null, reason);
     public Usage OnRefresh(Usage next, DateTimeOffset now)
     {

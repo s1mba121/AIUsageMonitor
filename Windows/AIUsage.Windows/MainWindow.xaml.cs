@@ -157,8 +157,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         Alerts.Content = T("Notify at 80% and 100%", "Уведомлять при 80% и 100%");
         Alerts.IsChecked = options.Alerts;
         Accounts.Visibility = demo ? Visibility.Collapsed : Visibility.Visible;
-        CodexHelp.Text = T("Uses your local Codex CLI. Run codex login in Terminal, then refresh. Without the CLI, only local session data is available.",
-            "Для входа выполните codex login в терминале и обновите данные. Без Codex CLI доступна только история локальных сессий.");
+        CodexHelp.Text = T("Sign in to Codex Desktop, then refresh AI Usage. The desktop app is detected automatically. Local history remains available without a live connection.",
+            "Войдите в Codex Desktop и обновите данные в AI Usage. Приложение найдётся автоматически. Без подключения доступна локальная история.");
         Remember.Content = T("Remember on this PC", "Запомнить на этом компьютере");
         System.Windows.Automation.AutomationProperties.SetName(Token, T("Cursor access token", "Токен доступа Cursor"));
         UpdateConnection();
@@ -317,13 +317,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         var local = Task.Run(() => sessions.Read(DateTimeOffset.UtcNow, days, ct), ct);
         Limits? live = null;
         bool failed = false;
-        try { live = await CodexClient.LiveAsync(ct); }
+        bool fromDesktop = false;
+        try
+        {
+            var localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var executables = CodexDesktop.Executables(localData, CodexPackage.InstalledPath());
+            (live, fromDesktop) = await CodexClient.LiveAsync(ct, executables);
+        }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or Win32Exception
             or System.Text.Json.JsonException or OperationCanceledException or UnauthorizedAccessException) { failed = true; }
         Usage data;
         try { data = await local; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { data = Usage.Missing(Status.Failed); }
-        if (live is { Empty: false }) return new(live, data.Totals, Status.Live, DateTimeOffset.UtcNow);
+        if (live is { Empty: false }) return new(live, data.Totals, Status.Live, DateTimeOffset.UtcNow) { FromDesktop = fromDesktop };
         return failed && data.Status == Status.Disconnected ? Usage.Missing(Status.Failed) : data;
     }
 

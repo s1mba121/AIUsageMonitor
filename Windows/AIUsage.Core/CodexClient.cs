@@ -14,9 +14,7 @@ public static class CodexClient
         var paths = directories.Select(x => x.Trim('"')).Where(Path.IsPathFullyQualified)
             .Prepend(Path.Combine(home, ".codex", "bin"))
             .Prepend(Path.Combine(home, ".codex", "packages", "standalone", "current", "bin")).ToArray();
-        var exe = Environment.GetEnvironmentVariable("CODEX_USAGE_CODEX_BIN");
-        if (string.IsNullOrEmpty(exe) || !Path.IsPathFullyQualified(exe) || !File.Exists(exe))
-            exe = paths.Select(dir => Path.Combine(dir, "codex.exe")).FirstOrDefault(File.Exists);
+        var exe = paths.Select(dir => Path.Combine(dir, "codex.exe")).FirstOrDefault(File.Exists);
         if (exe is not null) return new(exe);
         var node = paths.Select(dir => Path.Combine(dir, "node.exe")).FirstOrDefault(File.Exists);
         var script = paths.Prepend(npm).Select(dir => Path.Combine(dir, "node_modules", "@openai", "codex", "bin", "codex.js"))
@@ -24,10 +22,34 @@ public static class CodexClient
         return node is null || script is null ? null : new(node) { ArgumentList = { script } };
     }
 
-    public static async Task<Limits?> LiveAsync(CancellationToken cancel)
+    public static async Task<(Limits? Limits, bool Desktop)> LiveAsync(CancellationToken cancel,
+        IEnumerable<string> desktopExecutables)
     {
+        var path = Environment.GetEnvironmentVariable("CODEX_USAGE_CODEX_BIN");
+        if (!string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path) && File.Exists(path))
+            return (await Query(new(path), cancel), false);
+
+        foreach (var file in desktopExecutables)
+        {
+            cancel.ThrowIfCancellationRequested();
+            if (!Path.IsPathFullyQualified(file) || !File.Exists(file)) continue;
+            try
+            {
+                return (await Query(new(file), cancel), true);
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or UnauthorizedAccessException)
+            {
+                // Some Store packages allow discovery but prevent direct execution.
+            }
+        }
+
         var info = Locate();
-        if (info is null) return null;
+        if (info == null) return (null, false);
+        return (await Query(info, cancel), false);
+    }
+
+    private static async Task<Limits> Query(ProcessStartInfo info, CancellationToken cancel)
+    {
         info.ArgumentList.Add("app-server");
         info.UseShellExecute = false;
         info.CreateNoWindow = true;
@@ -57,7 +79,7 @@ public static class CodexClient
         }
         try
         {
-            await Request(1, "initialize", new { clientInfo = new { name = "ai-usage", version = "1.3.0" } });
+            await Request(1, "initialize", new { clientInfo = new { name = "ai-usage", version = typeof(CodexClient).Assembly.GetName().Version!.ToString(3) } });
             await Send(new { jsonrpc = "2.0", method = "initialized", @params = new { } });
             return Parse.Codex(await Request(2, "account/rateLimits/read", new { excludeResetCreditDetails = true }));
         }

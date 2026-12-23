@@ -77,6 +77,7 @@ public partial class ProviderCard : UserControl
             Status.Local => T("Local", "Локально"),
             Status.Demo => T("Demo", "Демо"),
             Status.Cached => T("Saved", "Из кэша"),
+            Status.Live when !cursor => usage.FromDesktop ? "Desktop" : "CLI",
             _ => T("Connected", "Подключён")
         };
         Signal.Fill = usage.Status switch
@@ -91,15 +92,15 @@ public partial class ProviderCard : UserControl
             Status.Loading => "",
             Status.Disconnected when cursor => T("Add a Cursor access token to see usage and costs.",
                 "Добавьте токен доступа Cursor, чтобы видеть расход и стоимость."),
-            Status.Disconnected => T("Install the Codex CLI and run codex login in Terminal.",
-                "Установите Codex CLI и выполните codex login в терминале."),
+            Status.Disconnected => T("Sign in to Codex Desktop, start a session, then refresh.",
+                "Войдите в Codex Desktop, начните сеанс и обновите данные."),
             Status.Unauthorized => T("Cursor rejected the token. Disconnect and enter a new one.",
                 "Cursor отклонил токен. Отключите аккаунт и введите новый токен."),
             Status.Failed when cursor => T("Could not load usage. Check your connection and retry.",
                 "Не удалось получить расход. Проверьте сеть и обновите данные."),
-            Status.Failed => T("Check your Codex CLI sign-in.", "Проверьте вход в Codex CLI."),
-            Status.Local when limits.Empty => T("Local history only. Run codex login for live limits.",
-                "Доступна только история. Для актуальных лимитов выполните codex login."),
+            Status.Failed => T("Check your connection and sign-in in Codex.", "Проверьте соединение и вход в Codex."),
+            Status.Local when limits.Empty => T("Local history only. Open Codex and refresh to check limits.",
+                "Доступна только история. Откройте Codex и обновите данные."),
             Status.Local => T("Local session at ", "Локальная сессия в ") + usage.Observed?.ToLocalTime().ToString("HH:mm"),
             Status.Cached when limits.Empty => T("Offline. Limits expired.", "Нет связи. Лимиты устарели."),
             Status.Cached => T("Offline. Last update at ", "Нет связи. Последнее обновление в ") + usage.Observed?.ToLocalTime().ToString("HH:mm"),
