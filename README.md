@@ -35,7 +35,7 @@ Click a provider’s icon to see how much of your quota you’ve used and when i
 
 1. Find **AI Usage for Windows** in [Releases](https://github.com/s1mba121/AIUsageMonitor/releases). Until the first release is published, [build from source](Windows/README.md#test-on-windows-11).
 2. Choose the installer ending in `win-x64-Setup.exe` for Intel or AMD, or `win-arm64-Setup.exe` for Windows on ARM. Setup includes .NET and adds a Start menu shortcut. Uninstall through Settings → Apps → Installed apps.
-3. Run `codex login` in the Codex CLI and add a Cursor access token in Settings. Choose either or both providers on the taskbar.
+3. Sign in to Codex Desktop. In AI Usage, open **Accounts** to refresh Codex and enter a Cursor token. Choose either or both providers on the taskbar.
 
 Installed copies check for updates at launch and every six hours. Choose **Update and restart** to install. Portable ZIPs update manually. See [Windows setup](Windows/README.md#test-on-windows-11).
 

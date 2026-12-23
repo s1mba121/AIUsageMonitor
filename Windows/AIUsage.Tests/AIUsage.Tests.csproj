@@ -3,6 +3,8 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../AIUsage.Windows/Preferences.cs" Link="Preferences.cs" />
+    <Using Include="AIUsage.Core" />
     <ProjectReference Include="../AIUsage.Core/AIUsage.Core.csproj" />
   </ItemGroup>
 </Project>

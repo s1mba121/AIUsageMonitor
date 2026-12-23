@@ -1,4 +1,4 @@
-using AIUsage.Core;
+using AIUsage.Desktop;
 using System.Text.Json;
 
 if (args is ["app-server"])
@@ -80,6 +80,11 @@ Check(TaskbarReadout.Create(TaskbarProviders.Codex, cursorDemo, new(null, new(32
     "Weekly-only Russian label");
 Check(TaskbarReadout.Create(TaskbarProviders.Codex, cursorDemo, new(new(100, null)), true).CodexText == "100%",
     "Short window without weekly quota");
+var migrated = JsonSerializer.Deserialize<Options>("""{"Russian":true,"Pin":true,"Seconds":60,"Days":7,"UseOverlay":false,"Floating":true,"Position":18,"Providers":2}""")!;
+Check(migrated.Pin && migrated.Position == 18 && migrated.Russian && migrated.Providers == TaskbarProviders.Codex,
+    "Preserve taskbar settings from Windows 1.3.0");
+Check(!JsonSerializer.Serialize(migrated).Contains("Floating") && !JsonSerializer.Serialize(migrated).Contains("UseOverlay"),
+    "Discard obsolete display modes");
 var home = Directory.CreateTempSubdirectory();
 try
 {

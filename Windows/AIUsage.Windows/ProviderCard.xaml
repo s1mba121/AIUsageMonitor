@@ -5,7 +5,7 @@
  Foreground="{DynamicResource TextFillColorPrimaryBrush}">
     <Border Style="{StaticResource Card}" Padding="0">
         <StackPanel>
-            <StackPanel Margin="18,15,18,14">
+            <StackPanel Margin="18,16,18,16" MinHeight="152">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="Signal" Width="7" Height="7" Margin="8,0,6,0"/>

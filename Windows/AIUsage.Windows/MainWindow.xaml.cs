@@ -47,10 +47,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
             }
         }
         InitializeComponent();
+        Width = Math.Clamp(SystemParameters.WorkArea.Width - 16, MinWidth, Width);
         Height = Math.Clamp(SystemParameters.WorkArea.Height - 16, MinHeight, Height);
         CursorCard.SetupRequested += () =>
         {
-            ShowSettings(true);
+            SelectPage(AccountsTab);
             Dispatcher.InvokeAsync(() =>
             {
                 ConnectCard.BringIntoView();
@@ -58,6 +59,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
                 else Connect.Focus();
             }, DispatcherPriority.Loaded);
         };
+        CodexCard.SetupRequested += () => SelectPage(AccountsTab);
         dock = new(provider =>
         {
             Reveal();
@@ -68,7 +70,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         using var loaded = new System.Drawing.Icon(resource, 32, 32);
         icon = (System.Drawing.Icon)loaded.Clone();
         menu.Items.Add("AI Usage", null, (_, _) => Reveal());
-        menu.Items.Add("", null, (_, _) => { Reveal(); ShowSettings(true); });
+        menu.Items.Add("", null, (_, _) => { Reveal(); SelectPage(SettingsTab); });
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("", null, (_, _) => Application.Current.Shutdown());
         tray = new Forms.NotifyIcon { Icon = icon, Text = "AI Usage", ContextMenuStrip = menu, Visible = !smoke };
@@ -93,7 +95,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
     internal void Reveal()
     {
         if (disposed) return;
-        ShowSettings(false);
+        SelectPage(HomeTab);
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
@@ -107,16 +109,40 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         Hide();
     }
 
-    private void ShowSettings(bool visible)
+    private void Navigate(object sender, RoutedEventArgs e) => SelectPage((RadioButton)sender);
+
+    private void SelectPage(RadioButton page)
     {
-        if (visible != (Preferences.Visibility == Visibility.Visible)) PageScroll.ScrollToTop();
-        Preferences.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-        Overview.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
-        if (!visible) Token.Clear();
-        Heading.Text = visible ? T("Settings", "Настройки") : T("Usage overview", "Расход");
-        SettingsGlyph.Text = visible ? "\uE72B" : "\uE713";
-        Settings.ToolTip = visible ? T("Back", "Назад") : T("Settings", "Настройки");
-        System.Windows.Automation.AutomationProperties.SetName(Settings, (string)Settings.ToolTip);
+        page.IsChecked = true;
+        Overview.Visibility = page == HomeTab ? Visibility.Visible : Visibility.Collapsed;
+        Accounts.Visibility = page == AccountsTab ? Visibility.Visible : Visibility.Collapsed;
+        Preferences.Visibility = page == SettingsTab ? Visibility.Visible : Visibility.Collapsed;
+        InfoPage.Visibility = page == AboutTab ? Visibility.Visible : Visibility.Collapsed;
+        Heading.Text = (string)page.Content;
+        if (page != AccountsTab) Token.Clear();
+        PageScroll.ScrollToTop();
+    }
+
+    private void ToggleMenu(object sender, RoutedEventArgs e)
+    {
+        Rail.Width = Rail.Width > 56 ? 56 : 166;
+    }
+
+    private void LayoutChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged) return;
+        if (ActualWidth < 610 && Rail.Width > 56) Rail.Width = 56;
+        ExpandMenu.IsEnabled = ActualWidth >= 610;
+        int columns = e.NewSize.Width >= 724 ? 2 : 1;
+        Providers.Columns = Shortcuts.Columns = Preferences.Columns = Accounts.Columns = columns;
+    }
+
+    private void OpenAccounts(object sender, RoutedEventArgs e) => SelectPage(AccountsTab);
+
+    private void OpenTaskbar(object sender, RoutedEventArgs e)
+    {
+        SelectPage(SettingsTab);
+        Dispatcher.InvokeAsync(() => Pin.BringIntoView(), DispatcherPriority.Loaded);
     }
 
     private void Localize()
@@ -125,13 +151,20 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         Title = demo ? T("AI Usage · Demo", "AI Usage · Демо") : "AI Usage";
         Refresh.ToolTip = T("Refresh", "Обновить");
         System.Windows.Automation.AutomationProperties.SetName(Refresh, (string)Refresh.ToolTip);
-        PeriodLabel.Text = T("Token history", "История токенов");
+        HomeTab.Content = T("Overview", "Главная");
+        AccountsTab.Content = T("Accounts", "Аккаунты");
+        SettingsTab.Content = T("Settings", "Настройки");
+        AboutTab.Content = T("About", "О приложении");
+        ExpandMenu.ToolTip = T("Toggle navigation", "Развернуть или свернуть меню");
+        System.Windows.Automation.AutomationProperties.SetName(ExpandMenu, (string)ExpandMenu.ToolTip);
+        PeriodLabel.Text = T("Limits and usage", "Лимиты и расход");
+        ControlsTitle.Text = T("Control panel", "Панель управления");
+        RetryCodex.Content = T("Refresh", "Обновить");
         Period.ItemsSource = new[] { T("Last 7 days", "За 7 дней"), T("Last 30 days", "За 30 дней") };
         Period.SelectedIndex = options.Days == 7 ? 0 : 1;
         LocalizeUpdate();
         GeneralTitle.Text = T("General", "Основные");
         TaskbarTitle.Text = T("Taskbar", "Панель задач");
-        AccountsTitle.Text = T("Accounts", "Аккаунты");
         Startup.Content = T("Start minimized at sign-in", "Запускать в трее при входе в Windows");
         Startup.Visibility = demo ? Visibility.Collapsed : Visibility.Visible;
         Startup.IsEnabled = !demo && WindowsIntegration.CanStart;
@@ -156,26 +189,36 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         System.Windows.Automation.AutomationProperties.SetName(BarPosition, T("Taskbar position", "Положение на панели задач"));
         Alerts.Content = T("Notify at 80% and 100%", "Уведомлять при 80% и 100%");
         Alerts.IsChecked = options.Alerts;
-        Accounts.Visibility = demo ? Visibility.Collapsed : Visibility.Visible;
+        Connect.IsEnabled = Remember.IsEnabled = RetryCodex.IsEnabled = !demo;
         CodexHelp.Text = T("Sign in to Codex Desktop, then refresh AI Usage. The desktop app is detected automatically. Local history remains available without a live connection.",
             "Войдите в Codex Desktop и обновите данные в AI Usage. Приложение найдётся автоматически. Без подключения доступна локальная история.");
         Remember.Content = T("Remember on this PC", "Запомнить на этом компьютере");
         System.Windows.Automation.AutomationProperties.SetName(Token, T("Cursor access token", "Токен доступа Cursor"));
         UpdateConnection();
-        About.Text = $"AI Usage  {typeof(App).Assembly.GetName().Version?.ToString(3)}  ·  Windows";
+        VersionText.Text = "v" + typeof(App).Assembly.GetName().Version?.ToString(3);
+        About.Text = $"Windows  ·  {VersionText.Text}";
+        AboutText.Text = T("Track Cursor and Codex usage from your Windows taskbar. AI Usage is independent of Cursor and OpenAI.",
+            "Следите за расходом Cursor и Codex на панели задач Windows. AI Usage — независимое приложение, не связанное с Cursor или OpenAI.");
         foreach (var (box, label) in new[] { (LanguageChoice, LanguageLabel), (Interval, IntervalLabel), (Period, PeriodLabel) })
             System.Windows.Automation.AutomationProperties.SetName(box, label.Text);
         Quit.Content = T("Quit", "Выйти");
         menu.Items[0].Text = Title;
         menu.Items[1].Text = T("Settings", "Настройки");
         menu.Items[3].Text = T("Quit", "Выйти");
-        ShowSettings(Preferences.Visibility == Visibility.Visible);
+        Heading.Text = (string)new[] { HomeTab, AccountsTab, SettingsTab, AboutTab }
+            .First(tab => tab.IsChecked == true).Content;
         ready = true;
     }
 
     private void UpdateConnection()
     {
         bool connected = !string.IsNullOrWhiteSpace(token);
+        if (demo)
+        {
+            Token.Visibility = Remember.Visibility = Connect.Visibility = Visibility.Collapsed;
+            ConnectHelp.Text = T("Account connections are disabled in demo mode.", "В деморежиме подключение аккаунтов отключено.");
+            return;
+        }
         ConnectHelp.Text = fromEnvironment
             ? T("Using CURSOR_USAGE_TOKEN. Disconnecting lasts until restart.",
                 "Задан CURSOR_USAGE_TOKEN. Отключение действует до перезапуска.")
@@ -202,7 +245,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
     {
         if (e.Key == System.Windows.Input.Key.Escape)
         {
-            if (Preferences.IsVisible) ShowSettings(false);
+            if (!Overview.IsVisible) SelectPage(HomeTab);
             else Close();
             e.Handled = true;
         }
@@ -215,15 +258,28 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
 
     internal void VerifyViews()
     {
-        ShowSettings(true);
+        SelectPage(AccountsTab);
+        UpdateLayout();
+        if (!Accounts.IsVisible || !ConnectCard.IsVisible) throw new InvalidOperationException("Accounts");
+        SelectPage(AboutTab);
+        UpdateLayout();
+        if (!InfoPage.IsVisible) throw new InvalidOperationException("About");
+        SelectPage(SettingsTab);
         UpdateLayout();
         if (!Preferences.IsVisible || ProviderChoice.Items.Count != 3) throw new InvalidOperationException("Settings");
         LanguageChoice.SelectedIndex = 1 - LanguageChoice.SelectedIndex;
-        ShowSettings(false);
+        SelectPage(HomeTab);
         UpdateLayout();
+        if (Providers.Columns == 2 && CursorCard.TranslatePoint(new Point(), this).X >= CodexCard.TranslatePoint(new Point(), this).X)
+            throw new InvalidOperationException("Horizontal layout");
         if (!Overview.IsVisible || !CursorCard.IsVisible || !CodexCard.IsVisible ||
             cursor.Status != Status.Demo || codex.Totals?.Daily.Length != options.Days)
             throw new InvalidOperationException("Usage view");
+        PageContent.MaxWidth = 390;
+        UpdateLayout();
+        if (Providers.Columns != 1 || CursorCard.TranslatePoint(new Point(), this).Y >= CodexCard.TranslatePoint(new Point(), this).Y)
+            throw new InvalidOperationException("Compact layout");
+        PageContent.ClearValue(MaxWidthProperty);
     }
 
     private void Save()
@@ -280,7 +336,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         Token.Clear();
         cursor = Usage.Missing(token == null ? Status.Disconnected : Status.Loading);
         thresholds[0] = new();
-        ShowSettings(false);
+        SelectPage(HomeTab);
         Localize();
         Render();
         await RefreshAsync();
@@ -306,9 +362,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         {
             _ when !options.Pin => T("Available in the system tray.", "Доступно в трее."),
             _ when !attached => dock.Detail,
-            TaskbarProviders.Cursor => T("Taskbar · Cursor usage", "На панели задач · расход Cursor"),
-            TaskbarProviders.Codex => T("Taskbar · Codex (5h · week)", "На панели задач · Codex (5 ч · неделя)"),
-            _ => T("Taskbar · Cursor and Codex (5h · week)", "На панели задач · Cursor и Codex (5 ч · неделя)")
+            TaskbarProviders.Cursor => "Cursor",
+            TaskbarProviders.Codex => T("Codex · 5 hours and week", "Codex · 5 часов и неделя"),
+            _ => T("Cursor and Codex", "Cursor и Codex")
         };
     }
 
@@ -338,7 +394,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         if (disposed) return;
         if (updating) { pending = true; return; }
         updating = true;
-        Refresh.IsEnabled = false;
+        Refresh.IsEnabled = RetryCodex.IsEnabled = false;
         Footer.Text = T("Refreshing…", "Обновление…");
         int days = options.Days;
         var key = token;
@@ -393,6 +449,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
             if (!disposed)
             {
                 Refresh.IsEnabled = true;
+                RetryCodex.IsEnabled = !demo;
                 if (pending) { pending = false; await RefreshAsync(); }
             }
         }
@@ -404,6 +461,22 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         var now = DateTimeOffset.Now;
         CursorCard.Render("Cursor", cursor, now, options.Russian);
         CodexCard.Render("Codex", codex, now, options.Russian);
+        CodexSource.Text = codex.Status switch
+        {
+            Status.Live => codex.FromDesktop ? "Codex Desktop" : "Codex CLI",
+            Status.Demo => T("Sample data", "Примеры данных"),
+            Status.Local => T("Local sessions", "Локальные сеансы"),
+            Status.Cached => T("Last known limits", "Последние данные"),
+            Status.Loading => T("Checking…", "Проверка…"),
+            _ => T("Connection unavailable", "Нет подключения")
+        };
+        AccountSummary.Text = demo ? T("Sample data", "Примеры данных") : (cursor.Status == Status.Live, codex.Status == Status.Live) switch
+        {
+            (true, true) => "Cursor · " + CodexSource.Text,
+            (true, false) => "Cursor",
+            (false, true) => CodexSource.Text,
+            _ => T("Manage connections", "Управление подключениями")
+        };
         var a = cursor.Visible(now);
         var b = codex.Visible(now);
         nextExpiry = new[] { a.Primary?.Reset, b.Primary?.Reset, b.Weekly?.Reset,
@@ -437,7 +510,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
 
     private async void InstallClick(object sender, RoutedEventArgs e) => await InstallAsync();
     private async void RefreshClick(object sender, RoutedEventArgs e) => await RefreshAsync();
-    private void ToggleSettings(object sender, RoutedEventArgs e) => ShowSettings(Preferences.Visibility != Visibility.Visible);
     private void QuitClick(object sender, RoutedEventArgs e) => Application.Current.Shutdown();
     private void GitHubClick(object sender, RoutedEventArgs e)
     {

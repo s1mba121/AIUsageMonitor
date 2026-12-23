@@ -35,7 +35,10 @@ public partial class ProviderCard : UserControl
         var reset = limit.Reset?.ToLocalTime().ToString("d MMM, HH:mm", culture);
         var label = reset == null ? title : title + (ru ? "   ·   Сброс " : "   ·   Resets ") + reset;
         var line = Pair(label, limit.Used.ToString("0.#", culture) + "%");
-        line.Margin = new Thickness(0,14,0,7);
+        var percent = (TextBlock)line.Children[0];
+        percent.FontSize = 19;
+        ((TextBlock)line.Children[1]).VerticalAlignment = VerticalAlignment.Center;
+        line.Margin = new Thickness(0,14,0,6);
         Rows.Children.Add(line);
         var track = new Grid { Height = 6 };
         track.Children.Add(new Border { Background = Foreground, Opacity = .11, CornerRadius = new CornerRadius(3) });
@@ -68,6 +71,13 @@ public partial class ProviderCard : UserControl
         if (limits.Primary is Limit first)
             Row(cursor ? T("Quota", "Лимит") : T("5 hours", "5 часов"), first, cursor ? Blue : Teal, ru, culture);
         if (!cursor && limits.Weekly is Limit weekly) Row(T("Weekly", "Неделя"), weekly, Teal, ru, culture);
+        if (cursor && usage.Totals is { Requests: long requestsCount, Cost: double estimate })
+        {
+            var metrics = Pair(T("Requests", "Запросы") + "   " + requestsCount.ToString("N0", culture),
+                T("Est. ", "≈ ") + "$" + estimate.ToString("N2", culture));
+            metrics.Margin = new Thickness(0,20,0,0);
+            Rows.Children.Add(metrics);
+        }
         State.Text = usage.Status switch
         {
             Status.Loading => T("Checking…", "Проверка…"),
@@ -108,9 +118,9 @@ public partial class ProviderCard : UserControl
             _ => ""
         };
         Hint.Visibility = Hint.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        Setup.Visibility = cursor && usage.Status is (Status.Disconnected or Status.Unauthorized)
+        Setup.Visibility = usage.Status is Status.Disconnected or Status.Unauthorized || (!cursor && usage.Status == Status.Failed)
             ? Visibility.Visible : Visibility.Collapsed;
-        Setup.Content = T("Set up Cursor", "Настроить Cursor");
+        Setup.Content = cursor ? T("Set up Cursor", "Настроить Cursor") : T("Check connection", "Проверить подключение");
         Models.Children.Clear();
         Activity.Children.Clear();
         History.Visibility = usage.Totals == null ? Visibility.Collapsed : Visibility.Visible;
@@ -139,8 +149,8 @@ public partial class ProviderCard : UserControl
                 Activity.Children.Add(column);
             }
         }
-        if (totals.Requests is long requests) Models.Children.Add(Pair(T("Requests", "Запросы"), requests.ToString("N0", culture)));
-        if (totals.Cost is double cost) Models.Children.Add(Pair(T("Estimated cost", "Оценка стоимости"), "$ " + cost.ToString("N2", culture)));
+        if (totals.Cost == null && totals.Requests is long requests) Models.Children.Add(Pair(T("Requests", "Запросы"), requests.ToString("N0", culture)));
+        if (totals.Requests == null && totals.Cost is double cost) Models.Children.Add(Pair(T("Estimated cost", "Оценка стоимости"), "$ " + cost.ToString("N2", culture)));
         foreach (var item in totals.Models) Models.Children.Add(Pair(item.Model, item.Count.ToString("N0", culture)));
     }
 }
