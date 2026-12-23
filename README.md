@@ -14,6 +14,8 @@
 
 <p align="center"><strong>English</strong> · <a href="README.ru.md">Русский</a></p>
 
+<p align="center"><a href="https://ko-fi.com/H0H62CXLEN"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support AI Usage on Ko-fi"></a></p>
+
 ---
 
 See how much Cursor and Codex you have left without leaving your editor. Click either icon to see when your limits reset and which models used the most tokens.

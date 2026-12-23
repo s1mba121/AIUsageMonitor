@@ -14,6 +14,8 @@
 
 <p align="center"><a href="README.md">English</a> · <strong>Русский</strong></p>
 
+<p align="center"><a href="https://ko-fi.com/H0H62CXLEN"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Поддержать AI Usage на Ko-fi"></a></p>
+
 ---
 
 Проверяйте лимиты Cursor и Codex прямо во время работы. Нажмите на значок сервиса, чтобы узнать, когда обновится лимит и на какие модели ушло больше всего токенов.
