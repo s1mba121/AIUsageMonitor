@@ -256,15 +256,18 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         }
     }
 
+    internal void ShowAbout() => SelectPage(AboutTab);
+
     internal void VerifyViews()
     {
         SelectPage(AccountsTab);
         UpdateLayout();
         if (!Accounts.IsVisible || !ConnectCard.IsVisible) throw new InvalidOperationException("Accounts");
-        SelectPage(AboutTab);
+        ShowAbout();
         UpdateLayout();
-        if (!InfoPage.IsVisible || AboutIcon.Source is not DrawingImage { Drawing: not null })
-            throw new InvalidOperationException("About page or vector icon missing");
+        if (!AboutIcon.IsVisible || Math.Abs(AboutIcon.ActualWidth - 64) > 1 || Math.Abs(AboutIcon.ActualHeight - 64) > 1)
+            throw new InvalidOperationException("About icon layout failed");
+        AppMark.VerifyEdges();
         SelectPage(SettingsTab);
         UpdateLayout();
         if (!Preferences.IsVisible || ProviderChoice.Items.Count != 3) throw new InvalidOperationException("Settings");

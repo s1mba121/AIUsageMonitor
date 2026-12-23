@@ -13,6 +13,7 @@ public partial class App : Application
         base.OnStartup(e);
         bool smoke = e.Args.Contains("--smoke-test");
         bool demo = smoke || e.Args.Contains("--demo");
+        bool fromBuild = e.Args.Contains("--from-build");
         bool background = !demo && e.Args.Contains("--background");
         if (!smoke)
         {
@@ -20,7 +21,15 @@ public partial class App : Application
                 demo ? @"Local\AIUsage.Demo.Show" : @"Local\AIUsage.Show", out bool created);
             if (!created)
             {
-                if (!background) activate.Set();
+                if (fromBuild)
+                {
+                    bool ru = Options.Load(false).Russian;
+                    MessageBox.Show(ru
+                        ? "Уже запущена другая копия AI Usage. Выберите «Выйти» в трее, затем откройте новый AIUsage.exe."
+                        : "AI Usage is already running. Choose Quit from the tray, then open the new AIUsage.exe.",
+                        "AI Usage", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                else if (!background) activate.Set();
                 Shutdown();
                 return;
             }
@@ -33,6 +42,7 @@ public partial class App : Application
         if (activate != null)
             listener = ThreadPool.RegisterWaitForSingleObject(activate,
                 (_, _) => Dispatcher.InvokeAsync(main.Reveal), null, Timeout.Infinite, false);
+        if (fromBuild) main.ShowAbout();
         if (!background) main.Show();
         main.StartMonitoring();
         if (smoke)

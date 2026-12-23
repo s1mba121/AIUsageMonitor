@@ -207,7 +207,8 @@
                     <StackPanel x:Name="InfoPage" Visibility="Collapsed" Margin="6,8">
                         <Border Style="{StaticResource Card}" Padding="22">
                             <DockPanel>
-                                <Image x:Name="AboutIcon" Source="{StaticResource AppMark}" Width="64" Height="64" Margin="0,0,20,0"/>
+                                <local:AppMark x:Name="AboutIcon" Width="64" Height="64" Margin="0,0,20,0"
+                                               VerticalAlignment="Center" SnapsToDevicePixels="True"/>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="AI Usage" FontSize="22" FontWeight="SemiBold"/>
                                     <TextBlock x:Name="About" Style="{StaticResource Muted}" Margin="0,4,0,0"/>

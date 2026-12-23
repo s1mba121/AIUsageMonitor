@@ -59,7 +59,7 @@ copy /y "..\LICENSE" "%out%\LICENSE.txt" >nul || goto failed
 start "" /wait "%out%\AIUsage.exe" --smoke-test
 if errorlevel 1 goto failed
 echo Checks passed. Starting "%out%\AIUsage.exe"
-start "" "%out%\AIUsage.exe"
+start "" "%out%\AIUsage.exe" --from-build
 popd
 exit /b 0
 
