@@ -1,5 +1,6 @@
 .DS_Store
 build/
+tmp
 
 *.p12
 *.p8
