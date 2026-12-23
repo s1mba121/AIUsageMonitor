@@ -14,8 +14,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
     private readonly Forms.ContextMenuStrip menu = new();
     private readonly System.Drawing.Icon icon;
     private readonly TaskbarWidget dock;
-    private readonly Meter desktop = new();
-    private Window? floatingWindow;
     private readonly DispatcherTimer refreshTimer = new();
     private readonly DispatcherTimer layoutTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
     private readonly HttpClient http = new(new HttpClientHandler { AllowAutoRedirect = false })
@@ -87,7 +85,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         StartUpdates();
         layoutTimer.Start();
         refreshTimer.Start();
-        ShowFloating();
         Render();
         PositionMeter();
         await RefreshAsync();
@@ -152,15 +149,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         BothLabel.Text = T("Both", "Оба");
         ProviderChoice.SelectedIndex = (int)options.Providers;
         System.Windows.Automation.AutomationProperties.SetName(ProviderChoice, ProviderLabel.Text);
-        Embedded.Content = T("Embed directly in Explorer", "Встроить в Проводник");
-        Embedded.IsChecked = !options.UseOverlay;
         Manual.Content = T("Choose position manually", "Выбрать положение вручную");
         Manual.IsChecked = options.Position.HasValue;
         BarPosition.Visibility = options.Position.HasValue ? Visibility.Visible : Visibility.Collapsed;
         BarPosition.Value = options.Position ?? 0;
         System.Windows.Automation.AutomationProperties.SetName(BarPosition, T("Taskbar position", "Положение на панели задач"));
-        Floating.Content = T("Floating widget", "Плавающий виджет");
-        Floating.IsChecked = options.Floating;
         Alerts.Content = T("Notify at 80% and 100%", "Уведомлять при 80% и 100%");
         Alerts.IsChecked = options.Alerts;
         Accounts.Visibility = demo ? Visibility.Collapsed : Visibility.Visible;
@@ -247,14 +240,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
             Seconds = Interval.SelectedIndex switch { 0 => 30, 1 => 60, _ => 300 },
             Pin = Pin.IsChecked == true,
             Providers = ProviderChoice.SelectedIndex < 0 ? options.Providers : (TaskbarProviders)ProviderChoice.SelectedIndex,
-            UseOverlay = Embedded.IsChecked != true,
             Position = Manual.IsChecked == true ? (int)BarPosition.Value : null,
-            Floating = Floating.IsChecked == true,
             Alerts = Alerts.IsChecked == true
         };
         Save();
         Localize();
-        ShowFloating();
         Render();
         PositionMeter();
     }
@@ -307,7 +297,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
     private void PositionMeter()
     {
         if (disposed) return;
-        attached = options.Pin ? dock.Position(options.Position, !options.UseOverlay, options.Russian) : dock.Hide();
+        attached = options.Pin ? dock.Position(options.Position, options.Russian) : dock.Hide();
         MeterDetail.Text = !attached ? dock.Detail : options.Position.HasValue
             ? T("Manual position", "Положение выбрано вручную")
             : T("Leftmost free space", "У левого края панели задач");
@@ -320,37 +310,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
             TaskbarProviders.Codex => T("Taskbar · Codex (5h · week)", "На панели задач · Codex (5 ч · неделя)"),
             _ => T("Taskbar · Cursor and Codex (5h · week)", "На панели задач · Cursor и Codex (5 ч · неделя)")
         };
-    }
-
-    private void ShowFloating()
-    {
-        if (!options.Floating) { floatingWindow?.Hide(); return; }
-        if (floatingWindow == null)
-        {
-            floatingWindow = new Window
-            {
-                Content = desktop, WindowStyle = WindowStyle.None, ShowInTaskbar = false, Topmost = true,
-                ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent,
-                SizeToContent = SizeToContent.WidthAndHeight, ShowActivated = false,
-                Left = SystemParameters.WorkArea.Right - desktop.Width - 16,
-                Top = SystemParameters.WorkArea.Bottom - desktop.Height - 16
-            };
-            floatingWindow.MouseLeftButtonDown += (_, e) =>
-            {
-                if (e.ClickCount == 2) Reveal();
-                else floatingWindow.DragMove();
-            };
-            floatingWindow.Closing += (_, e) =>
-            {
-                if (disposed || Dispatcher.HasShutdownStarted) return;
-                e.Cancel = true;
-                floatingWindow.Hide();
-                options = options with { Floating = false };
-                Floating.IsChecked = false;
-                Save();
-            };
-        }
-        floatingWindow.Show();
     }
 
     private async Task<Usage> ReadCodex(int days, CancellationToken ct)
@@ -445,7 +404,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
             cursor.Observed?.AddHours(1), codex.Observed?.AddHours(1) }
             .Where(x => x > now).Min() ?? DateTimeOffset.MaxValue;
         string shortLabel = T("5h", "5 ч"), week = T("week", "нед.");
-        var summary = $"Cursor {a.Primary?.Percent ?? "—"}   Codex {shortLabel} {b.Primary?.Percent ?? "—"} / {week} {b.Weekly?.Percent ?? "—"}";
         var readout = TaskbarReadout.Create(options.Providers, a, b, options.Russian);
         tray.Text = (demo ? "Demo · " : "") + readout.Tooltip;
         var peak = readout.Peak;
@@ -455,7 +413,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
             : peak >= 100 ? TaskbarItemProgressState.Error
             : peak >= 80 ? TaskbarItemProgressState.Paused : TaskbarItemProgressState.Normal;
         TaskbarItemInfo.ProgressValue = Math.Min(1, (peak ?? 0) / 100);
-        desktop.Render(a, b, summary);
         dock.Render(readout);
         void Alert(int index, string name, Limit? value)
         {

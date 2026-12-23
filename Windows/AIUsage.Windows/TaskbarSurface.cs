@@ -3,8 +3,6 @@ using Forms = System.Windows.Forms;
 
 namespace AIUsage.Desktop;
 
-// Render with WPF, then present the pixels in an opaque HWND. Explorer can obscure
-// per-pixel-alpha child windows even after SetParent and SetWindowPos succeed.
 internal sealed class TaskbarSurface : Forms.Form
 {
     private readonly Forms.ToolTip tip = new();

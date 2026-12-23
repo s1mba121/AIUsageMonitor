@@ -37,21 +37,3 @@ public static class TaskbarLayout
         return cursor;
     }
 }
-
-public sealed class TaskbarFallback
-{
-    private int misses;
-    public bool Active { get; private set; }
-
-    public void Observe(bool reached, bool native)
-    {
-        if (reached || !native) misses = 0;
-        else if (++misses >= 3) Active = true;
-    }
-
-    public void Reset()
-    {
-        Active = false;
-        misses = 0;
-    }
-}

@@ -3,10 +3,9 @@ using System.Text.Json;
 
 namespace AIUsage.Desktop;
 
-internal sealed record Options(bool Russian, int Seconds, int Days, bool Pin, bool Floating, bool Alerts)
+internal sealed record Options(bool Russian, int Seconds, int Days, bool Pin, bool Alerts)
 {
     public TaskbarProviders Providers { get; init; } = TaskbarProviders.Both;
-    public bool UseOverlay { get; init; } = true;
     public int? Position { get; init; }
 
     private static readonly string PathName = Path.Combine(Environment.GetFolderPath(
@@ -24,7 +23,7 @@ internal sealed record Options(bool Russian, int Seconds, int Days, bool Pin, bo
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
         }
-        return new(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru", 60, 7, true, false, false);
+        return new(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru", 60, 7, true, false);
     }
 
     public bool Save()

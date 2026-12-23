@@ -10,9 +10,7 @@ namespace AIUsage.Desktop;
 internal sealed class TaskbarWidget(Action<TaskbarProviders> open) : IDisposable
 {
     private TaskbarSurface? panel;
-    private readonly TaskbarFallback fallback = new();
     private HWND lastBar;
-    private bool requestedNative;
     private TaskbarArtwork? artwork;
     private sealed record Layout(Rect Frame, List<SpanX> Buttons);
     private Task<Layout>? probe;
@@ -73,24 +71,20 @@ internal sealed class TaskbarWidget(Action<TaskbarProviders> open) : IDisposable
         probe = Task.Run(() => MeasureBar(handle, left, right));
     }
 
-    private bool embedded;
     public string Detail { get; private set; } = "";
 
-    public bool Position(int? percent, bool native, bool ru)
+    public bool Position(int? percent, bool ru)
     {
         string T(string en, string russian) => ru ? russian : en;
         if (artwork == null) return Hide();
         var bar = PInvoke.FindWindow("Shell_TrayWnd", null);
         if (bar == default(HWND) || !PInvoke.IsWindowVisible(bar) || !PInvoke.GetWindowRect(bar, out var rect))
             return Hide(T("Taskbar not found", "Панель задач не найдена"));
-        if (lastBar != bar || requestedNative != native)
+        if (lastBar != bar)
         {
-            requestedNative = native;
             lastBar = bar;
-            fallback.Reset();
             Release();
         }
-        native = requestedNative && !fallback.Active;
         int width = rect.right - rect.left, height = rect.bottom - rect.top;
         double scale = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 14393)
             ? PInvoke.GetDpiForWindow(bar) / 96d : 1;
@@ -108,7 +102,7 @@ internal sealed class TaskbarWidget(Action<TaskbarProviders> open) : IDisposable
             return Hide(T("Taskbar hidden or too small", "Панель скрыта или слишком мала") + $" · {info} · Y {rect.top}–{rect.bottom}");
 
         var active = PInvoke.GetForegroundWindow();
-        if (!native && active != bar && PInvoke.GetWindowRect(active, out var front) &&
+        if (active != bar && PInvoke.GetWindowRect(active, out var front) &&
             front.left <= screen.Left && front.top <= screen.Top &&
             front.right >= screen.Right && front.bottom >= screen.Bottom &&
             active != PInvoke.FindWindow("Progman", null) && active != PInvoke.FindWindow("WorkerW", null))
@@ -122,49 +116,29 @@ internal sealed class TaskbarWidget(Action<TaskbarProviders> open) : IDisposable
 
         try
         {
-            string mode = native ? T("Explorer", "Проводник")
-                : fallback.Active ? T("Auto overlay", "Авто · поверх панели") : T("Overlay", "Поверх панели");
-            var issue = PlaceWindow(bar, native, rect.left + x.Value, y.Value, w, h, artwork, ru, out var actual);
-            fallback.Observe(issue == null, native);
-            Detail = $"{mode} · {actual} · {issue ?? T("drawn", "отрисовано")}";
+            var issue = PlaceWindow(rect.left + x.Value, y.Value, w, h, artwork, ru, out var actual);
+            Detail = $"{actual} · {issue ?? T("drawn", "отрисовано")}";
             return issue == null;
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException
             or System.Runtime.InteropServices.COMException or ArgumentException)
         {
-            fallback.Observe(false, native);
             Release();
             Detail = $"{ex.GetType().Name} · 0x{ex.HResult:X8}";
             return false;
         }
     }
 
-    private static void ConfigureHandle(HWND hwnd)
-    {
-        const int noActivate = 0x08000000;
-        const int child = 0x40000000;
-        const int popup = int.MinValue;
-        const WINDOW_LONG_PTR_INDEX extended = WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE;
-        const WINDOW_LONG_PTR_INDEX standard = WINDOW_LONG_PTR_INDEX.GWL_STYLE;
-
-        int ex = PInvoke.GetWindowLong(hwnd, extended);
-        if ((ex & noActivate) == 0) PInvoke.SetWindowLong(hwnd, extended, ex | noActivate);
-        int original = PInvoke.GetWindowLong(hwnd, standard);
-        int desired = (original & ~popup) | child;
-        if (desired != original) PInvoke.SetWindowLong(hwnd, standard, desired);
-    }
-
-    private string? PlaceWindow(HWND bar, bool native, int x, int y, int w, int h, TaskbarArtwork art, bool ru, out string actual)
+    private string? PlaceWindow(int x, int y, int w, int h, TaskbarArtwork art, bool ru, out string actual)
     {
         actual = "—";
-        if (panel is { IsDisposed: true } || (panel != null && embedded != native)) Release();
-        embedded = native;
+        if (panel is { IsDisposed: true }) Release();
         if (panel == null)
         {
             panel = new TaskbarSurface(open)
             {
                 Bounds = new System.Drawing.Rectangle(x, y, w, h),
-                TopMost = !native
+                TopMost = true
             };
         }
         panel.UpdateMeter(art);
@@ -173,30 +147,14 @@ internal sealed class TaskbarWidget(Action<TaskbarProviders> open) : IDisposable
         var hwnd = new HWND(panel.Handle);
         if (!PInvoke.IsWindow(hwnd)) return "HWND";
 
-        var point = new System.Drawing.Point(x, y);
-        if (native)
-        {
-            if (!PInvoke.ScreenToClient(bar, ref point)) return Error("ScreenToClient");
-            if (PInvoke.GetParent(hwnd) != bar)
-            {
-                ConfigureHandle(hwnd);
-                PInvoke.SetParent(hwnd, bar);
-                var error = Error("SetParent");
-                if (PInvoke.GetParent(hwnd) != bar) return error;
-                first = true;
-            }
-        }
-
-        // Explorer's XAML bridge spans the taskbar. Our child must stay above it.
-        HWND order = native ? default : new HWND((nint)(-1));
+        var order = new HWND((nint)(-1));
         var flags = SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW;
         if (first) flags |= SET_WINDOW_POS_FLAGS.SWP_FRAMECHANGED;
-        if (!PInvoke.SetWindowPos(hwnd, order, point.X, point.Y, w, h, flags)) return Error("SetWindowPos");
+        if (!PInvoke.SetWindowPos(hwnd, order, x, y, w, h, flags)) return Error("SetWindowPos");
         if (first || !panel.Painted) panel.Refresh();
         if (!PInvoke.GetWindowRect(hwnd, out var bounds)) return Error("GetWindowRect");
         int width = bounds.right - bounds.left, height = bounds.bottom - bounds.top;
         actual = $"X {bounds.left}, Y {bounds.top} · {width}×{height}";
-        if (native && PInvoke.GetParent(hwnd) != bar) return "GetParent";
         if (!PInvoke.IsWindowVisible(hwnd)) return ru ? "скрыто" : "hidden";
         if (Math.Abs(bounds.left - x) > 1 || Math.Abs(bounds.top - y) > 1 || width != w || height != h)
             return ru ? "смещение окна" : "bounds changed";
@@ -219,7 +177,6 @@ internal sealed class TaskbarWidget(Action<TaskbarProviders> open) : IDisposable
     public bool Hide(string detail = "")
     {
         Detail = detail;
-        if (detail == "") fallback.Reset();
         if (panel is { IsDisposed: false, Visible: true }) panel.Hide();
         return false;
     }

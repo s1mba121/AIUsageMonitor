@@ -80,20 +80,6 @@ Check(TaskbarReadout.Create(TaskbarProviders.Codex, cursorDemo, new(null, new(32
     "Weekly-only Russian label");
 Check(TaskbarReadout.Create(TaskbarProviders.Codex, cursorDemo, new(new(100, null)), true).CodexText == "100%",
     "Short window without weekly quota");
-var fallback = new TaskbarFallback();
-fallback.Observe(false, true);
-fallback.Observe(false, true);
-Check(!fallback.Active, "Allow Explorer to complete a transient redraw");
-fallback.Observe(true, true);
-fallback.Observe(false, true);
-Check(!fallback.Active, "A successful hit test clears prior misses");
-fallback.Observe(false, true);
-fallback.Observe(false, true);
-Check(fallback.Active, "Switch to an independent overlay after persistent occlusion");
-fallback.Observe(true, false);
-Check(fallback.Active, "Keep working overlay without oscillating");
-fallback.Reset();
-Check(!fallback.Active, "Retry embedding after Explorer restarts");
 var home = Directory.CreateTempSubdirectory();
 try
 {
