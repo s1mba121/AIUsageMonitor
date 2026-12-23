@@ -134,7 +134,10 @@
                                         <ComboBox DockPanel.Dock="Right" MinWidth="148" x:Name="Interval" SelectionChanged="OptionsChanged"/>
                                         <TextBlock x:Name="IntervalLabel" VerticalAlignment="Center"/>
                                     </DockPanel>
-                                    <CheckBox x:Name="Startup" Click="ChangeStartup"/>
+                                    <CheckBox x:Name="Startup" Click="ChangeStartup"
+                                              ToolTipService.ShowOnDisabled="True"/>
+                                    <TextBlock x:Name="StoreUpdates" Visibility="Collapsed" TextWrapping="Wrap"
+                                               Margin="0,8,0,0" Style="{StaticResource Muted}"/>
                                     <CheckBox x:Name="Alerts" Click="OptionsChanged"/>
                                 </StackPanel>
                             </Border>
@@ -217,7 +220,10 @@
                             </DockPanel>
                         </Border>
                         <TextBlock x:Name="AboutText" TextWrapping="Wrap" Margin="2,10,2,18"/>
-                        <ui:Button Content="GitHub  ↗" Click="GitHubClick"/>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:Button Content="GitHub  ↗" Click="GitHubClick"/>
+                            <ui:Button x:Name="Privacy" Margin="8,0,0,0" Click="PrivacyClick"/>
+                        </StackPanel>
                         <TextBlock x:Name="LicenseTitle" Style="{StaticResource SectionTitle}" Margin="0,24,0,10"/>
                         <StackPanel x:Name="LicenseRows"/>
                     </StackPanel>

@@ -1,5 +1,6 @@
 using AIUsage.Desktop;
 using System.Text.Json;
+using System.Xml.Linq;
 
 if (args is ["app-server"])
 {
@@ -90,6 +91,123 @@ Check(!migrated.Remaining && migrated.Pin && migrated.Position == 18 && migrated
     "Preserve taskbar settings from Windows 1.3.0");
 Check(!JsonSerializer.Serialize(migrated).Contains("Floating") && !JsonSerializer.Serialize(migrated).Contains("UseOverlay"),
     "Discard obsolete display modes");
+
+var manifestPath = Path.Combine(AppContext.BaseDirectory, "Package.appxmanifest");
+Check(File.Exists(manifestPath), "Store manifest is available to tests");
+var manifest = XDocument.Load(manifestPath);
+XNamespace foundation = "http://schemas.microsoft.com/appx/manifest/foundation/windows10";
+XNamespace uap5 = "http://schemas.microsoft.com/appx/manifest/uap/windows10/5";
+XNamespace restricted = "http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities";
+var identity = manifest.Root!.Element(foundation + "Identity")!;
+Check((string?)identity.Attribute("Name") == "s1mba121.AIUsageMonitor" &&
+    (string?)identity.Attribute("Publisher") == "CN=71D4C92F-A4FC-4522-A3FF-23EBFBE88DE1" &&
+    (string?)identity.Attribute("Version") == typeof(Options).Assembly.GetName().Version!.ToString(4),
+    "Store package identity and version");
+var properties = manifest.Root.Element(foundation + "Properties")!;
+Check((string?)properties.Element(foundation + "PublisherDisplayName") == "s1mba121" &&
+    (string?)properties.Element(foundation + "Logo") == @"Assets\StoreLogo.png", "Store publisher and logo");
+var target = manifest.Root.Element(foundation + "Dependencies")!.Element(foundation + "TargetDeviceFamily")!;
+Check((string?)target.Attribute("Name") == "Windows.Desktop" &&
+    (string?)target.Attribute("MinVersion") == "10.0.22000.0", "Windows 11 package target");
+var application = manifest.Root.Element(foundation + "Applications")!.Element(foundation + "Application")!;
+Check((string?)application.Attribute("Id") == "App" &&
+    (string?)application.Attribute("Executable") == "AIUsage.exe" &&
+    (string?)application.Attribute("EntryPoint") == "Windows.FullTrustApplication", "Full-trust desktop entry point");
+var uap = XNamespace.Get("http://schemas.microsoft.com/appx/manifest/uap/windows10");
+var defaultTile = application.Element(uap + "VisualElements")?.Element(uap + "DefaultTile");
+Check(defaultTile != null &&
+    (string?)defaultTile.Attribute("Wide310x150Logo") == @"Assets\Wide310x150Logo.png" &&
+    (string?)defaultTile.Attribute("Square310x310Logo") == @"Assets\Square310x310Logo.png" &&
+    !defaultTile.Elements(uap + "ShowOn").Any(), "Store tile artwork is declared correctly");
+var startup = application.Element(foundation + "Extensions")!.Element(uap5 + "Extension")!;
+var startupTask = startup.Element(uap5 + "StartupTask")!;
+Check((string?)startup.Attribute("Category") == "windows.startupTask" &&
+    (string?)startup.Attribute("Executable") == "AIUsageStartup.exe" &&
+    (string?)startup.Attribute("EntryPoint") == "Windows.FullTrustApplication" &&
+    (string?)startupTask.Attribute("TaskId") == "AIUsageStartup" &&
+    (string?)startupTask.Attribute("Enabled") == "false", "Background startup task uses the launcher");
+Check(manifest.Root.Element(foundation + "Capabilities")!.Elements(restricted + "Capability")
+    .Select(item => (string?)item.Attribute("Name")).SequenceEqual(["runFullTrust"]), "No restricted capabilities beyond full trust");
+static (int Width, int Height) PngSize(string path)
+{
+    var bytes = File.ReadAllBytes(path);
+    if (bytes.Length < 24 || bytes[0] != 0x89 || bytes[1] != 0x50 || bytes[2] != 0x4E || bytes[3] != 0x47)
+        throw new Exception("Not a PNG file: " + path);
+    int ReadInt(int offset) => (bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3];
+    return (ReadInt(16), ReadInt(20));
+}
+foreach (var (name, width, height) in new[] {
+    ("StoreLogo.png", 50, 50), ("StoreLogo.scale-125.png", 63, 63),
+    ("StoreLogo.scale-150.png", 75, 75), ("StoreLogo.scale-200.png", 100, 100),
+    ("StoreLogo.scale-400.png", 200, 200),
+    ("Square44x44Logo.png", 44, 44), ("Square150x150Logo.png", 150, 150),
+    ("Wide310x150Logo.png", 310, 150), ("Square310x310Logo.png", 310, 310),
+    ("Square44x44Logo.scale-400.png", 176, 176), ("Square150x150Logo.scale-200.png", 300, 300),
+    ("Wide310x150Logo.scale-125.png", 388, 188), ("Square310x310Logo.scale-400.png", 1240, 1240) })
+{
+    var file = Path.Combine(AppContext.BaseDirectory, "Assets", name);
+    Check(File.Exists(file) && PngSize(file) == (width, height), "Store asset " + name);
+}
+foreach (var size in new[] { 16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256 })
+{
+    foreach (var form in new[] { "unplated", "lightunplated" })
+    {
+        var name = $"Square44x44Logo.targetsize-{size}_altform-{form}.png";
+        var file = Path.Combine(AppContext.BaseDirectory, "Assets", name);
+        Check(File.Exists(file) && PngSize(file) == (size, size), "Store asset " + name);
+    }
+}
+var migrationRoot = Directory.CreateTempSubdirectory();
+try
+{
+    var legacy = migrationRoot.CreateSubdirectory("legacy");
+    var targetDir = migrationRoot.CreateSubdirectory("target");
+    File.WriteAllText(Path.Combine(legacy.FullName, AppData.SettingsFileName), "legacy-settings");
+    File.WriteAllText(Path.Combine(legacy.FullName, AppData.TokenFileName), "legacy-token");
+    Check(AppData.MigrateFrom(legacy.FullName, targetDir.FullName) &&
+        File.ReadAllText(Path.Combine(targetDir.FullName, AppData.SettingsFileName)) == "legacy-settings" &&
+        File.ReadAllText(Path.Combine(targetDir.FullName, AppData.TokenFileName)) == "legacy-token" &&
+        File.ReadAllText(Path.Combine(legacy.FullName, AppData.SettingsFileName)) == "legacy-settings" &&
+        File.ReadAllText(Path.Combine(legacy.FullName, AppData.TokenFileName)) == "legacy-token",
+        "Migrate legacy settings and saved token without removing legacy files");
+    File.WriteAllText(Path.Combine(legacy.FullName, AppData.SettingsFileName), "changed");
+    File.WriteAllText(Path.Combine(targetDir.FullName, AppData.SettingsFileName), "packaged-settings");
+    Check(!AppData.MigrateFrom(legacy.FullName, targetDir.FullName) &&
+        File.ReadAllText(Path.Combine(targetDir.FullName, AppData.SettingsFileName)) == "packaged-settings",
+        "Migration never overwrites packaged settings");
+    var secondLegacy = migrationRoot.CreateSubdirectory("legacy2");
+    var secondTarget = migrationRoot.CreateSubdirectory("target2");
+    File.WriteAllText(Path.Combine(secondLegacy.FullName, AppData.SettingsFileName), "new-legacy");
+    Check(AppData.MigrateFrom(secondLegacy.FullName, secondTarget.FullName) &&
+        File.ReadAllText(Path.Combine(secondTarget.FullName, AppData.SettingsFileName)) == "new-legacy",
+        "Migration copies missing settings");
+    File.Delete(Path.Combine(secondTarget.FullName, AppData.SettingsFileName));
+    File.WriteAllText(Path.Combine(secondLegacy.FullName, AppData.SettingsFileName), "newer-legacy");
+    Check(!AppData.MigrateFrom(secondLegacy.FullName, secondTarget.FullName) &&
+        !File.Exists(Path.Combine(secondTarget.FullName, AppData.SettingsFileName)),
+        "Migration only runs once");
+    var thirdLegacy = migrationRoot.CreateSubdirectory("legacy3");
+    var thirdTarget = migrationRoot.CreateSubdirectory("target3");
+    File.WriteAllText(Path.Combine(thirdLegacy.FullName, AppData.SettingsFileName), "legacy-settings");
+    File.WriteAllText(Path.Combine(thirdLegacy.FullName, AppData.TokenFileName), "legacy-token");
+    File.WriteAllText(Path.Combine(thirdTarget.FullName, AppData.SettingsFileName), "packaged-settings");
+    Check(AppData.MigrateFrom(thirdLegacy.FullName, thirdTarget.FullName) &&
+        File.ReadAllText(Path.Combine(thirdTarget.FullName, AppData.SettingsFileName)) == "packaged-settings" &&
+        File.ReadAllText(Path.Combine(thirdTarget.FullName, AppData.TokenFileName)) == "legacy-token",
+        "Migration imports missing files without overwriting packaged data");
+    var blockedLegacy = migrationRoot.CreateSubdirectory("legacy4");
+    var blockedTarget = Path.Combine(migrationRoot.FullName, "blocked-target");
+    File.WriteAllText(Path.Combine(blockedLegacy.FullName, AppData.SettingsFileName), "retry-settings");
+    File.WriteAllText(blockedTarget, "not a directory");
+    Check(!AppData.MigrateFrom(blockedLegacy.FullName, blockedTarget) &&
+        File.ReadAllText(Path.Combine(blockedLegacy.FullName, AppData.SettingsFileName)) == "retry-settings",
+        "Migration leaves legacy files intact after a storage failure");
+    File.Delete(blockedTarget);
+    Check(AppData.MigrateFrom(blockedLegacy.FullName, blockedTarget) &&
+        File.ReadAllText(Path.Combine(blockedTarget, AppData.SettingsFileName)) == "retry-settings",
+        "Migration succeeds when retried after a storage failure");
+}
+finally { migrationRoot.Delete(true); }
 var home = Directory.CreateTempSubdirectory();
 try
 {

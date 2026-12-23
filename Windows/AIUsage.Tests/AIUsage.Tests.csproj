@@ -6,5 +6,7 @@
     <Compile Include="../AIUsage.Windows/Preferences.cs" Link="Preferences.cs" />
     <Using Include="AIUsage.Core" />
     <ProjectReference Include="../AIUsage.Core/AIUsage.Core.csproj" />
+    <None Include="../AIUsage.Windows/Package.appxmanifest" Link="Package.appxmanifest" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../AIUsage.Windows/Assets/*.png" Link="Assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
