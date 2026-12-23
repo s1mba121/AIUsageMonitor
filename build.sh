@@ -42,6 +42,8 @@ else
   compile "$ARCH" "$BIN"
 fi
 
+cp LICENSE "$APP/Contents/Resources/AI-Usage-LICENSE.txt"
+cp NOTICE.txt "$APP/Contents/Resources/"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 cp Resources/*.svg Resources/LobeIcons-LICENSE.txt "$APP/Contents/Resources/"
 cp -R Resources/*.lproj "$APP/Contents/Resources/"

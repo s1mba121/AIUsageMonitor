@@ -1,7 +1,7 @@
 import Foundation
 
 struct LiveCodexData {
-    let rateLimits: CodexRateLimits?
+    let rateLimits: CodexRateLimits
     let usage: CodexAccountUsage?
 }
 
@@ -45,6 +45,12 @@ final class CodexAppServerClient: @unchecked Sendable {
         let timeout: DispatchWorkItem
     }
 
+    private let binaries: () -> [URL]
+
+    init(binaries: @escaping () -> [URL] = CodexExecutable.installed) {
+        self.binaries = binaries
+    }
+
     private let lock = NSLock()
     private var process: Process?
     private var stdinHandle: FileHandle?
@@ -62,11 +68,12 @@ final class CodexAppServerClient: @unchecked Sendable {
                 params: ["excludeResetCreditDetails": true],
                 timeout: 10
             )
+            guard let limits = Self.parseRateLimits(rateResult) else { throw CodexAppServerError.noData }
             var usage: CodexAccountUsage?
             if let usageResult = try? await request("account/usage/read", params: [:], timeout: 10) {
                 usage = Self.parseUsage(usageResult)
             }
-            return LiveCodexData(rateLimits: Self.parseRateLimits(rateResult), usage: usage)
+            return LiveCodexData(rateLimits: limits, usage: usage)
         } catch {
             if let appError = error as? CodexAppServerError, appError.isTimeout {
                 stop()
@@ -103,76 +110,44 @@ final class CodexAppServerClient: @unchecked Sendable {
         return body()
     }
 
-    private static func locateBinary() -> String? {
-        let env = ProcessInfo.processInfo.environment
-        if let override = env["CODEX_USAGE_CODEX_BIN"], !override.isEmpty,
-           FileManager.default.isExecutableFile(atPath: override) {
-            return override
-        }
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let candidates = [
-            "\(home)/.local/bin/codex",
-            "\(home)/.codex/packages/standalone/current/bin/codex",
-            "\(home)/.codex/bin/codex",
-            "\(home)/.npm-global/bin/codex",
-            "\(home)/.bun/bin/codex",
-            "\(home)/.cargo/bin/codex",
-            "/opt/homebrew/bin/codex",
-            "/usr/local/bin/codex",
-            "/usr/bin/codex",
-        ]
-        for path in candidates where FileManager.default.isExecutableFile(atPath: path) {
-            return path
-        }
-        return nil
-    }
-
     private func ensureStarted() async throws {
-        let alreadyReady: Bool = withLock {
-            isInitialized && (process?.isRunning ?? false)
-        }
-        if alreadyReady { return }
+        if withLock({ isInitialized && process?.isRunning == true }) { return }
+        stop()
 
-        try startIfNeeded()
-        do {
-            _ = try await request(
-                "initialize",
-                params: [
-                    "clientInfo": [
+        // Only retry startup. A provider error after initialization belongs to
+        // the selected account and must not silently switch to another client.
+        var lastError: Error = CodexAppServerError.binaryNotFound
+        for binary in binaries() {
+            do {
+                try start(binary)
+                _ = try await request(
+                    "initialize",
+                    params: ["clientInfo": [
                         "name": "codex-usage",
-                        "title": "Codex Usage",
-                        "version": "1.0.0",
-                    ],
-                ],
-                timeout: 8
-            )
-            try send([
-                "jsonrpc": "2.0",
-                "method": "initialized",
-                "params": [:] as [String: Any],
-            ])
-            withLock { isInitialized = true }
-        } catch {
-            stop()
-            throw error
+                        "title": "AI Usage",
+                        "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+                    ]],
+                    timeout: 8
+                )
+                try send(["jsonrpc": "2.0", "method": "initialized", "params": [:] as [String: Any]])
+                withLock { isInitialized = true }
+                return
+            } catch {
+                stop()
+                lastError = error
+            }
         }
+        throw lastError
     }
 
-    private func startIfNeeded() throws {
-        let running: Bool = withLock { process?.isRunning ?? false }
-        if running && !isInitialized {
-            stop()
-        }
-
-        guard let binary = Self.locateBinary() else {
-            throw CodexAppServerError.binaryNotFound
-        }
-
+    private func start(_ binary: URL) throws {
         let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: binary)
+        proc.executableURL = binary
         proc.arguments = ["app-server", "--listen", "stdio://"]
         let inPipe = Pipe()
         let outPipe = Pipe()
+        // The helper may exit between isRunning and a write during startup.
+        _ = fcntl(inPipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         proc.standardInput = inPipe
         proc.standardOutput = outPipe
         proc.standardError = FileHandle.nullDevice
@@ -194,10 +169,14 @@ final class CodexAppServerClient: @unchecked Sendable {
             readBuffer.removeAll()
             isInitialized = false
         }
+        guard proc.isRunning else { throw CodexAppServerError.processExited }
         outHandle.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
-            if data.isEmpty { return }
-            self?.ingest(data)
+            if data.isEmpty {
+                handle.readabilityHandler = nil
+                return
+            }
+            self?.ingest(data, from: handle)
         }
     }
 
@@ -276,9 +255,10 @@ final class CodexAppServerClient: @unchecked Sendable {
         }
     }
 
-    private func ingest(_ data: Data) {
+    private func ingest(_ data: Data, from handle: FileHandle) {
         var lines: [Data] = []
         withLock {
+            guard handle === stdoutHandle else { return }
             readBuffer.append(data)
             var start = readBuffer.startIndex
             while let newline = readBuffer[start...].firstIndex(of: 0x0A) {
@@ -355,22 +335,9 @@ final class CodexAppServerClient: @unchecked Sendable {
 
     private static func parseRateLimits(_ root: [String: Any]) -> CodexRateLimits? {
         let byId = root["rateLimitsByLimitId"] as? [String: Any]
-        var snapshot = (byId?["codex"] as? [String: Any])
-            ?? (root["rateLimits"] as? [String: Any])
+        guard let snapshot = (byId?["codex"] as? [String: Any]) ?? (root["rateLimits"] as? [String: Any]),
+              let (primary, secondary) = CodexRateWindow.windows(in: snapshot) else { return nil }
 
-        if snapshot == nil, let byId {
-            for value in byId.values {
-                guard let dict = value as? [String: Any] else { continue }
-                if dict["primary"] != nil || dict["secondary"] != nil {
-                    snapshot = dict
-                    break
-                }
-            }
-        }
-        guard let snapshot else { return nil }
-
-        let primary = parseWindow(snapshot["primary"])
-        let secondary = parseWindow(snapshot["secondary"])
         let credits = snapshot["credits"] as? [String: Any]
         let resetInfo = root["rateLimitResetCredits"] as? [String: Any]
         let resetCount = (resetInfo?["availableCount"] as? NSNumber)?.intValue ?? 0
@@ -386,19 +353,6 @@ final class CodexAppServerClient: @unchecked Sendable {
             unlimitedCredits: (credits?["unlimited"] as? Bool) ?? false,
             resetCredits: resetCount,
             limitId: snapshot["limitId"] as? String
-        )
-    }
-
-    private static func parseWindow(_ value: Any?) -> CodexRateWindow? {
-        guard let dict = value as? [String: Any],
-              let resets = number(dict["resetsAt"])?.doubleValue,
-              resets > 0 else { return nil }
-        let used = number(dict["usedPercent"])?.doubleValue ?? 0
-        let minutes = number(dict["windowDurationMins"])?.intValue ?? 0
-        return CodexRateWindow(
-            usedPercent: used,
-            windowMinutes: minutes > 0 ? minutes : 300,
-            resetsAt: Date(timeIntervalSince1970: resets)
         )
     }
 

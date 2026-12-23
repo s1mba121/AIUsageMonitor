@@ -1,4 +1,4 @@
-name: Prepare macOS release
+name: Prepare macOS and Windows release
 
 on:
   push:
@@ -28,15 +28,18 @@ jobs:
           ./build.sh
           cmp Resources/AppIcon.icns "build/AI Usage.app/Contents/Resources/AppIcon.icns"
           ./Tests/previews.sh --headless
+          ./Tests/codex.sh
           ./Tests/appcast.sh
+          python3 Tests/release.py
 
-  draft:
+  windows:
+    uses: ./.github/workflows/windows.yml
+
+  macos:
     needs: test
     runs-on: macos-15-intel
     environment: release
     timeout-minutes: 90
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -61,13 +64,48 @@ jobs:
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: swift Tools/Appcast.swift
-      - name: Create draft with verified assets
+      - name: Include release notes with signed packages
+        run: cp build/notes.md build/packages/release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AI-Usage-macOS
+          path: |
+            build/packages/release/*.dmg
+            build/packages/release/*.zip
+            build/packages/release/SHA256SUMS.txt
+            build/packages/release/appcast.xml
+            build/packages/release/notes.md
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: AI-Usage-macOS
+          path: mac
+      - uses: actions/download-artifact@v4
+        with:
+          name: AI-Usage-Windows
+          path: windows-packages
+      - name: Verify both packages and prepare source archive
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          python3 Scripts/assemble-release.py "$version" mac windows-packages dist
+          git archive --prefix="AI-Usage-$version/" --format=zip -o "dist/AI-Usage-$version-source.zip" HEAD
+          cd dist
+          sha256sum "AI-Usage-$version-source.zip" >> SHA256SUMS.txt
+          sha256sum --strict -c SHA256SUMS.txt
+      - name: Create one draft for both platforms
         env:
           GH_TOKEN: ${{ github.token }}
-        working-directory: build/packages/release
         run: |
-          shasum -a 256 -c SHA256SUMS.txt
-          base="AI-Usage-${GITHUB_REF_NAME#v}-universal"
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --draft --title "AI Usage ${GITHUB_REF_NAME#v}" \
-            --notes-file ../../notes.md "$base.dmg" "$base.zip" SHA256SUMS.txt appcast.xml
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft \
+            --title "AI Usage ${GITHUB_REF_NAME#v}" --notes-file mac/notes.md dist/*

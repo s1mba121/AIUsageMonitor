@@ -6,7 +6,9 @@ try {
     $staging = "$out-$([Guid]::NewGuid().ToString('N'))"
     dotnet publish AIUsage.Windows -c Release -r $Runtime --self-contained true -p:DebugType=None -o $staging
     if ($LASTEXITCODE -ne 0) { throw "Publish failed" }
-    Copy-Item ../LICENSE "$staging/LICENSE.txt"
+    foreach ($notice in 'AI-Usage-LICENSE.txt','NOTICE.txt','WPF-UI-LICENSE.txt','DotNet-LICENSE.txt','LobeIcons-LICENSE.txt') {
+        if (!(Test-Path "$staging/$notice")) { throw "Missing $notice" }
+    }
     Compress-Archive "$staging/*" "$out.zip" -Force
     $sum = (Get-FileHash "$out.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
     "$sum  AI-Usage-$Runtime.zip" | Set-Content "$out.zip.sha256" -Encoding ASCII

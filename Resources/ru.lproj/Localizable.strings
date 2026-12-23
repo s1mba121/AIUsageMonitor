@@ -93,10 +93,10 @@
 "codex.loading" = "Загружаем данные Codex…";
 "codex.loadingHint" = "Считаем токены в локальных сессиях и проверяем лимиты.";
 "codex.request" = "Отправьте запрос в Codex.";
-"codex.signIn" = "Войдите в аккаунт Codex.";
+"codex.signIn" = "Войдите в Codex Desktop или CLI.";
 "codex.empty" = "Нет данных. Войдите в Codex и отправьте первый запрос.";
 "codex.refreshError" = "Не удалось обновить лимиты Codex. %@";
-"codex.notFound" = "Не найден исполняемый файл codex. Установите Codex CLI или укажите CODEX_USAGE_CODEX_BIN.";
+"codex.notFound" = "Откройте Codex Desktop и войдите в аккаунт или установите Codex CLI. Затем повторите попытку.";
 "codex.launchError" = "Не удалось запустить codex app-server. %@";
 "codex.stopped" = "codex app-server не запущен";
 "codex.timeout" = "codex app-server не ответил вовремя";
@@ -134,3 +134,7 @@
 "widget.week" = "7д";
 "widget.reset" = "Сброс";
 "widget.empty" = "Откройте AI Usage для обновления лимитов.";
+"menu.showRemaining" = "Показывать остаток в строке меню";
+"menu.remaining" = "%@ · осталось %@";
+"menu.codexRemaining" = "Осталось в Codex · 5 часов %@ · неделя %@";
+"about.licenses" = "Лицензии открытого ПО";

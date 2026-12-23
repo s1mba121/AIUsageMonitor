@@ -93,10 +93,10 @@
 "codex.loading" = "Loading Codex usage…";
 "codex.loadingHint" = "Counting tokens in local sessions and checking your limits.";
 "codex.request" = "Send a request in Codex.";
-"codex.signIn" = "Sign in to Codex.";
+"codex.signIn" = "Sign in to Codex Desktop or the CLI.";
 "codex.empty" = "No usage data. Sign in to Codex and send your first request.";
 "codex.refreshError" = "Couldn’t refresh Codex limits. %@";
-"codex.notFound" = "Codex CLI not found. Install it or set CODEX_USAGE_CODEX_BIN.";
+"codex.notFound" = "Open Codex Desktop and sign in, or install the Codex CLI. Then retry.";
 "codex.launchError" = "Couldn’t start codex app-server. %@";
 "codex.stopped" = "codex app-server isn’t running";
 "codex.timeout" = "codex app-server timed out";
@@ -134,3 +134,7 @@
 "widget.week" = "7d";
 "widget.reset" = "Resets";
 "widget.empty" = "Open AI Usage to refresh your limits.";
+"menu.showRemaining" = "Show remaining quota in menu bar";
+"menu.remaining" = "%@ · %@ remaining";
+"menu.codexRemaining" = "Codex remaining · 5 hours %@ · weekly %@";
+"about.licenses" = "Open source licenses";

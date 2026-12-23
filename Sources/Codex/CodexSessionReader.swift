@@ -161,10 +161,7 @@ actor CodexSessionReader {
     }
 
     private static func parseLimits(_ raw: [String: Any]) -> CodexRateLimits? {
-        let primary = parseWindow(raw["primary"])
-        let secondary = parseWindow(raw["secondary"])
-        // Empty windows must not replace the last usable limits.
-        guard primary != nil || secondary != nil else { return nil }
+        guard let (primary, secondary) = CodexRateWindow.windows(in: raw) else { return nil }
 
         let credits = raw["credits"] as? [String: Any]
         let balanceString = credits?["balance"] as? String
@@ -178,19 +175,6 @@ actor CodexSessionReader {
             unlimitedCredits: (credits?["unlimited"] as? Bool) ?? false,
             resetCredits: 0,
             limitId: raw["limit_id"] as? String
-        )
-    }
-
-    private static func parseWindow(_ value: Any?) -> CodexRateWindow? {
-        guard let dict = value as? [String: Any],
-              let resets = (dict["resets_at"] as? NSNumber)?.doubleValue,
-              resets > 0 else { return nil }
-        let used = (dict["used_percent"] as? NSNumber)?.doubleValue ?? 0
-        let minutes = (dict["window_minutes"] as? NSNumber)?.intValue ?? 0
-        return CodexRateWindow(
-            usedPercent: used,
-            windowMinutes: minutes > 0 ? minutes : 300,
-            resetsAt: Date(timeIntervalSince1970: resets)
         )
     }
 

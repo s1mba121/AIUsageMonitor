@@ -89,6 +89,10 @@ final class AppSettings: ObservableObject {
         }
     }
 
+    @Published var showRemaining = UserDefaults.standard.bool(forKey: Keys.remaining) {
+        didSet { UserDefaults.standard.set(showRemaining, forKey: Keys.remaining) }
+    }
+
     @Published var refreshInterval: TimeInterval {
         didSet {
             guard oldValue != refreshInterval else { return }
@@ -100,6 +104,7 @@ final class AppSettings: ObservableObject {
     private enum Keys {
         static let cursorPeriod = "cursorPeriod"
         static let codexPeriod = "codexPeriod"
+        static let remaining = "menuBarShowRemaining"
         static let menuBarMode = "menuBarMode"
         static let refreshInterval = "refreshInterval"
     }

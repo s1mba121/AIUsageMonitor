@@ -2,13 +2,14 @@ name: Build Windows packages
 
 on:
   workflow_dispatch:
-  push:
-    tags: ['windows-v*']
+  workflow_call:
   pull_request:
     paths:
       - 'Windows/**'
       - '.github/workflows/windows.yml'
       - 'Resources/LobeIcons-LICENSE.txt'
+      - 'LICENSE'
+      - 'NOTICE.txt'
 
 permissions:
   contents: read
@@ -29,10 +30,10 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Validate release version
-        if: github.event_name == 'push'
+        if: startsWith(github.ref, 'refs/tags/')
         run: |
           $version = ([xml](Get-Content Windows/Directory.Build.props -Raw)).Project.PropertyGroup.Version
-          if ($env:GITHUB_REF_NAME -cne "windows-v$version") { throw 'Windows version mismatch' }
+          if ($env:GITHUB_REF_NAME -cne "v$version") { throw 'Windows version mismatch' }
       - name: Test provider logic, taskbar layout and updates
         run: dotnet run --project Windows/AIUsage.Tests -c Release
       - name: Install Inno Setup if missing
@@ -51,29 +52,3 @@ jobs:
             Windows/artifacts/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
-
-  draft:
-    if: github.event_name == 'push'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: AI-Usage-Windows
-          path: packages
-      - name: Verify all assets and create a Windows draft
-        working-directory: packages
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sha256sum --strict -c SHA256SUMS.txt
-          version="${GITHUB_REF_NAME#windows-v}"
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --latest=false \
-            --title "AI Usage for Windows $version" --notes-file ../Windows/Release.md \
-            "AI-Usage-$version-win-x64-Setup.exe" "AI-Usage-$version-win-arm64-Setup.exe" \
-            AI-Usage-win-x64.zip AI-Usage-win-arm64.zip SHA256SUMS.txt

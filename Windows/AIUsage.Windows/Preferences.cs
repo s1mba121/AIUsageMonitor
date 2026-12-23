@@ -6,6 +6,7 @@ namespace AIUsage.Desktop;
 internal sealed record Options(bool Russian, int Seconds, int Days, bool Pin, bool Alerts)
 {
     public TaskbarProviders Providers { get; init; } = TaskbarProviders.Both;
+    public bool Remaining { get; init; }
     public int? Position { get; init; }
 
     private static readonly string PathName = Path.Combine(Environment.GetFolderPath(

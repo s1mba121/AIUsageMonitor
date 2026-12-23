@@ -40,6 +40,8 @@ for key in ["CFBundleShortVersionString", "CFBundleVersion", "LSMinimumSystemVer
 assert any("aiusage" in item["CFBundleURLSchemes"] for item in host["CFBundleURLTypes"])
 for asset in ["cursor.svg", "codex.svg", "en.lproj/Localizable.strings", "ru.lproj/Localizable.strings"]:
     assert (widget / "Contents/Resources" / asset).read_bytes() == (app / "Contents/Resources" / asset).read_bytes()
+for name in ["NOTICE.txt", "AI-Usage-LICENSE.txt", "Sparkle-LICENSE.txt", "LobeIcons-LICENSE.txt"]:
+    assert (app / "Contents/Resources" / name).stat().st_size > 0, name
 group = "com.apple.security.application-groups"
 app_rights, widget_rights = entitlements(app), entitlements(widget)
 assert app_rights[group] == widget_rights[group] and len(widget_rights[group]) == 1

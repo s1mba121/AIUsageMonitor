@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.4.0
+
+### English
+
+- On macOS, sign in to Codex Desktop to see live limits without installing a separate CLI. Weekly-only plans now show the weekly limit in the correct row. Missing usage no longer appears as zero.
+- Choose **Show remaining quota** in Settings to switch from used to available quota in the Mac menu bar or Windows taskbar. Open a provider for the full usage breakdown.
+- Windows now also warns at 90%. Both apps offer optional alerts at 80%, 90% and 100% of usage.
+- Open **About → Open source licenses** to review licenses locally. AI Usage is now licensed under GPL-3.0-or-later.
+
+**macOS 14+** · Open the universal DMG and drag AI Usage to Applications. The ZIP contains the same app for Apple Silicon and Intel.
+
+**Windows 11** · Quit AI Usage from the tray. Choose the x64 Setup for Intel or AMD, or ARM64 Setup for Windows on ARM. Both include .NET. The installers are unsigned. Compare the downloaded file with `SHA256SUMS.txt`.
+
+**Windows 1.3.x users** · Install 1.4.0 manually once. The older updater only looks for Windows-specific releases. Installed copies of 1.4.0 will check for shared releases. Portable ZIPs always update manually.
+
+### Русский
+
+- На Mac для актуальных лимитов достаточно войти в Codex Desktop. Отдельная установка CLI больше не требуется. Исправили отображение тарифов с одним недельным лимитом и убрали ложные нули при отсутствии данных.
+- Включите показ остатка в настройках, чтобы видеть доступный лимит в строке меню macOS или на панели задач Windows. Подробная сводка по-прежнему показывает расход.
+- В Windows добавили предупреждение при 90%. На обеих платформах можно включить уведомления при расходе 80%, 90% и 100%.
+- Лицензии доступны без интернета в разделе «О приложении → Лицензии открытого ПО». AI Usage переходит на GPL-3.0-or-later.
+
+**macOS 14 и новее** · Откройте универсальный DMG и перетащите AI Usage в «Программы». В ZIP находится то же приложение для Apple Silicon и Intel.
+
+**Windows 11** · Закройте AI Usage через трей. Для Intel и AMD выберите установщик x64, для Windows на ARM — ARM64. В оба установщика входит .NET. Установщики без цифровой подписи. Сверьте хеш файла с `SHA256SUMS.txt`.
+
+**Для пользователей Windows 1.3.x** · Один раз установите 1.4.0 вручную. Раньше приложение искало только отдельные релизы Windows. Установленная версия 1.4.0 будет проверять общие релизы. Портативные ZIP всегда обновляются вручную.
+
+[Source code / Исходный код](https://github.com/s1mba121/AIUsageMonitor/releases/download/v1.4.0/AI-Usage-1.4.0-source.zip) · [English](https://github.com/s1mba121/AIUsageMonitor/blob/v1.4.0/README.md) · [Русский](https://github.com/s1mba121/AIUsageMonitor/blob/v1.4.0/README.ru.md)
+
 ## 1.3.0
 
 ### English

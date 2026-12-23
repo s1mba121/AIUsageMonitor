@@ -21,3 +21,4 @@ jobs:
           ./build.sh
           cmp Resources/AppIcon.icns "build/AI Usage.app/Contents/Resources/AppIcon.icns"
           ./Tests/previews.sh --headless
+          ./Tests/codex.sh

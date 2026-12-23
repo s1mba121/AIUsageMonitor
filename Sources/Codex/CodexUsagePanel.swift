@@ -12,7 +12,7 @@ struct CodexUsagePanel: View {
             VStack(alignment: .leading, spacing: 12) {
                 LimitRow(title: localized("period.hours5"), used: CodexUsageMath.effectivePercent(limits?.primary, now: now),
                          reset: limits?.primary?.resetsAt, now: now,
-                         hint: snapshot.hasLocalData ? localized("codex.request") : localized("codex.signIn"))
+                         hint: limits?.secondary != nil ? nil : (snapshot.hasLocalData ? localized("codex.request") : localized("codex.signIn")))
                 LimitRow(title: localized("limit.week"), used: CodexUsageMath.effectivePercent(limits?.secondary, now: now),
                          reset: limits?.secondary?.resetsAt, now: now)
                 if let limits { credits(limits) }

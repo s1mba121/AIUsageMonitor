@@ -1,5 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="216" height="42" viewBox="0 0 216 42" role="img" aria-label="Скачать для macOS">
-  <rect x=".5" y=".5" width="215" height="41" rx="10" fill="#17181a" stroke="#616369"/>
-  <path d="M25 12v13m-5-5 5 5 5-5m-13 6v3h16v-3" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  <text x="121" y="26" fill="#fff" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-weight="600" font-size="15">Скачать для macOS</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="246" height="62" viewBox="0 0 246 62" role="img" aria-label="Скачать для macOS">
+  <rect x=".5" y=".5" width="245" height="61" rx="12" fill="#171c26" stroke="#474e5a"/>
+  <path d="M22 18v19m-7-7 7 7 7-7m-17 8v5h20v-5" stroke="#ff8d51" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <g font-family="Helvetica,Arial,sans-serif">
+    <text x="48" y="26" fill="#fff" font-weight="bold" font-size="16">Скачать для macOS</text>
+    <text x="48" y="46" fill="#c5cbd4" font-size="13">Apple Silicon + Intel</text>
+  </g>
 </svg>

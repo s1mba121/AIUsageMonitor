@@ -7,16 +7,16 @@ namespace AIUsage.Core;
 public sealed class WindowsRelease
 {
     private const string Repo = "s1mba121/AIUsageMonitor";
-    private const string Prefix = "windows-v";
+    private const string LegacyPrefix = "windows-v";
     private readonly string digest;
     private readonly long size;
     private readonly string url;
     public Version Version { get; }
 
-    private WindowsRelease(Version version, string file, string sha, long bytes)
+    private WindowsRelease(Version version, string tag, string file, string sha, long bytes)
     {
         Version = version;
-        url = $"https://github.com/{Repo}/releases/download/{Prefix}{version}/{file}";
+        url = $"https://github.com/{Repo}/releases/download/{tag}/{file}";
         digest = sha;
         size = bytes;
     }
@@ -35,9 +35,11 @@ public sealed class WindowsRelease
         {
             if (release.Get("draft").ValueKind != JsonValueKind.False ||
                 release.Get("prerelease").ValueKind != JsonValueKind.False ||
-                release.Text("tag_name") is not string tag || !tag.StartsWith(Prefix, StringComparison.Ordinal) ||
-                !Version.TryParse(tag[Prefix.Length..], out var version) || version.Build < 0 ||
-                version.Revision >= 0 || tag != Prefix + version || version <= (latest?.Version ?? current) ||
+                release.Text("tag_name") is not string tag) continue;
+            var prefix = tag.StartsWith(LegacyPrefix, StringComparison.Ordinal) ? LegacyPrefix : "v";
+            if (!tag.StartsWith(prefix, StringComparison.Ordinal) ||
+                !Version.TryParse(tag[prefix.Length..], out var version) || version.Build < 0 ||
+                version.Revision >= 0 || tag != prefix + version || version <= (latest?.Version ?? current) ||
                 release.Get("assets").ValueKind != JsonValueKind.Array) continue;
             var file = $"AI-Usage-{version}-win-{arch}-Setup.exe";
             foreach (var asset in release.Get("assets").EnumerateArray())
@@ -46,7 +48,7 @@ public sealed class WindowsRelease
                     bytes is <= 0 or > 300_000_000 || asset.Text("digest") is not string sha ||
                     !sha.StartsWith("sha256:", StringComparison.Ordinal) || sha.Length != 71 ||
                     !sha[7..].All(Uri.IsHexDigit)) continue;
-                latest = new(version, file, sha[7..], bytes);
+                latest = new(version, tag, file, sha[7..], bytes);
                 break;
             }
         }

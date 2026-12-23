@@ -62,6 +62,32 @@ struct CodexRateWindow {
     let usedPercent: Double
     let windowMinutes: Int
     let resetsAt: Date
+
+    // App Server uses camelCase. Local session snapshots use snake_case.
+    static func windows(in limits: [String: Any]) -> (CodexRateWindow?, CodexRateWindow?)? {
+        let week = 7 * 24 * 60
+        func number(_ value: Any?) -> Double? {
+            guard let n = value as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(),
+                  n.doubleValue.isFinite else { return nil }
+            return n.doubleValue
+        }
+        func parse(_ key: String, defaultMinutes: Int) -> CodexRateWindow? {
+            guard let data = limits[key] as? [String: Any],
+                  let reset = number(data["resetsAt"] ?? data["resets_at"]), reset > 0,
+                  let used = number(data["usedPercent"] ?? data["used_percent"]), used >= 0 else { return nil }
+            let duration = number(data["windowDurationMins"] ?? data["window_minutes"])
+                .flatMap { Int(exactly: $0) } ?? 0
+            return CodexRateWindow(usedPercent: used, windowMinutes: duration > 0 ? duration : defaultMinutes,
+                                   resetsAt: Date(timeIntervalSince1970: reset))
+        }
+        let primary = parse("primary", defaultMinutes: 300)
+        let secondary = parse("secondary", defaultMinutes: week)
+        guard primary != nil || secondary != nil else { return nil }
+        if primary?.windowMinutes == week {
+            return (secondary?.windowMinutes == 300 ? secondary : nil, primary)
+        }
+        return (primary, secondary)
+    }
 }
 
 struct CodexRateLimits {

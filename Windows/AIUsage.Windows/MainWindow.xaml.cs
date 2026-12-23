@@ -182,12 +182,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         BothLabel.Text = T("Both", "Оба");
         ProviderChoice.SelectedIndex = (int)options.Providers;
         System.Windows.Automation.AutomationProperties.SetName(ProviderChoice, ProviderLabel.Text);
+        Remaining.Content = T("Show remaining quota", "Показывать остаток лимита");
+        Remaining.IsChecked = options.Remaining;
         Manual.Content = T("Choose position manually", "Выбрать положение вручную");
         Manual.IsChecked = options.Position.HasValue;
         BarPosition.Visibility = options.Position.HasValue ? Visibility.Visible : Visibility.Collapsed;
         BarPosition.Value = options.Position ?? 0;
         System.Windows.Automation.AutomationProperties.SetName(BarPosition, T("Taskbar position", "Положение на панели задач"));
-        Alerts.Content = T("Notify at 80% and 100%", "Уведомлять при 80% и 100%");
+        Alerts.Content = T("Notify at 80%, 90% and 100%", "Уведомлять при 80%, 90% и 100%");
         Alerts.IsChecked = options.Alerts;
         Connect.IsEnabled = Remember.IsEnabled = RetryCodex.IsEnabled = !demo;
         CodexHelp.Text = T("Sign in to Codex Desktop, then refresh AI Usage. The desktop app is detected automatically. Local history remains available without a live connection.",
@@ -196,6 +198,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         System.Windows.Automation.AutomationProperties.SetName(Token, T("Cursor access token", "Токен доступа Cursor"));
         UpdateConnection();
         VersionText.Text = "v" + typeof(App).Assembly.GetName().Version?.ToString(3);
+        LicenseTitle.Text = T("Open source licenses", "Лицензии открытого ПО");
+        if (LicenseRows.Children.Count == 0) AddLicenses();
         About.Text = $"Windows  ·  {VersionText.Text}";
         AboutText.Text = T("Track Cursor and Codex usage from your Windows taskbar. AI Usage is independent of Cursor and OpenAI.",
             "Следите за расходом Cursor и Codex на панели задач Windows. AI Usage — независимое приложение, не связанное с Cursor или OpenAI.");
@@ -265,6 +269,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         if (!Accounts.IsVisible || !ConnectCard.IsVisible) throw new InvalidOperationException("Accounts");
         ShowAbout();
         UpdateLayout();
+        if (LicenseRows.Children.Count < 5 || !File.Exists(Path.Combine(AppContext.BaseDirectory, "AI-Usage-LICENSE.txt")))
+            throw new InvalidOperationException("Missing license information");
         if (!AboutIcon.IsVisible || Math.Abs(AboutIcon.ActualWidth - 64) > 1 || Math.Abs(AboutIcon.ActualHeight - 64) > 1)
             throw new InvalidOperationException("About icon layout failed");
         AppMark.VerifyEdges();
@@ -300,6 +306,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
             Seconds = Interval.SelectedIndex switch { 0 => 30, 1 => 60, _ => 300 },
             Pin = Pin.IsChecked == true,
             Providers = ProviderChoice.SelectedIndex < 0 ? options.Providers : (TaskbarProviders)ProviderChoice.SelectedIndex,
+            Remaining = Remaining.IsChecked == true,
             Position = Manual.IsChecked == true ? (int)BarPosition.Value : null,
             Alerts = Alerts.IsChecked == true
         };
@@ -487,7 +494,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
             cursor.Observed?.AddHours(1), codex.Observed?.AddHours(1) }
             .Where(x => x > now).Min() ?? DateTimeOffset.MaxValue;
         string shortLabel = T("5h", "5 ч"), week = T("week", "нед.");
-        var readout = TaskbarReadout.Create(options.Providers, a, b, options.Russian);
+        var readout = TaskbarReadout.Create(options.Providers, a, b, options.Russian, options.Remaining);
         tray.Text = (demo ? "Demo · " : "") + readout.Tooltip;
         var peak = readout.Peak;
         TaskbarItemInfo ??= new TaskbarItemInfo();
@@ -515,6 +522,40 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
     private async void InstallClick(object sender, RoutedEventArgs e) => await InstallAsync();
     private async void RefreshClick(object sender, RoutedEventArgs e) => await RefreshAsync();
     private void QuitClick(object sender, RoutedEventArgs e) => Application.Current.Shutdown();
+    private void AddLicenses()
+    {
+        void Add(string name, string file, bool optional = false)
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, file);
+            if (!File.Exists(path) && optional) return;
+            var row = new Expander { Header = name, Margin = new Thickness(0, 0, 0, 6) };
+            row.Expanded += (_, _) =>
+            {
+                if (row.Content != null) return;
+                try
+                {
+                    row.Content = new TextBox
+                    {
+                        Text = File.ReadAllText(path), IsReadOnly = true, TextWrapping = TextWrapping.Wrap,
+                        MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+                    };
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    row.Content = new TextBlock { Text = T("Unable to read ", "Не удалось прочитать ") + file };
+                }
+            };
+            LicenseRows.Children.Add(row);
+        }
+        Add("AI Usage  ·  © 2026 s1mba121", "NOTICE.txt");
+        Add("GNU GPL  ·  GPL-3.0-or-later", "AI-Usage-LICENSE.txt");
+        Add("WPF UI + Abstractions  4.3.0  ·  MIT", "WPF-UI-LICENSE.txt");
+        Add("Lobe Icons  ·  MIT", "LobeIcons-LICENSE.txt");
+        Add("System.Security.Cryptography.ProtectedData  10.0.0  ·  MIT", "DotNet-LICENSE.txt");
+        Add(".NET 10  ·  LICENSE", "LICENSE.txt", optional: true);
+        Add(".NET 10  ·  Third-party notices", "ThirdPartyNotices.txt", optional: true);
+    }
+
     private void GitHubClick(object sender, RoutedEventArgs e)
     {
         const string url = "https://github.com/s1mba121/AIUsageMonitor";

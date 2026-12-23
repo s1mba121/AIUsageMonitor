@@ -101,6 +101,7 @@ struct SettingsView: View {
                         Label { Text(mode.title) } icon: { mode.menuIcon }.tag(mode)
                     }
                 }
+                Toggle(localized("menu.showRemaining"), isOn: $settings.showRemaining)
                 Picker(localized("menu.interval"), selection: $settings.refreshInterval) {
                     Text(localized("menu.seconds30")).tag(TimeInterval(30))
                     Text(localized("menu.minute")).tag(TimeInterval(60))
@@ -114,7 +115,7 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .toggleStyle(.switch)
-        .frame(width: 472, height: 410)
+        .frame(width: 472, height: 454)
         .id(settings.language)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             launchAtLogin = LoginItem.isEnabled
@@ -145,8 +146,11 @@ struct AboutView: View {
     private let version: String
     private let build: String
     private let icon: NSImage
+    private let bundle: Bundle
+    @State private var showLicenses = false
 
     init(bundle: Bundle) {
+        self.bundle = bundle
         version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
         build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
         icon = bundle.url(forResource: "AppIcon", withExtension: "icns")
@@ -171,10 +175,38 @@ struct AboutView: View {
                 }
             }
             .padding(.top, 18)
+            Button(localized("about.licenses")) { showLicenses = true }
+                .padding(.top, 12)
+                .sheet(isPresented: $showLicenses) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(localized("about.licenses")).font(.title2.bold())
+                        license("AI Usage  ·  © 2026 s1mba121", "NOTICE")
+                        license("GNU GPL  ·  GPL-3.0-or-later", "AI-Usage-LICENSE")
+                        license("Sparkle  2.11.0", "Sparkle-LICENSE")
+                        license("Lobe Icons  ·  MIT", "LobeIcons-LICENSE")
+                        HStack {
+                            Spacer()
+                            Button("OK") { showLicenses = false }.keyboardShortcut(.defaultAction)
+                        }
+                    }
+                    .frame(width: 350)
+                    .padding(22)
+                }
         }
         .frame(width: 320)
         .padding(.vertical, 24)
         .background(Color(nsColor: .windowBackgroundColor))
         .id(settings.language)
+    }
+
+    private func license(_ title: String, _ file: String) -> some View {
+        let url = bundle.url(forResource: file, withExtension: "txt")
+        return Button {
+            if let url { NSWorkspace.shared.open(url) }
+        } label: {
+            Label(title, systemImage: "doc.text")
+        }
+        .buttonStyle(.link)
+        .disabled(url == nil)
     }
 }

@@ -10,6 +10,12 @@ if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || "$tag" != "v$version" || ! "$buil
   exit 1
 fi
 
+windows=$(sed -n 's|.*<Version>\([^<]*\)</Version>.*|\1|p' Windows/Directory.Build.props)
+if [[ "$windows" != "$version" ]]; then
+  echo "Windows $windows does not match macOS $version" >&2
+  exit 1
+fi
+
 awk -v heading="## $version" '
   /^## / { selected = ($0 == heading); next }
   selected { print; if (NF) found = 1 }

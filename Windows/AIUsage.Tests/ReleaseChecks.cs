@@ -11,7 +11,7 @@ sealed class ReleaseChecks : HttpMessageHandler
         var url = request.RequestUri!;
         if (url.Host == "github.com")
         {
-            if (!url.AbsolutePath.EndsWith("/windows-v1.4.0/AI-Usage-1.4.0-win-arm64-Setup.exe")) throw new Exception();
+            if (!url.AbsolutePath.EndsWith("/v1.4.0/AI-Usage-1.4.0-win-arm64-Setup.exe")) throw new Exception();
             return Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent(corrupt ? [1,2,4] : content) });
         }
         object Entry(string version, string arch = "arm64", bool draft = false, bool prerelease = false, string prefix = "windows-v") =>
@@ -19,8 +19,8 @@ sealed class ReleaseChecks : HttpMessageHandler
                 name = $"AI-Usage-{version}-win-{arch}-Setup.exe", size = content.Length,
                 digest = "sha256:" + Convert.ToHexString(SHA256.HashData(content)) } } };
         return Task.FromResult(new HttpResponseMessage { Content = JsonContent.Create(new[] {
-            Entry("9.0.0",draft:true), Entry("8.0.0",prerelease:true), Entry("7.0.0",prefix:"v"),
-            Entry("1.4.0"), Entry("1.5.0","x64"), Entry("1.3.2") }) });
+            Entry("9.0.0",draft:true), Entry("8.0.0",prerelease:true), Entry("7.0.0",prefix:"other-v"), Entry("6.0.0", "universal", prefix:"v"),
+            Entry("1.4.0",prefix:"v"), Entry("1.5.0","x64"), Entry("1.3.2") }) });
     }
 
     public async Task Run(Action<bool,string> check)
@@ -29,6 +29,8 @@ sealed class ReleaseChecks : HttpMessageHandler
         var release = await WindowsRelease.CheckAsync(http, new(1,3,0), "arm64", default);
         check(release?.Version == new Version(1,4,0), "Stable Windows release for matching CPU");
         check(await WindowsRelease.CheckAsync(http, new(1,5,0), "x64", default) == null, "Reject same and older versions");
+        var legacy = await WindowsRelease.CheckAsync(http, new(1,3,2), "x64", default);
+        check(legacy?.Version == new Version(1,5,0), "Legacy Windows tags remain eligible");
         var dir = Directory.CreateTempSubdirectory();
         try
         {

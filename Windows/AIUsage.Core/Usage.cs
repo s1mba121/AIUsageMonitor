@@ -53,7 +53,8 @@ public sealed class Threshold
         var previous = last;
         last = value;
         return previous is not null && previous.Reset == value.Reset &&
-               ((previous.Used < 80 && value.Used >= 80) || (previous.Used < 100 && value.Used >= 100));
+               ((previous.Used < 80 && value.Used >= 80) ||
+                (previous.Used < 90 && value.Used >= 90) || (previous.Used < 100 && value.Used >= 100));
     }
 }
 

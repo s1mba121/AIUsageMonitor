@@ -42,7 +42,7 @@ var aggregate = Parse.Aggregate(Json("""{"aggregations":[{"modelIntent":"a","inp
 Check(aggregate.Count == 11 && aggregate.Cost == .75 && aggregate.Models.Length == 1, "Model grouping and cost");
 var alert = new Threshold();
 Check(!alert.Crossed(new(70, now)) && alert.Crossed(new(80, now)) && !alert.Crossed(new(85, now)) &&
-    alert.Crossed(new(100, now)) && !alert.Crossed(new(100, now.AddDays(1))), "Threshold crossings per window");
+    alert.Crossed(new(90, now)) && !alert.Crossed(new(95, now)) && alert.Crossed(new(100, now)) && !alert.Crossed(new(100, now.AddDays(1))), "Threshold crossings per window");
 Check(TaskbarLayout.Place(1200, 180, 10, [new(0, 200), new(430, 800), new(1060, 1200)]) == 210, "Leftmost free gap after Windows widgets");
 Check(TaskbarLayout.Place(800, 200, 10, [new(0, 430), new(410, 600), new(750, 800)]) == null, "No overlap when crowded");
 Check(TaskbarLayout.Place(800, 200, 10, []) == null, "Unknown shell layout fails closed");
@@ -66,6 +66,11 @@ var cursorDemo = new Limits(new(42.6, null));
 var codexDemo = new Limits(new(64, null), new(32, null));
 var both = TaskbarReadout.Create(TaskbarProviders.Both, cursorDemo, codexDemo, true);
 Check(both.CursorText == "42,6%" && both.CodexText == "64% · 32%" && both.Peak == 64, "Russian macOS menu format");
+var left = TaskbarReadout.Create(TaskbarProviders.Both, cursorDemo, codexDemo, true, remaining: true);
+Check(left.CursorText == "57,4%" && left.CodexText == "36% · 68%" && left.Peak == 64 &&
+    left.Tooltip.Contains("Осталось"), "Remaining display preserves usage for warnings");
+Check(TaskbarReadout.Create(TaskbarProviders.Both, new(null), new(null, new(102, null)), false, true)
+    is { CursorText: "—", CodexText: "wk 0%" }, "Unknown and over-limit values in remaining mode");
 var justCursor = TaskbarReadout.Create(TaskbarProviders.Cursor, cursorDemo, codexDemo, false);
 Check(justCursor.CursorText == "42.6%" && justCursor.CodexText == null && !justCursor.Tooltip.Contains("Codex")
     && justCursor.Peak == 42.6, "Cursor only");
@@ -81,7 +86,7 @@ Check(TaskbarReadout.Create(TaskbarProviders.Codex, cursorDemo, new(null, new(32
 Check(TaskbarReadout.Create(TaskbarProviders.Codex, cursorDemo, new(new(100, null)), true).CodexText == "100%",
     "Short window without weekly quota");
 var migrated = JsonSerializer.Deserialize<Options>("""{"Russian":true,"Pin":true,"Seconds":60,"Days":7,"UseOverlay":false,"Floating":true,"Position":18,"Providers":2}""")!;
-Check(migrated.Pin && migrated.Position == 18 && migrated.Russian && migrated.Providers == TaskbarProviders.Codex,
+Check(!migrated.Remaining && migrated.Pin && migrated.Position == 18 && migrated.Russian && migrated.Providers == TaskbarProviders.Codex,
     "Preserve taskbar settings from Windows 1.3.0");
 Check(!JsonSerializer.Serialize(migrated).Contains("Floating") && !JsonSerializer.Serialize(migrated).Contains("UseOverlay"),
     "Discard obsolete display modes");

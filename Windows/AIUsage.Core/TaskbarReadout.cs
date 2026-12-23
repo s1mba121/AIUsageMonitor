@@ -6,11 +6,11 @@ public enum TaskbarProviders { Both, Cursor, Codex }
 
 public sealed record TaskbarReadout(string? CursorText, string? CodexText, string Tooltip, double? Peak)
 {
-    public static TaskbarReadout Create(TaskbarProviders providers, Limits cursor, Limits codex, bool russian)
+    public static TaskbarReadout Create(TaskbarProviders providers, Limits cursor, Limits codex, bool russian, bool remaining = false)
     {
         var culture = CultureInfo.GetCultureInfo(russian ? "ru-RU" : "en-US");
         string Percent(Limit? value, string format) =>
-            value == null ? "—" : value.Used.ToString(format, culture) + "%";
+            value == null ? "—" : (remaining ? Math.Clamp(100 - value.Used, 0, 100) : value.Used).ToString(format, culture) + "%";
 
         string? cursorText = null, codexText = null;
         var hints = new List<string>();
@@ -36,6 +36,7 @@ public sealed record TaskbarReadout(string? CursorText, string? CodexText, strin
             hints.Add($"Codex {shortLabel} {Percent(codex.Primary, "0.#")} / {weekLabel} {Percent(codex.Weekly, "0.#")}");
             peak = new[] { peak, codex.Primary?.Used, codex.Weekly?.Used }.Max();
         }
-        return new(cursorText, codexText, string.Join("   ", hints), peak);
+        var label = remaining ? (russian ? "Осталось · " : "Remaining · ") : "";
+        return new(cursorText, codexText, label + string.Join("   ", hints), peak);
     }
 }

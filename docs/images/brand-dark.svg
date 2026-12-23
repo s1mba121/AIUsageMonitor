@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="530" height="145" viewBox="0 0 530 145" role="img" aria-label="AI Usage">
+  <defs><linearGradient id="tile" x2="0" y2="1"><stop stop-color="#323232"/><stop offset="1" stop-color="#0d0d0d"/></linearGradient></defs>
+  <rect x="5" y="12" width="120" height="120" rx="27" fill="url(#tile)" stroke="#575757"/>
+  <path d="M31 37h18v37a16 16 0 0 0 32 0V62h18v12a34 34 0 0 1-68 0Z" fill="white"/>
+  <path d="M81 37h18v18H81Z" fill="#ff671c"/>
+  <text x="153" y="101" font-size="88" font-weight="600" font-family="Helvetica,Arial,sans-serif" letter-spacing="-3" fill="#ffffff">AI Usage</text>
+</svg>

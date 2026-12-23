@@ -55,7 +55,6 @@ echo Close any previous AI Usage instance from its tray menu before building.
 if errorlevel 1 goto failed
 "%host%" publish AIUsage.Windows\AIUsage.Windows.csproj -c Release -r %rid% --self-contained true -p:DebugType=None -o "%out%"
 if errorlevel 1 goto failed
-copy /y "..\LICENSE" "%out%\LICENSE.txt" >nul || goto failed
 start "" /wait "%out%\AIUsage.exe" --smoke-test
 if errorlevel 1 goto failed
 echo Checks passed. Starting "%out%\AIUsage.exe"

@@ -1,6 +1,6 @@
 # Releasing AI Usage
 
-A push of a stable version tag runs the [macOS release workflow](../.github/workflows/release.yml). The tag is public immediately. The release stays a draft until a maintainer publishes it.
+A push of a stable version tag runs the [shared release workflow](../.github/workflows/release.yml). The tag is public immediately. The release stays a draft until a maintainer publishes it.
 
 ## One-time setup
 
@@ -46,12 +46,12 @@ Each stable release must include `appcast.xml` and the matching versioned ZIP. P
 
 ## Prepare a version
 
-Update `CFBundleShortVersionString` in `Info.plist` to the three-part release number and increment `CFBundleVersion`. Add a bilingual `## X.Y.Z` section to [CHANGELOG.md](../CHANGELOG.md). Its body becomes the release notes. The examples below use version `1.3.0` and build `14`.
+Update `CFBundleShortVersionString` in `Info.plist` to the three-part release number and increment `CFBundleVersion`. Set the same three-part version in `Windows/Directory.Build.props`. Run `python3 Tests/release.py` and the [Windows checks](../Windows/README.md#build-and-test). Add a bilingual `## X.Y.Z` section to [CHANGELOG.md](../CHANGELOG.md). Its body becomes the release notes. The examples below use version `1.4.0` and build `15`.
 
 Run on a Mac with Xcode selected as the developer directory.
 
 ```sh
-Scripts/check-version.sh v1.3.0
+Scripts/check-version.sh v1.4.0
 ./Tests/previews.sh
 ./Tests/appcast.sh
 ./Tests/packages.sh
@@ -91,16 +91,16 @@ Commit the prepared changes and confirm the working tree is clean. Check the rem
 
 ```sh
 git status --short
-git ls-remote --tags origin refs/tags/v1.3.0
+git ls-remote --tags origin refs/tags/v1.4.0
 git push origin main
-git tag -a v1.3.0 -m "AI Usage 1.3.0"
-git push origin refs/tags/v1.3.0
+git tag -a v1.4.0 -m "AI Usage 1.4.0"
+git push origin refs/tags/v1.4.0
 ```
 
 1. Check the Intel tests in **Actions**. Intel runners also build both slices of the universal executable and verify them with `lipo`. The [native Apple Silicon tests](../.github/workflows/apple-silicon.yml) run independently on the same tag so the draft can proceed while an ARM runner is queued.
 2. If approval is required, review the tagged commit and approve the `release` environment. The job builds the universal app, signs it with Hardened Runtime and a secure timestamp, and submits it to Apple in a temporary ZIP. It staples the ticket to the app before packaging the final ZIP. The DMG is separately signed, notarized and stapled.
-3. The workflow assesses Gatekeeper, validates tickets, checks the mounted DMG, checks the extracted ZIP and generates SHA-256 checksums. Inspect the draft in **Releases**. Confirm the draft contains `appcast.xml`. Download the DMG, ZIP and checksum file into one folder and run `shasum -a 256 -c SHA256SUMS.txt` there.
-4. Test both installation methods on a clean Mac. Check the icon, language switch, menu bar, launch at login and provider sign-ins. Keep private account information out of public logs.
+3. The workflow assesses Gatekeeper, validates tickets, checks the mounted DMG, checks the extracted ZIP and generates SHA-256 checksums. Inspect the draft in **Releases**. Confirm the draft contains `appcast.xml`. The [Windows workflow](../.github/workflows/windows.yml) tests the core and the installed x64 app, and builds both Windows architectures. The draft job waits for both platforms. Download all nine uploaded files into one folder and run `shasum -a 256 -c SHA256SUMS.txt` there. Expect a DMG, a universal ZIP, an appcast, two Windows installers, two portable ZIPs, the tagged source archive and one combined manifest. Check that the source ZIP contains the build scripts, LICENSE and NOTICE.txt. Verify the appcast points at the signed universal ZIP.
+4. Test Windows Setup on x64 and ARM64, including a manual upgrade from 1.3.x. Confirm that GitHub provides a SHA-256 digest for each Setup executable. Test both installation methods on a clean Mac. Check the icon, language switch, menu bar, launch at login and provider sign-ins. Keep private account information out of public logs.
 5. Check the Apple Silicon test result for the same tag and review the release notes, mark the stable release as latest and click **Publish release**. Verify the download buttons in both READMEs.
 
 If a job fails, inspect the failed step and Apple submission ID in Actions. Correct missing secrets or expired credentials and rerun the job. Inspect any existing draft before retrying an interrupted upload. The workflow does not overwrite releases. If code changes are required, use a new version and tag.
@@ -112,7 +112,7 @@ To test the complete release path on your Mac without uploading assets to GitHub
 ```sh
 xcrun notarytool store-credentials AIUsage --key /path/to/AuthKey.p8 --key-id KEY_ID --issuer ISSUER_ID
 ./build.sh --universal
-NOTARY_PROFILE=AIUsage Scripts/package.sh --release v1.3.0
+NOTARY_PROFILE=AIUsage Scripts/package.sh --release v1.4.0
 ```
 
 If several valid Developer ID Application identities are present, set `SIGNING_IDENTITY` to the chosen certificate’s 40-character fingerprint from `security find-identity -v -p codesigning`. The script needs access to Apple’s services and permission to mount the disk image. It writes the verified DMG, ZIP and `SHA256SUMS.txt` to `build/packages/release/`.
