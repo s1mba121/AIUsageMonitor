@@ -1,19 +1,25 @@
-## AI Usage for Windows 11
+## What's new in AI Usage 1.3.2 for Windows
 
-See Cursor and Codex quotas on the taskbar. Open a provider to check reset times, token counts by model and daily Codex activity. Choose English or Russian and optionally enable alerts at 80% and 100%.
+- Compare Cursor and Codex side by side. The window switches to a single column when space is limited.
+- Sign in to Codex Desktop and choose **Accounts → Codex → Refresh**. AI Usage looks for the bundled app-server automatically. If live limits are unavailable, you can still view local session history.
+- Keep the taskbar indicator at the left edge or choose its position manually. The floating widget and experimental Explorer integration have been removed.
+- The About page now draws the app icon at your display scale.
 
-- Intel and AMD PCs · download the **win-x64-Setup.exe** installer.
-- Windows on ARM · download the **win-arm64-Setup.exe** installer.
-- Portable ZIPs include .NET and require manual updates.
+### Install on Windows 11
 
-Quit any preview from the tray first. Installed copies check for updates automatically and ask before restarting. Installers are unsigned. Use **SHA256SUMS.txt** to check downloads. [Account setup](https://github.com/s1mba121/AIUsageMonitor/blob/main/Windows/README.md#test-on-windows-11)
+Quit AI Usage from the tray before running the installer. Choose **AI-Usage-1.3.2-win-x64-Setup.exe** for Intel or AMD, or **AI-Usage-1.3.2-win-arm64-Setup.exe** for Windows on ARM. Both include .NET. Installed copies check for updates automatically. Portable ZIPs update manually.
 
-## AI Usage для Windows 11
+The Windows installers are unsigned. Check downloads against **SHA256SUMS.txt**. [Account setup](https://github.com/s1mba121/AIUsageMonitor/blob/windows-v1.3.2/Windows/README.md#test-on-windows-11)
 
-Следите за лимитами Cursor и Codex на панели задач. Нажмите на значок сервиса, чтобы увидеть время сброса, расход токенов по моделям и график активности Codex. В настройках можно выбрать язык и включить уведомления при расходе 80% и 100%.
+## Что нового в AI Usage 1.3.2 для Windows
 
-- Для Intel и AMD выберите установщик **win-x64-Setup.exe**.
-- Для Windows на ARM выберите **win-arm64-Setup.exe**.
-- Портативные ZIP включают .NET и обновляются вручную.
+- Сравнивайте расход Cursor и Codex в двух соседних карточках. В узком окне карточки располагаются друг под другом.
+- Войдите в Codex Desktop и выберите **Аккаунты → Codex → Обновить**. AI Usage автоматически ищет встроенный компонент Codex. Если получить актуальные лимиты не удастся, останется доступна локальная история.
+- Индикатор по-прежнему располагается слева на панели задач. Положение можно выбрать вручную. Убрали плавающий виджет и экспериментальное встраивание в Проводник.
+- Значок в разделе «О приложении» теперь отрисовывается с учётом масштаба экрана.
 
-Перед установкой закройте тестовую версию через трей. Приложение само проверит обновления и предложит перезапуск. Установщики без цифровой подписи. Контрольные суммы находятся в **SHA256SUMS.txt**. [Подключение аккаунтов](https://github.com/s1mba121/AIUsageMonitor/blob/main/Windows/README.md#учётные-записи)
+### Установка на Windows 11
+
+Закройте AI Usage через меню в трее. Для Intel и AMD выберите **AI-Usage-1.3.2-win-x64-Setup.exe**, для Windows на ARM — **AI-Usage-1.3.2-win-arm64-Setup.exe**. Оба установщика включают .NET. Установленная версия проверяет обновления автоматически. Портативные ZIP обновляются вручную.
+
+Установщики Windows без цифровой подписи. Контрольные суммы находятся в **SHA256SUMS.txt**. [Подключение аккаунтов](https://github.com/s1mba121/AIUsageMonitor/blob/windows-v1.3.2/Windows/README.md#учётные-записи)
