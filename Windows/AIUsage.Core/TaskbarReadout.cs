@@ -2,41 +2,28 @@ using System.Globalization;
 
 namespace AIUsage.Core;
 
-public enum TaskbarProviders { Both, Cursor, Codex }
+public sealed record TaskbarEntry(string ProviderId, string Text, string Tooltip, double? Peak);
 
-public sealed record TaskbarReadout(string? CursorText, string? CodexText, string Tooltip, double? Peak)
+public sealed record TaskbarReadout(IReadOnlyList<TaskbarEntry> Entries, string Tooltip, double? Peak)
 {
-    public static TaskbarReadout Create(TaskbarProviders providers, Limits cursor, Limits codex, bool russian, bool remaining = false)
+    public bool SameAs(TaskbarReadout other) =>
+        Tooltip == other.Tooltip && Peak == other.Peak && Entries.SequenceEqual(other.Entries);
+
+    public static TaskbarReadout Create(IEnumerable<TaskbarEntry> entries, bool russian, bool remaining = false)
+    {
+        var visible = entries.ToArray();
+        var label = remaining ? (russian ? "Осталось · " : "Remaining · ") : "";
+        double? peak = null;
+        foreach (var entry in visible)
+            if (entry.Peak is double value && (peak == null || value > peak)) peak = value;
+        return new(visible, label + string.Join("   ", visible.Select(x => x.Tooltip)), peak);
+    }
+
+    public static string Percent(Limit? value, string format, bool russian, bool remaining = false)
     {
         var culture = CultureInfo.GetCultureInfo(russian ? "ru-RU" : "en-US");
-        string Percent(Limit? value, string format) =>
-            value == null ? "—" : (remaining ? Math.Clamp(100 - value.Used, 0, 100) : value.Used).ToString(format, culture) + "%";
-
-        string? cursorText = null, codexText = null;
-        var hints = new List<string>();
-        double? peak = null;
-        if (providers != TaskbarProviders.Codex)
-        {
-            cursorText = Percent(cursor.Primary, "F1");
-            hints.Add($"Cursor {cursorText}");
-            peak = cursor.Primary?.Used;
-        }
-        if (providers != TaskbarProviders.Cursor)
-        {
-            string primary = Percent(codex.Primary, "F0");
-            string weekly = Percent(codex.Weekly, "F0");
-            codexText = (codex.Primary, codex.Weekly) switch
-            {
-                (not null, not null) => $"{primary} · {weekly}",
-                (null, not null) => (russian ? "нед " : "wk ") + weekly,
-                _ => primary
-            };
-            var shortLabel = russian ? "5 ч" : "5h";
-            var weekLabel = russian ? "нед." : "week";
-            hints.Add($"Codex {shortLabel} {Percent(codex.Primary, "0.#")} / {weekLabel} {Percent(codex.Weekly, "0.#")}");
-            peak = new[] { peak, codex.Primary?.Used, codex.Weekly?.Used }.Max();
-        }
-        var label = remaining ? (russian ? "Осталось · " : "Remaining · ") : "";
-        return new(cursorText, codexText, label + string.Join("   ", hints), peak);
+        if (value == null) return "—";
+        var used = remaining ? Math.Clamp(100 - value.Used, 0, 100) : value.Used;
+        return used.ToString(format, culture) + "%";
     }
 }

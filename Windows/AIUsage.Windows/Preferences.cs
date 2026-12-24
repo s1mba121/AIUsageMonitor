@@ -1,13 +1,46 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace AIUsage.Desktop;
 
+// Legacy values are read once when migrating settings written before provider selection was open-ended.
+internal enum TaskbarProviders { Both, Cursor, Codex }
+
 internal sealed record Options(bool Russian, int Seconds, int Days, bool Pin, bool Alerts)
 {
-    public TaskbarProviders Providers { get; init; } = TaskbarProviders.Both;
+    public string[] HiddenProviderIds { get; init; } = [];
+    [JsonPropertyName("Providers")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TaskbarProviders? LegacyProviders { get; init; }
     public bool Remaining { get; init; }
     public int? Position { get; init; }
+
+    public bool ShowsProvider(string id) => !HiddenProviderIds.Contains(id, StringComparer.OrdinalIgnoreCase);
+
+    public Options SetProviderVisible(string id, bool visible)
+    {
+        var hidden = HiddenProviderIds.Where(x => !string.Equals(x, id, StringComparison.OrdinalIgnoreCase)).ToHashSet();
+        if (!visible) hidden.Add(id);
+        return this with { HiddenProviderIds = hidden.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray() };
+    }
+
+    public static Options? Parse(string json)
+    {
+        var value = JsonSerializer.Deserialize<Options>(json);
+        if (value is not { Seconds: 30 or 60 or 300, Days: 7 or 30 }) return null;
+        var hidden = value.HiddenProviderIds ?? [];
+        if (value.LegacyProviders is TaskbarProviders legacy && Enum.IsDefined(legacy))
+        {
+            hidden = legacy switch
+            {
+                TaskbarProviders.Cursor => ["codex"],
+                TaskbarProviders.Codex => ["cursor"],
+                _ => []
+            };
+        }
+        return value with { HiddenProviderIds = hidden, LegacyProviders = null };
+    }
 
     public static Options Load(bool demo)
     {
@@ -15,9 +48,7 @@ internal sealed record Options(bool Russian, int Seconds, int Days, bool Pin, bo
         {
             try
             {
-                var value = JsonSerializer.Deserialize<Options>(File.ReadAllText(AppData.SettingsPath));
-                if (value is { Seconds: 30 or 60 or 300, Days: 7 or 30 })
-                    return Enum.IsDefined(value.Providers) ? value : value with { Providers = TaskbarProviders.Both };
+                if (Parse(File.ReadAllText(AppData.SettingsPath)) is Options value) return value;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
         }
