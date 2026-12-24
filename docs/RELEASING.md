@@ -58,7 +58,7 @@ The package identity is fixed in `Windows/AIUsage.Windows/Package.appxmanifest` 
 | Package family name | `s1mba121.AIUsageMonitor_3g39c16cndfwa` |
 | Store ID | `9N0WT3LJK1KX` |
 | Target | `Windows.Desktop`, minimum `10.0.22000.0`, x64 and ARM64 |
-| Package version | Four numeric parts padded from `Windows/Directory.Build.props` (currently `1.4.0.0`) |
+| Package version | Four numeric parts padded from `Windows/Directory.Build.props` (currently `1.5.0.0`) |
 | Capability | `runFullTrust` only |
 | Startup | `uap5:startupTask` task `AIUsageStartup` launches `AIUsageStartup.exe`, initially disabled |
 | Store data | `%LOCALAPPDATA%\Packages\s1mba121.AIUsageMonitor_3g39c16cndfwa\LocalCache\Local\AI Usage` |

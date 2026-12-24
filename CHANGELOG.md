@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.5.0
+
+### English
+
+- Claude Code is now a provider on macOS and Windows. See five-hour and weekly limits, optional spend limits, token breakdowns and alerts.
+- Token usage is read from local Claude transcripts. To see limits, enable the optional status line bridge. It does not access OAuth credentials or Keychain, keeps your existing status line command and restores it when disabled.
+
+### Русский
+
+- Добавили Claude Code на macOS и Windows: пятичасовой и недельный лимиты, лимит расходов (если есть), разбивка по токенам и уведомления.
+- Расход токенов читается из локальных записей сессий Claude. Для лимитов включите мост строки состояния. Он не обращается к OAuth-данным и Keychain, сохраняет вашу прежнюю команду и восстанавливает её при отключении.
+
+[Source code / Исходный код](https://github.com/s1mba121/AIUsageMonitor/releases/download/v1.5.0/AI-Usage-1.5.0-source.zip) · [English](https://github.com/s1mba121/AIUsageMonitor/blob/v1.5.0/README.md) · [Русский](https://github.com/s1mba121/AIUsageMonitor/blob/v1.5.0/README.ru.md)
+
 ## 1.4.0
 
 ### English
