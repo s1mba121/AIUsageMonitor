@@ -782,11 +782,12 @@ try
         Check(direct.ExitCode == 0 && File.ReadAllText(runtime.CachePath) == payload,
             "Claude bridge script caches status line stdin");
         File.WriteAllText(runtime.PreviousPath, "findstr \".\"");
-        var chainedPayload = """{"model":{"display_name":"Claude"}}""";
+        var chainedPayload = "{\"model\":{\"display_name\":\"Claude\"}}\n";
         var chained = RunBridge(runtime.ScriptPath, chainedPayload);
         Check(chained.ExitCode == 0 && File.ReadAllText(runtime.CachePath) == chainedPayload &&
             chained.Output.Contains("\"display_name\""),
-            "Claude bridge script chains the previous command");
+            $"Claude bridge script chains the previous command (exit {chained.ExitCode}, " +
+            $"output '{chained.Output}', error '{chained.Error}')");
     }
 }
 finally { claudeSetupRoot.Delete(true); }

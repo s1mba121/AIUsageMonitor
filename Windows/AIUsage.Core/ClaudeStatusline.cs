@@ -275,7 +275,12 @@ public sealed class ClaudeStatusline
                 $output = [System.IO.File]::Open($tmp, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
                 try { $inputStream.CopyTo($output) } finally { $output.Dispose() }
                 if ([System.IO.File]::Exists($cache)) {
-                    [System.IO.File]::Replace($tmp, $cache, $null)
+                    try {
+                        [System.IO.File]::Replace($tmp, $cache, $null)
+                    } catch {
+                        [System.IO.File]::Delete($cache)
+                        [System.IO.File]::Move($tmp, $cache)
+                    }
                 } else {
                     [System.IO.File]::Move($tmp, $cache)
                 }
