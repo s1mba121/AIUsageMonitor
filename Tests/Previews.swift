@@ -125,11 +125,89 @@ final class PreviewCodexProvider: UsageProvider, ObservableObject {
     }
 }
 
+@MainActor
+final class PreviewClaudeProvider: UsageProvider, ObservableObject {
+    @Published var snapshot: ClaudeSnapshot?
+    @Published var failureMessage: String?
+    @Published var isLoading = false
+    var refreshInterval: TimeInterval = 30
+    let preferences = ClaudePreferences()
+    let statusline: ClaudeStatuslineController
+
+    init() {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("aiusage-preview-claude", isDirectory: true)
+        statusline = ClaudeStatuslineController(configDirectory: directory, homeDirectory: directory)
+    }
+
+    var descriptor: ProviderDescriptor {
+        ProviderDescriptor(id: "claude", title: "Claude Code",
+                           dashboard: URL(string: "https://claude.ai/settings/usage")!,
+                           dashboardTitle: localized("menu.claude"), iconName: "claude",
+                           systemSymbol: "sparkles", appName: nil, colorIconName: "claude-color")
+    }
+    var hasContent: Bool { snapshot != nil }
+    var updatedAt: Date? { snapshot?.updatedAt }
+    var warningMessage: String? { snapshot == nil ? nil : failureMessage }
+    var errorMessage: String? { snapshot == nil ? failureMessage : nil }
+    var errorIcon: String { "exclamationmark.triangle" }
+    var errorTitle: String { localized("claude.loadError") }
+    var loadingTitle: String { localized("claude.loading") }
+    var loadingHint: String { localized("claude.loadingHint") }
+    var refreshHelp: String { localized("refresh.claude") }
+    var statusNote: String? { snapshot == nil ? nil : localized("refresh.local") }
+    var alertLimits: [UsageLimit] { [] }
+
+    func start() {}
+    func refresh() {}
+    func shutdown() {}
+
+    func makeContent() -> AnyView {
+        guard let snapshot else { return AnyView(EmptyView()) }
+        return AnyView(ClaudeUsagePanel(snapshot: snapshot, preferences: preferences, statusline: statusline))
+    }
+
+    func menuBar(remaining: Bool) -> ProviderMenuBar {
+        guard let limits = snapshot?.rateLimits else { return ProviderMenuBar(text: "—", help: "Claude Code") }
+        let now = Date()
+        let primary = menuBarPercent(ClaudeUsageMath.effectivePercent(limits.fiveHour, now: now), remaining: remaining)
+        let secondary = menuBarPercent(ClaudeUsageMath.effectivePercent(limits.sevenDay, now: now), remaining: remaining)
+        let text: String
+        switch (primary.map(Format.percentShort), secondary.map(Format.percentShort)) {
+        case let (p?, s?): text = "\(p) · \(s)"
+        case let (p?, nil): text = p
+        case let (nil, s?): text = localized("menu.week", s)
+        default: text = "—"
+        }
+        return ProviderMenuBar(text: text, help: localized(remaining ? "menu.claudeRemaining" : "menu.claudeHelp",
+                                                          primary.map(Format.percent) ?? "—",
+                                                          secondary.map(Format.percent) ?? "—"))
+    }
+
+    func widgetContribution() -> WidgetSnapshot.Provider? {
+        guard let snapshot else { return nil }
+        let now = Date()
+        var gauges: [WidgetSnapshot.Gauge] = []
+        func append(_ id: String, _ title: String, _ window: ClaudeRateWindow?) {
+            guard let window,
+                  let used = ClaudeUsageMath.effectivePercent(window, now: now),
+                  let limit = WidgetSnapshot.Limit(used, reset: window.resetsAt, observed: snapshot.updatedAt) else { return }
+            gauges.append(.init(id: id, title: title, limit: limit))
+        }
+        append("primary", localized("period.hours5"), snapshot.rateLimits?.fiveHour)
+        append("secondary", localized("limit.week"), snapshot.rateLimits?.sevenDay)
+        guard !gauges.isEmpty else { return nil }
+        return WidgetSnapshot.Provider(id: "claude", title: "Claude Code", icon: "claude",
+                                       symbol: descriptor.systemSymbol, gauges: gauges)
+    }
+}
+
 @MainActor private let cursor = PreviewCursorProvider()
 @MainActor private let codex = PreviewCodexProvider()
+@MainActor private let claude = PreviewClaudeProvider()
 
 @MainActor extension ProviderRegistry {
-    static let shared = ProviderRegistry(providers: [cursor, codex])
+    static let shared = ProviderRegistry(providers: [cursor, codex, claude])
 }
 
 @main
@@ -260,9 +338,33 @@ struct Previews {
                                  updatedAt: date, limitsAreLive: true, hasLocalData: true, sessionsCount: 15)
         }
         codex.snapshot = sample(date.addingTimeInterval(8000))
+
+        let claudeDaily: [ClaudeDailyPoint] = [8, 24, 11, 0, 17, 7, 11, 12, 4, 18, 12, 20, 9, 15].enumerated().map { index, value in
+            let day = date.addingTimeInterval(Double(index - 13) * 86400)
+            return ClaudeDailyPoint(id: Format.dayKey(day), date: day, tokens: Int64(value) * 1000000)
+        }
+        let claudeWeek = ClaudePeriodUsage(
+            totals: .init(input: 1480000, cacheWrite: 12400000, cacheRead: 82400000, output: 9200000, requests: 412),
+            models: [.init(name: "claude-sonnet-4-5", tokens: 78000000),
+                     .init(name: "claude-opus-4-1", tokens: 27300000)]
+        )
+        let claudeLimits = ClaudeRateLimits(
+            fiveHour: .init(usedPercent: 61, resetsAt: date.addingTimeInterval(8000)),
+            sevenDay: .init(usedPercent: 43, resetsAt: reset),
+            spend: .init(usedPercent: 60, resetsAt: reset, usedUSD: 120, limitUSD: 200, period: "monthly")
+        )
+        claude.snapshot = ClaudeSnapshot(
+            rateLimits: claudeLimits, planName: "Claude Code", email: email,
+            fiveHours: claudeWeek, week: claudeWeek, month: claudeWeek, daily: claudeDaily,
+            summary: .init(lifetimeTokens: 1240000000, peakDailyTokens: 45200000,
+                           currentStreakDays: 10, longestStreakDays: 15),
+            updatedAt: date, hasLocalData: true, sessionsCount: 12, ratesObservedAt: date
+        )
+
         let labels = HStack(spacing: 16) {
             ProviderMenuBarLabel(provider: cursor)
             ProviderMenuBarLabel(provider: codex)
+            ProviderMenuBarLabel(provider: claude)
         }
         let menu = ImageRenderer(content: labels.padding(8).foregroundStyle(.black).background(.white))
         menu.scale = 2
@@ -293,6 +395,14 @@ struct Previews {
         cursor.snapshot = nil
         cursor.failureMessage = localized("cursor.signIn")
         try render("cursor", theme: .light, name: "error")
+        claude.snapshot = ClaudeSnapshot(
+            rateLimits: nil, planName: "Claude Code", email: "",
+            fiveHours: .empty, week: claudeWeek, month: claudeWeek, daily: claudeDaily,
+            summary: .init(lifetimeTokens: 1240000000, peakDailyTokens: 45200000,
+                           currentStreakDays: 10, longestStreakDays: 15),
+            updatedAt: date, hasLocalData: false, sessionsCount: 0
+        )
+        try render("claude", theme: .dark, name: "claude-no-limits")
     }
 
     @MainActor static func render(_ providerID: String, theme: ColorScheme, name: String) throws {

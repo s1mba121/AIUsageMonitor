@@ -24,7 +24,7 @@ ditto "$SPARKLE" "$APP/Contents/Frameworks/Sparkle.framework"
 compile() {
   swiftc -O -parse-as-library \
     -target "$1-apple-macos14.0" \
-    Sources/*.swift Sources/Cursor/*.swift Sources/Codex/*.swift \
+    Sources/*.swift Sources/Cursor/*.swift Sources/Codex/*.swift Sources/Claude/*.swift \
     -o "$2" \
     -F "$(dirname "$SPARKLE")" -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
     -framework SwiftUI -framework AppKit -framework Security \

@@ -1,4 +1,5 @@
 using AIUsage.Desktop;
+using System.Diagnostics;
 using System.Text.Json;
 using System.Xml.Linq;
 
@@ -314,6 +315,483 @@ using var denied = new HttpClient(new CursorFixture(System.Net.HttpStatusCode.Un
 Check((await new CursorClient(denied).ReadAsync("fixture", 7, default)).Status == Status.Unauthorized, "Rejected token");
 using var offline = new HttpClient(new CursorFixture(System.Net.HttpStatusCode.ServiceUnavailable));
 Check((await new CursorClient(offline).ReadAsync("fixture", 7, default)).Status == Status.Failed, "Service unavailable");
+
+var claudePathRoot = Directory.CreateTempSubdirectory();
+try
+{
+    var environment = new Dictionary<string, string?>
+    {
+        ["HOME"] = claudePathRoot.FullName,
+        ["CLAUDE_CONFIG_DIR"] = "profile"
+    };
+    Check(ClaudePaths.HomeDirectory(environment) == Path.GetFullPath(claudePathRoot.FullName) &&
+        ClaudePaths.ConfigDirectory(environment: environment) ==
+        Path.GetFullPath(Path.Combine(claudePathRoot.FullName, "profile")),
+        "Claude paths honor HOME and CLAUDE_CONFIG_DIR overrides");
+    environment["CLAUDE_CONFIG_DIR"] = "~/nested";
+    Check(ClaudePaths.ConfigDirectory(environment: environment) ==
+        Path.GetFullPath(Path.Combine(claudePathRoot.FullName, "nested")),
+        "Claude config expands a home-relative override");
+}
+finally { claudePathRoot.Delete(true); }
+
+var claudeFiveReset = now.AddSeconds(900);
+var claudeWeekReset = now.AddDays(7);
+var claudeCache = ClaudeStatuslineCache.Parse(Json($$"""
+    {
+      "model": {"display_name": "Claude Sonnet 4.5"},
+      "rate_limits": {
+        "five_hour": {"used_percentage": 61, "resets_at": {{claudeFiveReset.ToUnixTimeSeconds()}}},
+        "seven_day": {"used_percent": 43.5, "resets_at": {{claudeWeekReset.ToUnixTimeMilliseconds()}}},
+        "spend_limit": {"used_usd": 120, "limit_usd": 200,
+                        "resets_at": {{claudeWeekReset.ToUnixTimeSeconds()}}, "period": "monthly"}
+      }
+    }
+    """), now);
+Check(claudeCache.ModelName == "Claude Sonnet 4.5" &&
+    claudeCache.RateLimits?.FiveHour == new ClaudeRateWindow(61, claudeFiveReset) &&
+    claudeCache.RateLimits?.SevenDay == new ClaudeRateWindow(43.5, claudeWeekReset) &&
+    claudeCache.RateLimits?.Spend is { } derivedSpend &&
+    Math.Abs(derivedSpend.UsedPercent - 60) < .001 &&
+    derivedSpend.ResetsAt == claudeWeekReset && derivedSpend.UsedUsd == 120 &&
+    derivedSpend.LimitUsd == 200 && derivedSpend.Period == "monthly",
+    "Claude status line cache parses windows, spend and epoch units");
+var altClaudeCache = ClaudeStatuslineCache.Parse(Json("""
+    {"rate_limits":{
+      "five_hour":{"used_percentage":12,"resets_at":1800003600000},
+      "spend_limit":{"used_percentage":75,"used_usd":10,"limit_usd":100,"period":"daily"}}}
+    """), null);
+Check(altClaudeCache.CapturedAt == null &&
+    altClaudeCache.RateLimits?.FiveHour == new ClaudeRateWindow(12, now.AddHours(1)) &&
+    altClaudeCache.RateLimits?.SevenDay == null &&
+    altClaudeCache.RateLimits?.Spend == new ClaudeSpendLimit(75, null, 10, 100, "daily"),
+    "Claude status line explicit spend percentage and millisecond epoch");
+var invalidClaudeCache = ClaudeStatuslineCache.Parse(Json("""
+    {"model":{},"rate_limits":{
+      "five_hour":{"used_percentage":"50","resets_at":1800003600},
+      "seven_day":{"used_percentage":-1,"resets_at":1800604800},
+      "spend_limit":{"used_usd":10,"limit_usd":0}}}
+    """), now);
+Check(invalidClaudeCache.RateLimits is null && invalidClaudeCache.ModelName is null,
+    "Claude status line rejects malformed values");
+var expiringClaude = new ClaudeLimits(
+    new ClaudeRateWindow(55, now),
+    new ClaudeRateWindow(40, now.AddSeconds(1)),
+    new ClaudeSpendLimit(80, now.AddSeconds(-1), 8, 10, "daily"));
+var currentClaude = expiringClaude.Current(now);
+Check(currentClaude.FiveHour is null && currentClaude.SevenDay?.UsedPercent == 40 &&
+    currentClaude.Spend is null &&
+    new ClaudeRateWindow(150, now.AddSeconds(1)).EffectivePercent(now) == 100 &&
+    new ClaudeSpendLimit(50, null, null, null, null).Active(now) &&
+    new ClaudeLimits().Current(now).Empty,
+    "Claude windows expire independently and clamp progress");
+var claudeCacheRoot = Directory.CreateTempSubdirectory();
+try
+{
+    var cachePath = Path.Combine(claudeCacheRoot.FullName, "aiusage-statusline.json");
+    File.WriteAllText(cachePath, """{"rate_limits":{"five_hour":{"used_percentage":33,"resets_at":1800000900}}}""");
+    var fromFile = ClaudeStatuslineCache.Read(cachePath);
+    Check(fromFile?.RateLimits?.FiveHour?.UsedPercent == 33 && fromFile.CapturedAt != null,
+        "Claude status line cache reads local file");
+    File.WriteAllText(cachePath, "{broken");
+    Check(ClaudeStatuslineCache.Read(cachePath) is null &&
+        ClaudeStatuslineCache.Read(Path.Combine(claudeCacheRoot.FullName, "missing.json")) is null,
+        "Claude status line cache ignores missing or invalid files");
+    File.WriteAllText(cachePath, "[]");
+    Check(ClaudeStatuslineCache.Read(cachePath) is null,
+        "Claude status line cache requires a JSON object");
+}
+finally { claudeCacheRoot.Delete(true); }
+
+var claudeAggregate = ClaudeUsageMath.Aggregate(new[]
+{
+    new ClaudeUsageRecord("a", now.AddHours(-1), "claude-sonnet-4-5", 10, 20, 30, 40, "s1"),
+    new ClaudeUsageRecord("b", now.AddHours(-2), "claude-opus-4-1", 5, 0, 0, 95, "s1"),
+    new ClaudeUsageRecord("c", now.AddDays(-3), "claude-sonnet-4-5", 1, 1, 1, 1, "s1"),
+    new ClaudeUsageRecord("future", now.AddDays(1), "future", 1000, 0, 0, 0, "s1")
+}, now.AddDays(-7), now);
+Check(claudeAggregate.Breakdown == new ClaudeBreakdown(16, 21, 31, 136, 3) &&
+    claudeAggregate.Breakdown.Total == 204 && claudeAggregate.Breakdown.BilledInput == 37 &&
+    claudeAggregate.Models.SequenceEqual([
+        new Tokens("claude-sonnet-4-5", 104),
+        new Tokens("claude-opus-4-1", 100)
+    ]),
+    "Claude transcript totals, billed input and model order");
+var claudeLocalToday = DateOnly.FromDateTime(now.LocalDateTime);
+DateTimeOffset ClaudeLocalNoon(DateOnly date)
+{
+    var local = date.ToDateTime(new TimeOnly(12, 0));
+    return new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local));
+}
+var claudeDaily = ClaudeUsageMath.Daily(new[]
+{
+    new ClaudeUsageRecord("today", ClaudeLocalNoon(claudeLocalToday), "m", 10, 0, 0, 0, "s"),
+    new ClaudeUsageRecord("yesterday", ClaudeLocalNoon(claudeLocalToday.AddDays(-1)), "m", 20, 0, 0, 0, "s"),
+    new ClaudeUsageRecord("six", ClaudeLocalNoon(claudeLocalToday.AddDays(-6)), "m", 30, 0, 0, 0, "s"),
+    new ClaudeUsageRecord("seven", ClaudeLocalNoon(claudeLocalToday.AddDays(-7)), "m", 40, 0, 0, 0, "s"),
+    new ClaudeUsageRecord("future", ClaudeLocalNoon(claudeLocalToday.AddDays(1)), "m", 50, 0, 0, 0, "s")
+}, ClaudeLocalNoon(claudeLocalToday).AddHours(3), 7);
+Check(claudeDaily.Length == 7 &&
+    claudeDaily[0].Date == claudeLocalToday.AddDays(-6) && claudeDaily[0].Tokens == 30 &&
+    claudeDaily[5].Tokens == 20 &&
+    claudeDaily[6] == new ActivityDay(claudeLocalToday, 10) &&
+    claudeDaily.Sum(day => day.Tokens) == 60,
+    "Claude daily activity windows use local dates");
+
+var claudeRoot = Directory.CreateTempSubdirectory();
+try
+{
+    var claudeConfig = claudeRoot.CreateSubdirectory(".claude");
+    var projectA = claudeConfig.CreateSubdirectory("projects").CreateSubdirectory("project-a");
+    var transcript = Path.Combine(projectA.FullName, "session-1.jsonl");
+    var t1 = now.AddMinutes(-5);
+    var t2 = now.AddMinutes(-4);
+    var t3 = now.AddMinutes(-3);
+    string Stamp(DateTimeOffset value) => value.UtcDateTime.ToString("O");
+    string AssistantRow(string? id = null, string model = "claude-sonnet-4-5",
+        long input = 0, long output = 0, long cacheWrite = 0, long cacheRead = 0,
+        string? timestamp = null, string? requestId = null, string? requestIdKey = "request_id",
+        bool apiError = false, bool messageApiError = false, string? padding = null)
+    {
+        var message = new Dictionary<string, object?>
+        {
+            ["model"] = model,
+            ["usage"] = new Dictionary<string, long>
+            {
+                ["input_tokens"] = input,
+                ["cache_creation_input_tokens"] = cacheWrite,
+                ["cache_read_input_tokens"] = cacheRead,
+                ["output_tokens"] = output
+            }
+        };
+        if (id != null) message["id"] = id;
+        if (messageApiError) message["isApiErrorMessage"] = true;
+        var row = new Dictionary<string, object?>
+        {
+            ["type"] = "assistant",
+            ["timestamp"] = timestamp ?? Stamp(t1),
+            ["message"] = message,
+            ["sessionId"] = "session-1"
+        };
+        if (requestId != null) row[requestIdKey ?? "request_id"] = requestId;
+        if (apiError) row["isApiErrorMessage"] = true;
+        if (padding != null) row["padding"] = padding;
+        return JsonSerializer.Serialize(row);
+    }
+    var partialRow = AssistantRow(id: "msg_partial", input: 7, output: 8, timestamp: Stamp(t3));
+    var initialRows = new[]
+    {
+        JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["type"] = "user",
+            ["role"] = "assistant",
+            ["timestamp"] = Stamp(t1),
+            ["message"] = new Dictionary<string, object?>
+            {
+                ["usage"] = new Dictionary<string, long> { ["input_tokens"] = 999 }
+            }
+        }),
+        AssistantRow(id: "msg_1", input: 10, cacheWrite: 20, cacheRead: 30, output: 40, timestamp: Stamp(t1)),
+        AssistantRow(id: "msg_2", model: "claude-opus-4-1", input: 5, output: 60, timestamp: Stamp(t2)),
+        AssistantRow(id: "msg_synthetic", model: "<synthetic>", input: 1, output: 1, timestamp: Stamp(t1)),
+        AssistantRow(id: "msg_api_error", input: 1, output: 1, timestamp: Stamp(t1), apiError: true),
+        AssistantRow(id: "msg_message_error", input: 1, output: 1, timestamp: Stamp(t1), messageApiError: true),
+        AssistantRow(id: "msg_zero", timestamp: Stamp(t1)),
+        AssistantRow(id: "msg_bad_time", input: 1, output: 1, timestamp: "not-a-date"),
+        AssistantRow(requestId: "req_fallback", model: "", input: 1, output: 2, timestamp: Stamp(t2)),
+        AssistantRow(id: "msg_big", input: 3, output: 4, timestamp: Stamp(t2), padding: new string('x', 70000)),
+        """{"type":"assistant","message":{"usage":"""
+    };
+    File.WriteAllText(transcript, string.Join("\n", initialRows) + "\n" +
+        partialRow[..(partialRow.Length / 2)]);
+    var claudeSessions = new ClaudeSessions(claudeConfig.FullName, claudeRoot.FullName);
+    ClaudeReadResult ReadClaude() => claudeSessions.Read(default);
+    var firstClaude = ReadClaude();
+    Check(firstClaude.Records.Length == 4 &&
+        firstClaude.Records.Select(record => record.Key).SequenceEqual([
+            "m:msg_1", "m:msg_2", "m:msg_big", "r:req_fallback"
+        ]) &&
+        firstClaude.Records[0] == new ClaudeUsageRecord("m:msg_1", t1, "claude-sonnet-4-5", 10, 20, 30, 40, "session-1") &&
+        firstClaude.Records[1] == new ClaudeUsageRecord("m:msg_2", t2, "claude-opus-4-1", 5, 0, 0, 60, "session-1") &&
+        firstClaude.Records[2].Total == 7 &&
+        firstClaude.Records[3] == new ClaudeUsageRecord("r:req_fallback", t2, "unknown", 1, 0, 0, 2, "session-1") &&
+        firstClaude.Statusline is null && firstClaude.Email == "",
+        "Claude transcript reader filters rows, resumes large lines and keeps partials pending");
+    File.AppendAllText(transcript, partialRow[(partialRow.Length / 2)..] + "\n");
+    var resumedClaude = ReadClaude();
+    Check(resumedClaude.Records.Length == 5 &&
+        resumedClaude.Records.Single(record => record.Key == "m:msg_partial").Total == 15,
+        "Claude transcript resumes a partial line once");
+    Check(ReadClaude().Records.Count(record => record.Key == "m:msg_partial") == 1 &&
+        ReadClaude().Records.Length == 5,
+        "Claude transcript repeated reads are idempotent");
+    File.AppendAllText(transcript, AssistantRow(id: "msg_1", input: 10, cacheWrite: 20,
+        cacheRead: 30, output: 50, timestamp: Stamp(t1)) + "\n");
+    var higherClaude = ReadClaude();
+    Check(higherClaude.Records.Length == 5 &&
+        higherClaude.Records.Single(record => record.Key == "m:msg_1").Total == 110,
+        "Claude transcript keeps the higher-output duplicate");
+    File.AppendAllText(transcript, AssistantRow(id: "msg_1", input: 10, cacheWrite: 20,
+        cacheRead: 30, output: 20, timestamp: Stamp(t1)) + "\n");
+    Check(ReadClaude().Records.Single(record => record.Key == "m:msg_1").Total == 110,
+        "Claude transcript ignores a lower-output duplicate");
+
+    var projectB = claudeConfig.CreateSubdirectory("projects").CreateSubdirectory("project-b");
+    var secondTranscript = Path.Combine(projectB.FullName, "session-2.jsonl");
+    File.WriteAllText(secondTranscript,
+        AssistantRow(id: "msg_1", input: 10, cacheWrite: 20, cacheRead: 30, output: 70, timestamp: Stamp(t1)) + "\n" +
+        AssistantRow(id: "msg_file2", input: 2, output: 2, timestamp: Stamp(t2)) + "\n");
+    var accountPath = Path.Combine(claudeRoot.FullName, ".claude.json");
+    File.WriteAllText(accountPath, """{"oauthAccount":{"emailAddress":"claude@example.com"}}""");
+    var statuslineCachePath = Path.Combine(claudeConfig.FullName, "aiusage-statusline.json");
+    File.WriteAllText(statuslineCachePath,
+        """{"rate_limits":{"five_hour":{"used_percentage":33,"resets_at":""" +
+        claudeFiveReset.ToUnixTimeSeconds() + "}}}");
+    var mergedClaude = ReadClaude();
+    Check(mergedClaude.Records.Length == 6 &&
+        mergedClaude.Records.Single(record => record.Key == "m:msg_1").Total == 130 &&
+        mergedClaude.Records.Single(record => record.Key == "m:msg_file2").Total == 4 &&
+        mergedClaude.Email == "claude@example.com" &&
+        mergedClaude.Statusline?.RateLimits?.FiveHour?.UsedPercent == 33 &&
+        mergedClaude.Statusline?.CapturedAt != null,
+        "Claude reader merges projects, reads account email and status line cache");
+    File.Delete(accountPath);
+    File.WriteAllText(Path.Combine(claudeConfig.FullName, ".claude.json"),
+        """{"oauthAccount":{"emailAddress":"config@example.com"}}""");
+    Check(ReadClaude().Email == "config@example.com",
+        "Claude reader falls back to config-directory email");
+    File.Delete(secondTranscript);
+    var deletedClaude = ReadClaude();
+    Check(deletedClaude.Records.Length == 5 &&
+        deletedClaude.Records.Single(record => record.Key == "m:msg_1").Total == 110,
+        "Claude reader drops removed transcripts");
+    File.WriteAllText(transcript,
+        AssistantRow(id: "msg_rewritten", input: 4, output: 5, timestamp: Stamp(t3)) + "\n");
+    var rewrittenClaude = ReadClaude();
+    Check(rewrittenClaude.Records.Length == 1 &&
+        rewrittenClaude.Records.Single(record => record.Key == "m:msg_rewritten").Total == 9,
+        "Claude reader resets truncated transcripts");
+    File.Delete(transcript);
+    Check(ReadClaude().Records.Length == 0, "Claude reader handles deleted transcripts");
+}
+finally { claudeRoot.Delete(true); }
+
+var claudeSetupRoot = Directory.CreateTempSubdirectory();
+try
+{
+    var freshConfig = claudeSetupRoot.CreateSubdirectory("fresh");
+    var fresh = new ClaudeStatusline(freshConfig.FullName, claudeSetupRoot.FullName);
+    var initialStatusline = fresh.ReadState();
+    Check(!initialStatusline.Installed && !initialStatusline.HasExistingStatusLine &&
+        !initialStatusline.HasPreviousCommand && initialStatusline.CacheUpdatedAt == null &&
+        !File.Exists(fresh.SettingsPath),
+        "Claude status line starts disabled");
+
+    var quotedConfig = claudeSetupRoot.CreateSubdirectory("Claude's config");
+    var setup = new ClaudeStatusline(quotedConfig.FullName, claudeSetupRoot.FullName);
+    var enabled = setup.Enable();
+    Check(enabled.Success && enabled.Error is null && enabled.State.Installed &&
+        !enabled.State.HasExistingStatusLine && !enabled.State.HasPreviousCommand,
+        "Claude status line enables on an empty config");
+    using (var document = JsonDocument.Parse(File.ReadAllText(setup.SettingsPath)))
+    {
+        var statusLine = document.RootElement.GetProperty("statusLine");
+        Check(statusLine.GetProperty("type").GetString() == "command" &&
+            statusLine.GetProperty("command").GetString() == setup.CommandString &&
+            setup.CommandString.StartsWith("powershell -NoProfile -File \"") &&
+            setup.CommandString.Contains("\"" + setup.ScriptPath.Replace('\\', '/') + "\""),
+            "Claude status line writes the PowerShell bridge command");
+    }
+    var scriptBytes = File.ReadAllBytes(setup.ScriptPath);
+    var script = File.ReadAllText(setup.ScriptPath);
+    Check(scriptBytes.Length > 3 && scriptBytes[0] == 0xEF && scriptBytes[1] == 0xBB && scriptBytes[2] == 0xBF &&
+        script.Contains("Managed by AI Usage") &&
+        script.Contains(setup.CachePath.Replace("'", "''")) &&
+        script.Contains(setup.PreviousPath.Replace("'", "''")) &&
+        script.Contains("cmd.exe") && script.Contains("OpenStandardInput"),
+        "Claude bridge script caches stdin and chains previous commands with a UTF-8 BOM");
+    if (!OperatingSystem.IsWindows())
+        Check(File.GetUnixFileMode(setup.ScriptPath) ==
+            (UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute),
+            "Claude bridge script is private and executable");
+    File.WriteAllText(setup.CachePath, "{}");
+    File.WriteAllText(setup.CachePath + ".tmp.99", "partial");
+    var cachedStatusline = setup.ReadState();
+    Check(cachedStatusline.Installed && cachedStatusline.CacheUpdatedAt != null &&
+        !cachedStatusline.HasExistingStatusLine,
+        "Claude status line reports cache capture time");
+    var disabled = setup.Disable();
+    Check(disabled.Success && disabled.Error is null && !disabled.State.Installed &&
+        !disabled.State.HasExistingStatusLine && !disabled.State.HasPreviousCommand &&
+        disabled.State.CacheUpdatedAt == null,
+        "Claude status line disables and cleans up");
+    using (var document = JsonDocument.Parse(File.ReadAllText(setup.SettingsPath)))
+        Check(!document.RootElement.TryGetProperty("statusLine", out _),
+            "Claude status line disable removes a managed-only status line");
+    Check(!File.Exists(setup.ScriptPath) && !File.Exists(setup.PreviousPath) &&
+        !File.Exists(setup.CachePath) && !File.Exists(setup.CachePath + ".tmp.99"),
+        "Claude status line disable deletes bridge files and temp cache");
+    var reenabled = setup.Enable();
+    var reenabledAgain = setup.Enable();
+    Check(reenabled.Success && reenabledAgain.Success && reenabledAgain.State.Installed &&
+        !File.Exists(setup.PreviousPath) && !reenabledAgain.State.HasPreviousCommand,
+        "Claude status line enable is idempotent");
+
+    var preservedConfig = claudeSetupRoot.CreateSubdirectory("preserved");
+    var preserved = new ClaudeStatusline(preservedConfig.FullName, claudeSetupRoot.FullName);
+    const string preservedSettings = """
+        {
+          "permissions": {"allow": ["Bash(ls)"]},
+          "customFlag": true,
+          "statusLine": {"type": "command", "command": "echo custom", "padding": 2}
+        }
+        """;
+    File.WriteAllText(preserved.SettingsPath, preservedSettings);
+    if (!OperatingSystem.IsWindows())
+        File.SetUnixFileMode(preserved.SettingsPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+    var preservedEnable = preserved.Enable();
+    Check(preservedEnable.Success && preservedEnable.State.Installed &&
+        preservedEnable.State.HasPreviousCommand && !preservedEnable.State.HasExistingStatusLine &&
+        File.ReadAllText(preserved.PreviousPath) == "echo custom",
+        "Claude status line preserves the previous command");
+    using (var document = JsonDocument.Parse(File.ReadAllText(preserved.SettingsPath)))
+    {
+        var root = document.RootElement;
+        var statusLine = root.GetProperty("statusLine");
+        Check(root.GetProperty("permissions").GetProperty("allow")[0].GetString() == "Bash(ls)" &&
+            root.GetProperty("customFlag").GetBoolean() &&
+            statusLine.GetProperty("padding").GetInt32() == 2 &&
+            statusLine.GetProperty("type").GetString() == "command" &&
+            statusLine.GetProperty("command").GetString() == preserved.CommandString,
+            "Claude status line edit preserves settings keys and status line options");
+    }
+    if (!OperatingSystem.IsWindows())
+        Check(File.GetUnixFileMode(preserved.SettingsPath) ==
+            (UnixFileMode.UserRead | UnixFileMode.UserWrite) &&
+            File.GetUnixFileMode(preserved.PreviousPath) ==
+            (UnixFileMode.UserRead | UnixFileMode.UserWrite),
+            "Claude status line preserves settings permissions and stores previous command privately");
+    var preservedAgain = preserved.Enable();
+    Check(preservedAgain.Success && File.ReadAllText(preserved.PreviousPath) == "echo custom",
+        "Claude status line re-enable keeps the original previous command");
+    var preservedDisable = preserved.Disable();
+    using (var document = JsonDocument.Parse(File.ReadAllText(preserved.SettingsPath)))
+    {
+        var root = document.RootElement;
+        var statusLine = root.GetProperty("statusLine");
+        Check(preservedDisable.Success && !preservedDisable.State.Installed &&
+            preservedDisable.State.HasExistingStatusLine && !preservedDisable.State.HasPreviousCommand &&
+            statusLine.GetProperty("command").GetString() == "echo custom" &&
+            statusLine.GetProperty("padding").GetInt32() == 2 &&
+            root.GetProperty("permissions").GetProperty("allow")[0].GetString() == "Bash(ls)" &&
+            root.GetProperty("customFlag").GetBoolean() &&
+            !File.Exists(preserved.ScriptPath) && !File.Exists(preserved.PreviousPath),
+            "Claude status line disable restores the previous command and keeps settings");
+    }
+    if (!OperatingSystem.IsWindows())
+        Check(File.GetUnixFileMode(preserved.SettingsPath) ==
+            (UnixFileMode.UserRead | UnixFileMode.UserWrite),
+            "Claude status line disable preserves settings permissions");
+
+    var invalidConfig = claudeSetupRoot.CreateSubdirectory("invalid");
+    var invalid = new ClaudeStatusline(invalidConfig.FullName, claudeSetupRoot.FullName);
+    File.WriteAllText(invalid.SettingsPath, "{broken");
+    var invalidState = invalid.ReadState();
+    var invalidEnable = invalid.Enable();
+    var invalidDisable = invalid.Disable();
+    Check(!invalidState.Installed && !invalidState.HasExistingStatusLine &&
+        !invalidEnable.Success && invalidEnable.Error == ClaudeSetupError.InvalidSettings &&
+        !invalidDisable.Success && invalidDisable.Error == ClaudeSetupError.InvalidSettings &&
+        File.ReadAllText(invalid.SettingsPath) == "{broken" &&
+        !File.Exists(invalid.ScriptPath) && !File.Exists(invalid.PreviousPath),
+        "Claude status line reports invalid settings without modifying them");
+    var arrayConfig = claudeSetupRoot.CreateSubdirectory("array");
+    var arraySetup = new ClaudeStatusline(arrayConfig.FullName, claudeSetupRoot.FullName);
+    File.WriteAllText(arraySetup.SettingsPath, "[]");
+    Check(arraySetup.Enable() is { Success: false, Error: ClaudeSetupError.InvalidSettings } &&
+        File.ReadAllText(arraySetup.SettingsPath) == "[]",
+        "Claude status line rejects non-object settings");
+    var unsupportedConfig = claudeSetupRoot.CreateSubdirectory("unsupported");
+    var unsupported = new ClaudeStatusline(unsupportedConfig.FullName, claudeSetupRoot.FullName);
+    var unsupportedCases = new[]
+    {
+        """{"statusLine":"echo hi"}""",
+        """{"statusLine":{"type":"static","command":"echo hi"}}""",
+        """{"statusLine":{"type":"command","command":42}}"""
+    };
+    for (int index = 0; index < unsupportedCases.Length; index++)
+    {
+        File.WriteAllText(unsupported.SettingsPath, unsupportedCases[index]);
+        Check(unsupported.Enable() is { Success: false, Error: ClaudeSetupError.UnsupportedStatusLine } &&
+            File.ReadAllText(unsupported.SettingsPath) == unsupportedCases[index] &&
+            !File.Exists(unsupported.PreviousPath) && !File.Exists(unsupported.ScriptPath),
+            $"Claude status line rejects unsupported format {index + 1}");
+    }
+    var unmanagedConfig = claudeSetupRoot.CreateSubdirectory("unmanaged");
+    var unmanaged = new ClaudeStatusline(unmanagedConfig.FullName, claudeSetupRoot.FullName);
+    File.WriteAllText(unmanaged.SettingsPath,
+        """{"x":1,"statusLine":{"type":"command","command":"echo keep"}}""");
+    File.WriteAllText(unmanaged.ScriptPath, "stale");
+    var unmanagedDisable = unmanaged.Disable();
+    using (var document = JsonDocument.Parse(File.ReadAllText(unmanaged.SettingsPath)))
+        Check(unmanagedDisable.Success && !unmanagedDisable.State.Installed &&
+            unmanagedDisable.State.HasExistingStatusLine &&
+            document.RootElement.GetProperty("statusLine").GetProperty("command").GetString() == "echo keep" &&
+            document.RootElement.GetProperty("x").GetInt32() == 1 && !File.Exists(unmanaged.ScriptPath),
+            "Claude status line disable leaves unmanaged commands intact");
+    var nullConfig = claudeSetupRoot.CreateSubdirectory("null-statusline");
+    var nullSetup = new ClaudeStatusline(nullConfig.FullName, claudeSetupRoot.FullName);
+    File.WriteAllText(nullSetup.SettingsPath, """{"statusLine":null,"keep":"yes"}""");
+    var nullEnable = nullSetup.Enable();
+    var nullDisable = nullSetup.Disable();
+    using (var document = JsonDocument.Parse(File.ReadAllText(nullSetup.SettingsPath)))
+        Check(nullEnable.Success && nullDisable.Success &&
+            document.RootElement.GetProperty("keep").GetString() == "yes" &&
+            !document.RootElement.TryGetProperty("statusLine", out _),
+            "Claude status line replaces and cleans up a null status line");
+    if (OperatingSystem.IsWindows())
+    {
+        var runtimeConfig = claudeSetupRoot.CreateSubdirectory("runtime");
+        var runtime = new ClaudeStatusline(runtimeConfig.FullName, claudeSetupRoot.FullName);
+        Check(runtime.Enable().Success, "Claude bridge runtime setup");
+        static (int ExitCode, string Output, string Error) RunBridge(string script, string input)
+        {
+            var info = new ProcessStartInfo("powershell.exe",
+                "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"")
+            {
+                UseShellExecute = false,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            using var process = Process.Start(info)!;
+            process.StandardInput.Write(input);
+            process.StandardInput.Close();
+            var output = process.StandardOutput.ReadToEnd();
+            var error = process.StandardError.ReadToEnd();
+            if (!process.WaitForExit(15000))
+            {
+                try { process.Kill(); } catch { }
+                throw new Exception("Claude bridge script timed out");
+            }
+            return (process.ExitCode, output, error);
+        }
+        var payload = """{"rate_limits":{"five_hour":{"used_percentage":12,"resets_at":1800000900}}}""";
+        var direct = RunBridge(runtime.ScriptPath, payload);
+        Check(direct.ExitCode == 0 && File.ReadAllText(runtime.CachePath) == payload,
+            "Claude bridge script caches status line stdin");
+        File.WriteAllText(runtime.PreviousPath, "findstr \".\"");
+        var chainedPayload = "{\"model\":{\"display_name\":\"Claude\"}}\n";
+        var chained = RunBridge(runtime.ScriptPath, chainedPayload);
+        Check(chained.ExitCode == 0 && File.ReadAllText(runtime.CachePath) == chainedPayload &&
+            chained.Output.Contains("\"display_name\""),
+            $"Claude bridge script chains the previous command (exit {chained.ExitCode}, " +
+            $"output '{chained.Output}', error '{chained.Error}')");
+    }
+}
+finally { claudeSetupRoot.Delete(true); }
+
 await new ReleaseChecks().Run(Check);
 Console.WriteLine($"{tests} checks passed");
 

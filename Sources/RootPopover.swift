@@ -76,31 +76,48 @@ struct RootPopover: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 3) {
-            ForEach(registry.providers.indices, id: \.self) { index in
-                let provider = registry.providers[index]
-                let selected = selectedProviderID == provider.id
-                Button { selectedProviderID = provider.id } label: {
-                    HStack(spacing: 4) {
-                        ProviderIcons.appIcon(for: provider.descriptor)
-                            .accessibilityHidden(true)
-                        Text(provider.descriptor.title).fontWeight(selected ? .semibold : .regular)
+        HStack(spacing: 2) {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 3) {
+                        ForEach(registry.providers.indices, id: \.self) { index in
+                            let provider = registry.providers[index]
+                            let selected = selectedProviderID == provider.id
+                            Button { selectedProviderID = provider.id } label: {
+                                HStack(spacing: 4) {
+                                    ProviderIcons.appIcon(for: provider.descriptor, size: 20)
+                                        .accessibilityHidden(true)
+                                    Text(provider.descriptor.title)
+                                        .fontWeight(selected ? .semibold : .regular)
+                                        .lineLimit(1)
+                                }
+                                .padding(.leading, 4)
+                                .padding(.trailing, 8)
+                                .frame(height: 32)
+                                .contentShape(Rectangle())
+                                .background(.primary.opacity(selected ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 6))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                            .modifier(ProviderTabShortcut(index: index))
+                            .id(provider.id)
+                        }
                     }
-                    .padding(.leading, 5)
-                    .padding(.trailing, 10)
-                    .frame(height: 32)
-                    .contentShape(Rectangle())
-                    .background(.primary.opacity(selected ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 6))
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .modifier(ProviderTabShortcut(index: index))
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .onAppear {
+                    proxy.scrollTo(selectedProviderID, anchor: .center)
+                }
+                .onChange(of: selectedProviderID) { _, id in
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        proxy.scrollTo(id, anchor: .center)
+                    }
+                }
             }
-            Spacer(minLength: 0)
             refreshButton
             settingsMenu.id(settings.language)
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 8)
         .padding(.vertical, 8)
     }
 

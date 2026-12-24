@@ -4,6 +4,7 @@ import Foundation
 extension ProviderRegistry {
     static let shared = ProviderRegistry(providers: [
         CursorUsageStore.shared,
-        CodexUsageStore.shared
+        CodexUsageStore.shared,
+        ClaudeUsageStore.shared
     ])
 }

@@ -6,5 +6,5 @@ namespace AIUsage.Desktop;
 internal static class AppProviders
 {
     public static ProviderRegistry Create(HttpClient http, bool demo) =>
-        new([new CursorProvider(http, demo), new CodexProvider()]);
+        new([new CursorProvider(http, demo), new CodexProvider(), new ClaudeProvider(demo)]);
 }

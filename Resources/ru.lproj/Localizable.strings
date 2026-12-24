@@ -8,6 +8,9 @@
 "menu.launch" = "Запускать при входе";
 "menu.cursor" = "Кабинет Cursor";
 "menu.codex" = "Лимиты ChatGPT";
+"menu.claude" = "Кабинет Claude";
+"menu.claudeHelp" = "Claude Code · 5 часов %@ · неделя %@";
+"menu.claudeRemaining" = "Осталось в Claude Code · 5 часов %@ · неделя %@";
 "menu.quit" = "Выход";
 "menu.settings" = "Настройки";
 "menu.settingsHelp" = "Настройки AI Usage";
@@ -18,6 +21,7 @@
 "refresh" = "Обновить";
 "refresh.cursor" = "Обновить Cursor";
 "refresh.codex" = "Обновить Codex";
+"refresh.claude" = "Обновить Claude Code";
 "refresh.progress" = "Обновление…";
 "refresh.updated" = "Обновлено %@";
 "refresh.failure" = "Сбой обновления";
@@ -32,6 +36,12 @@
 "limit.grok" = "Недельный пул Grok";
 "limit.cursor" = "Лимит тарифа Cursor";
 "limit.week" = "Неделя";
+"limit.spend" = "Лимит расходов";
+"limit.spendDaily" = "Дневной лимит";
+"limit.spendWeekly" = "Недельный лимит";
+"limit.spendMonthly" = "Месячный лимит";
+"limit.spendAmount" = "%@ из %@";
+"limit.spendUsed" = "Потрачено %@";
 "reset.soon" = "Сброс в течение минуты";
 "reset.days" = "Сброс через %@ д %@ ч";
 "reset.hours" = "Сброс через %@ ч %@ мин";
@@ -42,6 +52,7 @@
 "period.month" = "30 дней";
 "period.cursor" = "Период Cursor";
 "period.codex" = "Период Codex";
+"period.claude" = "Период Claude";
 "period.showMonth" = "Показать 30 дней · %@";
 "tokens" = "Токены";
 "tokens.input" = "Вход";
@@ -51,6 +62,8 @@
 "tokens.reasoningHelp" = "Включены в выходные токены · %@";
 "tokens.cost" = "Стоимость ≈ %@";
 "tokens.costHelp" = "Оценка Cursor по тарифам моделей";
+"tokens.cacheWrite" = "Запись в кэш %@";
+"tokens.cacheWriteHelp" = "Включено во входные токены · %@";
 "requests.one" = "%@ запрос";
 "requests.few" = "%@ запроса";
 "requests.many" = "%@ запросов";
@@ -102,6 +115,22 @@
 "codex.timeout" = "codex app-server не ответил вовремя";
 "codex.exited" = "codex app-server завершился";
 "codex.apiError" = "Ошибка API Codex";
+"claude.loadError" = "Не удалось получить данные Claude Code";
+"claude.loading" = "Загружаем данные Claude Code…";
+"claude.loadingHint" = "Читаем локальные диалоги Claude Code и кэш лимитов.";
+"claude.limitsHint" = "Включите мост строки состояния ниже, чтобы видеть лимиты 5 часов и недели.";
+"claude.noSessions" = "Локальные диалоги Claude Code пока не найдены. Отправьте запрос в Claude Code.";
+"claude.statuslineTitle" = "Лимиты Claude Code";
+"claude.statuslineDetail" = "Копирует локальные лимиты без доступа к OAuth. Существующая строка состояния продолжит работать.";
+"claude.statuslineEnable" = "Включить";
+"claude.statuslineDisable" = "Отключить";
+"claude.statuslineInstalled" = "Мост строки состояния включён";
+"claude.statuslineNotInstalled" = "Мост строки состояния выключен";
+"claude.statuslineCaptured" = "Получено %@";
+"claude.statuslineChain" = "Предыдущая команда строки состояния сохранена и вызывается следом.";
+"claude.settingsInvalid" = "Файл ~/.claude/settings.json содержит некорректный JSON. Исправьте его и повторите.";
+"claude.statuslineUnsupported" = "В settings.json используется формат statusLine, который нельзя обновить автоматически.";
+"claude.setupFailed" = "Не удалось обновить настройки строки состояния Claude Code.";
 
 "installer.title" = "AI Usage установлено";
 "installer.detail" = "Значки AI Usage находятся в строке меню. Можно просто извлечь образ или ещё и переместить этот файл в Корзину:\n\n%@";
@@ -129,7 +158,7 @@
 "about.version" = "Версия %@ (сборка %@)";
 "about.github" = "Открыть на GitHub";
 
-"widget.description" = "Лимиты Cursor и Codex и время их сброса.";
+"widget.description" = "Лимиты Cursor, Codex и Claude Code и время их сброса.";
 "widget.five" = "5ч";
 "widget.week" = "7д";
 "widget.reset" = "Сброс";

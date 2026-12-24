@@ -8,5 +8,5 @@ cp Resources/*.svg build/
 cp -R Resources/*.lproj build/
 swiftc -D PREVIEWS -target "$(uname -m)-apple-macos14.0" \
     Widget/UsageWidgetView.swift Sources/{WidgetSnapshot,ProviderContract,ProviderIcons,AppWindows,UsageAlerts,Updates,InstallerCleanup,Localization,MenuBarLabels,AppSettings,LimitRow,RootPopover,Shared,UsageBreakdown}.swift \
-    Sources/*/*Models.swift Sources/*/*UsagePanel.swift Tests/WidgetTests.swift Tests/AlertTests.swift Tests/InstallerCleanupTests.swift Tests/Previews.swift -o build/previews
+    Sources/*/*Models.swift Sources/Claude/ClaudeStatusline.swift Sources/*/*UsagePanel.swift Tests/WidgetTests.swift Tests/AlertTests.swift Tests/InstallerCleanupTests.swift Tests/Previews.swift -o build/previews
 build/previews "$@"

@@ -44,17 +44,20 @@ enum ProviderIcons {
     }
 
     @ViewBuilder
-    static func appIcon(for descriptor: ProviderDescriptor) -> some View {
+    static func appIcon(for descriptor: ProviderDescriptor, size: CGFloat = 26) -> some View {
         if let app = installedArtwork(for: descriptor) {
-            Image(nsImage: app).resizable().frame(width: 26, height: 26)
+            Image(nsImage: app).resizable().frame(width: size, height: size)
         } else if let colorName = descriptor.colorIconName, let color = svg(colorName) {
-            Image(nsImage: color).resizable().frame(width: 21, height: 21)
-                .frame(width: 26, height: 26)
+            let artwork = size * 21 / 26
+            Image(nsImage: color).resizable().frame(width: artwork, height: artwork)
+                .frame(width: size, height: size)
         } else {
-            menuIcon(for: descriptor).resizable().foregroundStyle(.white).frame(width: 15, height: 15)
-                .frame(width: 21, height: 21)
-                .background(.black, in: RoundedRectangle(cornerRadius: 5))
-                .frame(width: 26, height: 26)
+            let glyph = size * 15 / 26
+            let tile = size * 21 / 26
+            menuIcon(for: descriptor).resizable().foregroundStyle(.white).frame(width: glyph, height: glyph)
+                .frame(width: tile, height: tile)
+                .background(.black, in: RoundedRectangle(cornerRadius: 5 * size / 26))
+                .frame(width: size, height: size)
         }
     }
 }
