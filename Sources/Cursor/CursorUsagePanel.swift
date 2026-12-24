@@ -2,7 +2,7 @@ import SwiftUI
 
 struct CursorUsagePanel: View {
     let snapshot: CursorSnapshot
-    @Binding var selectedPeriod: CursorPeriod
+    @ObservedObject var preferences: CursorPreferences
 
     var body: some View {
         AccountLine(plan: snapshot.planName, email: snapshot.email)
@@ -15,7 +15,7 @@ struct CursorUsagePanel: View {
                   ? localized("cursor.grokHint")
                   : localized("cursor.planHint"))
         }
-        let period = snapshot.period(selectedPeriod)
+        let period = snapshot.period(preferences.period)
         let totals = period.totals
         UsageBreakdown(
             total: totals.total, input: totals.input, output: totals.output,
@@ -24,9 +24,9 @@ struct CursorUsagePanel: View {
             detailHelp: localized("tokens.costHelp"),
             models: period.models.map { ModelUsage(name: $0.name, tokens: $0.tokens) },
             monthTotal: snapshot.monthly.totals.total,
-            showMonth: { selectedPeriod = .monthly }
+            showMonth: { preferences.period = .monthly }
         ) {
-            Picker(localized("period.cursor"), selection: $selectedPeriod) {
+            Picker(localized("period.cursor"), selection: $preferences.period) {
                 ForEach(CursorPeriod.allCases) { Text($0.title).tag($0) }
             }
         }

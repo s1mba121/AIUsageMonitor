@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 enum CodexPeriod: String, CaseIterable, Identifiable {
     case fiveHours
@@ -21,6 +22,32 @@ enum CodexPeriod: String, CaseIterable, Identifiable {
         case .fiveHours: return localized("period.hours5")
         case .week: return localized("period.week")
         case .month: return localized("period.month")
+        }
+    }
+}
+
+@MainActor
+final class CodexPreferences: ObservableObject {
+    static let periodKey = "provider.codex.period"
+    private static let legacyKey = "codexPeriod"
+
+    @Published var period: CodexPeriod {
+        didSet { defaults.set(period.rawValue, forKey: Self.periodKey) }
+    }
+
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard, environment: [String: String] = ProcessInfo.processInfo.environment) {
+        self.defaults = defaults
+        switch environment["CODEX_USAGE_PERIOD"] {
+        case "5h", "fiveHours":
+            period = .fiveHours
+        case "month", "30d":
+            period = .month
+        default:
+            period = CodexPeriod(saved: defaults.string(forKey: Self.periodKey))
+                ?? CodexPeriod(saved: defaults.string(forKey: Self.legacyKey))
+                ?? .week
         }
     }
 }

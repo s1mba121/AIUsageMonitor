@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 enum CursorPeriod: String, CaseIterable, Identifiable {
     case weekly
@@ -15,6 +16,29 @@ enum CursorPeriod: String, CaseIterable, Identifiable {
     var title: String { self == .weekly ? localized("period.cycle") : localized("period.month") }
 
     var id: String { rawValue }
+}
+
+@MainActor
+final class CursorPreferences: ObservableObject {
+    static let periodKey = "provider.cursor.period"
+    private static let legacyKey = "cursorPeriod"
+
+    @Published var period: CursorPeriod {
+        didSet { defaults.set(period.rawValue, forKey: Self.periodKey) }
+    }
+
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard, environment: [String: String] = ProcessInfo.processInfo.environment) {
+        self.defaults = defaults
+        if environment["CURSOR_USAGE_PERIOD"] == "monthly" {
+            period = .monthly
+        } else {
+            period = CursorPeriod(saved: defaults.string(forKey: Self.periodKey))
+                ?? CursorPeriod(saved: defaults.string(forKey: Self.legacyKey))
+                ?? .weekly
+        }
+    }
 }
 
 struct CursorTokenTotals {
