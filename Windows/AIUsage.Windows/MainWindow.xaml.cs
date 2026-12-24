@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Net.Http;
@@ -7,7 +8,7 @@ using Forms = System.Windows.Forms;
 
 namespace AIUsage.Desktop;
 
-public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
+public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IProviderUiHost
 {
     private readonly bool demo;
     private readonly Forms.NotifyIcon tray;
@@ -18,54 +19,32 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
     private readonly DispatcherTimer layoutTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
     private readonly HttpClient http = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(10) };
-    private readonly Sessions sessions = new(Environment.GetEnvironmentVariable("CODEX_HOME") ??
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex"));
-    private readonly Threshold[] thresholds = [new(), new(), new()];
     private readonly CancellationTokenSource lifetime = new();
+    private readonly ProviderRegistry registry;
+    private readonly Dictionary<string, ProviderCard> providerCards = new();
+    private readonly Dictionary<string, FrameworkElement> providerAccounts = new();
+    private readonly Dictionary<string, CheckBox> providerToggles = new();
+    private readonly Dictionary<string, Threshold> thresholds = new();
     private Options options;
-    private string? token;
-    private bool fromEnvironment, stored, storageFailed, rememberOnSuccess;
-    private Usage cursor = Usage.Missing(Status.Loading), codex = Usage.Missing(Status.Loading);
     private bool ready, updating, pending, disposed, attached, saveFailed;
     private DateTimeOffset? checkedAt;
     private DateTimeOffset nextExpiry = DateTimeOffset.MinValue;
     private string T(string en, string ru) => options.Russian ? ru : en;
+    public bool IsRefreshing => updating;
 
     public MainWindow(bool demo, bool smoke)
     {
         this.demo = demo;
         options = Options.Load(demo);
         if (smoke) options = options with { Pin = false };
-        if (!demo)
-        {
-            token = Environment.GetEnvironmentVariable("CURSOR_USAGE_TOKEN");
-            fromEnvironment = !string.IsNullOrWhiteSpace(token);
-            if (!fromEnvironment)
-            {
-                token = WindowsIntegration.ReadToken(out storageFailed);
-                stored = token != null;
-            }
-        }
         InitializeComponent();
+        registry = AppProviders.Create(http, demo);
+        if (!registry.Providers.Any(provider => options.ShowsProvider(provider.Id)))
+            options = options with { HiddenProviderIds = [] };
         Width = Math.Clamp(SystemParameters.WorkArea.Width - 16, MinWidth, Width);
         Height = Math.Clamp(SystemParameters.WorkArea.Height - 16, MinHeight, Height);
-        CursorCard.SetupRequested += () =>
-        {
-            SelectPage(AccountsTab);
-            Dispatcher.InvokeAsync(() =>
-            {
-                ConnectCard.BringIntoView();
-                if (Token.IsVisible) Token.Focus();
-                else Connect.Focus();
-            }, DispatcherPriority.Loaded);
-        };
-        CodexCard.SetupRequested += () => SelectPage(AccountsTab);
-        dock = new(provider =>
-        {
-            Reveal();
-            var card = provider == TaskbarProviders.Codex ? CodexCard : CursorCard;
-            Dispatcher.InvokeAsync(() => card.BringIntoView(), DispatcherPriority.Loaded);
-        });
+        BuildProviderViews();
+        dock = new TaskbarWidget(OpenProviderFromTaskbar, providerId => registry.Find(providerId)?.Icon);
         using var resource = Application.GetResourceStream(new Uri("AIUsage.ico", UriKind.Relative))!.Stream;
         using var loaded = new System.Drawing.Icon(resource, 32, 32);
         icon = (System.Drawing.Icon)loaded.Clone();
@@ -80,6 +59,70 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         layoutTimer.Tick += (_, _) => { PositionMeter(); if (DateTimeOffset.Now >= nextExpiry) Render(); };
         Closing += OnClosing;
         Localize();
+    }
+
+    private void BuildProviderViews()
+    {
+        foreach (var provider in registry.Providers)
+        {
+            var card = new ProviderCard { Margin = new Thickness(6, 0, 6, 0), VerticalAlignment = VerticalAlignment.Top };
+            card.SetupRequested += OpenProviderSetup;
+            providerCards[provider.Id] = card;
+            Providers.Children.Add(card);
+
+            var toggle = new CheckBox
+            {
+                Tag = provider.Id,
+                Margin = new Thickness(0, 3, 0, 3),
+                VerticalContentAlignment = VerticalAlignment.Center,
+                Content = ProviderToggleContent(provider)
+            };
+            toggle.Click += ProviderToggleClick;
+            System.Windows.Automation.AutomationProperties.SetName(toggle, provider.Title);
+            providerToggles[provider.Id] = toggle;
+            ProviderToggles.Children.Add(toggle);
+
+            if (provider.CreateAccountView(this) is FrameworkElement account)
+            {
+                providerAccounts[provider.Id] = account;
+                Accounts.Children.Add(account);
+            }
+        }
+    }
+
+    private static StackPanel ProviderToggleContent(UsageProvider provider)
+    {
+        var content = new StackPanel { Orientation = Orientation.Horizontal };
+        var icon = new System.Windows.Shapes.Path
+        {
+            Data = provider.Icon,
+            Width = 16,
+            Height = 16,
+            Stretch = Stretch.Uniform,
+            Margin = new Thickness(0, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        icon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "TextFillColorPrimaryBrush");
+        content.Children.Add(icon);
+        content.Children.Add(new TextBlock { Text = provider.Title, VerticalAlignment = VerticalAlignment.Center });
+        return content;
+    }
+
+    private void OpenProviderSetup(string providerId)
+    {
+        SelectPage(AccountsTab);
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (providerAccounts.TryGetValue(providerId, out var account)) account.BringIntoView();
+            registry.Find(providerId)?.FocusAccountView();
+        }, DispatcherPriority.Loaded);
+    }
+
+    private void OpenProviderFromTaskbar(string providerId)
+    {
+        Reveal();
+        if (!providerCards.TryGetValue(providerId, out var card)) return;
+        Dispatcher.InvokeAsync(() => card.BringIntoView(), DispatcherPriority.Loaded);
     }
 
     internal async void StartMonitoring()
@@ -105,7 +148,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
     {
         if (disposed || Dispatcher.HasShutdownStarted) return;
         e.Cancel = true;
-        Token.Clear();
+        foreach (var provider in registry.Providers) provider.ClearSensitiveInput();
         Hide();
     }
 
@@ -119,7 +162,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         Preferences.Visibility = page == SettingsTab ? Visibility.Visible : Visibility.Collapsed;
         InfoPage.Visibility = page == AboutTab ? Visibility.Visible : Visibility.Collapsed;
         Heading.Text = (string)page.Content;
-        if (page != AccountsTab) Token.Clear();
+        if (page != AccountsTab)
+            foreach (var provider in registry.Providers) provider.ClearSensitiveInput();
         PageScroll.ScrollToTop();
     }
 
@@ -159,7 +203,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         System.Windows.Automation.AutomationProperties.SetName(ExpandMenu, (string)ExpandMenu.ToolTip);
         PeriodLabel.Text = T("Limits and usage", "Лимиты и расход");
         ControlsTitle.Text = T("Control panel", "Панель управления");
-        RetryCodex.Content = T("Refresh", "Обновить");
         Period.ItemsSource = new[] { T("Last 7 days", "За 7 дней"), T("Last 30 days", "За 30 дней") };
         Period.SelectedIndex = options.Days == 7 ? 0 : 1;
         LocalizeUpdate();
@@ -196,9 +239,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         Pin.IsChecked = options.Pin;
         Placement.Visibility = options.Pin ? Visibility.Visible : Visibility.Collapsed;
         ProviderLabel.Text = T("Services", "Сервисы");
-        BothLabel.Text = T("Both", "Оба");
-        ProviderChoice.SelectedIndex = (int)options.Providers;
-        System.Windows.Automation.AutomationProperties.SetName(ProviderChoice, ProviderLabel.Text);
+        UpdateProviderToggles();
         Remaining.Content = T("Show remaining quota", "Показывать остаток лимита");
         Remaining.IsChecked = options.Remaining;
         Manual.Content = T("Choose position manually", "Выбрать положение вручную");
@@ -208,18 +249,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         System.Windows.Automation.AutomationProperties.SetName(BarPosition, T("Taskbar position", "Положение на панели задач"));
         Alerts.Content = T("Notify at 80%, 90% and 100%", "Уведомлять при 80%, 90% и 100%");
         Alerts.IsChecked = options.Alerts;
-        Connect.IsEnabled = Remember.IsEnabled = RetryCodex.IsEnabled = !demo;
-        CodexHelp.Text = T("Sign in to Codex Desktop, then refresh AI Usage. The desktop app is detected automatically. Local history remains available without a live connection.",
-            "Войдите в Codex Desktop и обновите данные в AI Usage. Приложение найдётся автоматически. Без подключения доступна локальная история.");
-        Remember.Content = T("Remember on this PC", "Запомнить на этом компьютере");
-        System.Windows.Automation.AutomationProperties.SetName(Token, T("Cursor access token", "Токен доступа Cursor"));
-        UpdateConnection();
+        UpdateAccountViews();
         VersionText.Text = "v" + typeof(App).Assembly.GetName().Version?.ToString(3);
         LicenseTitle.Text = T("Open source licenses", "Лицензии открытого ПО");
         if (LicenseRows.Children.Count == 0) AddLicenses();
         About.Text = $"Windows  ·  {VersionText.Text}";
-        var about = T("Track Cursor and Codex usage from your Windows taskbar. AI Usage is independent of Cursor and OpenAI.",
-            "Следите за расходом Cursor и Codex на панели задач Windows. AI Usage — независимое приложение, не связанное с Cursor или OpenAI.");
+        var names = string.Join(", ", registry.Providers.Select(provider => provider.Title));
+        var about = T($"Track usage for {names} from your Windows taskbar. AI Usage is an independent app and is not affiliated with the services it monitors.",
+            $"Следите за лимитами и расходом {names} на панели задач Windows. AI Usage — независимое приложение, не связанное с сервисами, которые оно отслеживает.");
         if (PackagedApp.IsPackaged)
             about += "\n\n" + T("Microsoft Store build. Updates are delivered by Microsoft Store.",
                 "Сборка Microsoft Store. Обновления устанавливаются через Microsoft Store.");
@@ -236,25 +273,38 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         ready = true;
     }
 
-    private void UpdateConnection()
+    private void UpdateProviderToggles()
     {
-        bool connected = !string.IsNullOrWhiteSpace(token);
-        if (demo)
+        int visible = registry.Providers.Count(provider => options.ShowsProvider(provider.Id));
+        foreach (var provider in registry.Providers)
         {
-            Token.Visibility = Remember.Visibility = Connect.Visibility = Visibility.Collapsed;
-            ConnectHelp.Text = T("Account connections are disabled in demo mode.", "В деморежиме подключение аккаунтов отключено.");
+            if (!providerToggles.TryGetValue(provider.Id, out var toggle)) continue;
+            bool shows = options.ShowsProvider(provider.Id);
+            toggle.IsChecked = shows;
+            toggle.IsEnabled = !(shows && visible == 1);
+        }
+    }
+
+    private void UpdateAccountViews()
+    {
+        foreach (var provider in registry.Providers) provider.UpdateAccountView(options.Russian, demo);
+    }
+
+    private void ProviderToggleClick(object sender, RoutedEventArgs e)
+    {
+        if (!ready || sender is not CheckBox { Tag: string providerId } toggle) return;
+        var next = options.SetProviderVisible(providerId, toggle.IsChecked == true);
+        if (!registry.Providers.Any(provider => next.ShowsProvider(provider.Id)))
+        {
+            toggle.IsChecked = true;
+            UpdateProviderToggles();
             return;
         }
-        ConnectHelp.Text = fromEnvironment
-            ? T("Using CURSOR_USAGE_TOKEN. Disconnecting lasts until restart.",
-                "Задан CURSOR_USAGE_TOKEN. Отключение действует до перезапуска.")
-            : stored ? T("Saved for your Windows account. Disconnect to remove the token.",
-                "Токен сохранён для вашей учётной записи Windows. Отключите Cursor, чтобы удалить его.")
-            : connected ? T("Token in use for this session.", "Токен действует в этом сеансе.")
-            : T("Enter a Cursor access token, not your password. AI Usage sends it only to api2.cursor.sh.",
-                "Введите токен доступа Cursor. Пароль не подходит. Токен отправляется только на api2.cursor.sh.");
-        Token.Visibility = Remember.Visibility = connected ? Visibility.Collapsed : Visibility.Visible;
-        Connect.Content = connected ? T("Disconnect", "Отключить") : T("Connect", "Подключить");
+        options = next;
+        Save();
+        UpdateProviderToggles();
+        Render();
+        PositionMeter();
     }
 
     private async void ChangeStartup(object sender, RoutedEventArgs e)
@@ -331,7 +381,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
     {
         SelectPage(AccountsTab);
         UpdateLayout();
-        if (!Accounts.IsVisible || !ConnectCard.IsVisible) throw new InvalidOperationException("Accounts");
+        if (!Accounts.IsVisible || Accounts.Children.Count != providerAccounts.Count ||
+            Accounts.Children.OfType<FrameworkElement>().Any(account => !account.IsVisible))
+            throw new InvalidOperationException("Accounts");
         ShowAbout();
         UpdateLayout();
         if (LicenseRows.Children.Count < 5 || !File.Exists(Path.Combine(AppContext.BaseDirectory, "AI-Usage-LICENSE.txt")))
@@ -341,18 +393,25 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         AppMark.VerifyEdges();
         SelectPage(SettingsTab);
         UpdateLayout();
-        if (!Preferences.IsVisible || ProviderChoice.Items.Count != 3) throw new InvalidOperationException("Settings");
+        if (!Preferences.IsVisible || ProviderToggles.Children.Count != registry.Providers.Count)
+            throw new InvalidOperationException("Settings");
+        if (registry.Providers.Any(provider => !providerToggles.TryGetValue(provider.Id, out var toggle) ||
+            toggle.IsChecked != options.ShowsProvider(provider.Id)))
+            throw new InvalidOperationException("Provider settings");
         LanguageChoice.SelectedIndex = 1 - LanguageChoice.SelectedIndex;
         SelectPage(HomeTab);
         UpdateLayout();
-        if (Providers.Columns == 2 && CursorCard.TranslatePoint(new Point(), this).X >= CodexCard.TranslatePoint(new Point(), this).X)
+        var cards = registry.Providers.Select(provider => providerCards[provider.Id]).ToArray();
+        if (Providers.Columns == 2 && cards.Length > 1 &&
+            cards[0].TranslatePoint(new Point(), this).X >= cards[1].TranslatePoint(new Point(), this).X)
             throw new InvalidOperationException("Horizontal layout");
-        if (!Overview.IsVisible || !CursorCard.IsVisible || !CodexCard.IsVisible ||
-            cursor.Status != Status.Demo || codex.Totals?.Daily.Length != options.Days)
+        if (!Overview.IsVisible || cards.Any(card => !card.IsVisible) ||
+            registry.Providers.Any(provider => provider.State.Status != Status.Demo))
             throw new InvalidOperationException("Usage view");
         PageContent.MaxWidth = 390;
         UpdateLayout();
-        if (Providers.Columns != 1 || CursorCard.TranslatePoint(new Point(), this).Y >= CodexCard.TranslatePoint(new Point(), this).Y)
+        if (Providers.Columns != 1 || (cards.Length > 1 &&
+            cards[0].TranslatePoint(new Point(), this).Y >= cards[1].TranslatePoint(new Point(), this).Y))
             throw new InvalidOperationException("Compact layout");
         PageContent.ClearValue(MaxWidthProperty);
     }
@@ -370,7 +429,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
             Russian = LanguageChoice.SelectedIndex == 1,
             Seconds = Interval.SelectedIndex switch { 0 => 30, 1 => 60, _ => 300 },
             Pin = Pin.IsChecked == true,
-            Providers = ProviderChoice.SelectedIndex < 0 ? options.Providers : (TaskbarProviders)ProviderChoice.SelectedIndex,
             Remaining = Remaining.IsChecked == true,
             Position = Manual.IsChecked == true ? (int)BarPosition.Value : null,
             Alerts = Alerts.IsChecked == true
@@ -385,36 +443,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
     {
         if (!ready) return;
         options = options with { Days = Period.SelectedIndex == 0 ? 7 : 30 };
-        cursor = cursor with { Totals = null };
-        codex = codex with { Totals = null };
+        foreach (var provider in registry.Providers) provider.ClearTotals();
         Render();
         Save();
-        await RefreshAsync();
-    }
-
-    private async void ConnectClick(object sender, RoutedEventArgs e)
-    {
-        if (demo) return;
-        if (string.IsNullOrWhiteSpace(token) && string.IsNullOrWhiteSpace(Token.Password))
-        {
-            Token.Focus();
-            return;
-        }
-        if (stored && !WindowsIntegration.StoreToken(null))
-        {
-            MessageBox.Show(this, T("Could not delete the saved token.", "Не удалось удалить токен."), Title);
-            return;
-        }
-        rememberOnSuccess = string.IsNullOrWhiteSpace(token) && Remember.IsChecked == true;
-        Remember.IsChecked = false;
-        stored = storageFailed = fromEnvironment = false;
-        token = string.IsNullOrWhiteSpace(token) ? Token.Password.Trim() : null;
-        Token.Clear();
-        cursor = Usage.Missing(token == null ? Status.Disconnected : Status.Loading);
-        thresholds[0] = new();
-        SelectPage(HomeTab);
-        Localize();
-        Render();
         await RefreshAsync();
     }
 
@@ -434,35 +465,31 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
             ? T("Manual position", "Положение выбрано вручную")
             : T("Leftmost free space", "У левого края панели задач");
         MeterDetail.ToolTip = dock.Detail;
-        DockStatus.Text = options.Providers switch
-        {
-            _ when !options.Pin => T("Available in the system tray.", "Доступно в трее."),
-            _ when !attached => dock.Detail,
-            TaskbarProviders.Cursor => "Cursor",
-            TaskbarProviders.Codex => T("Codex · 5 hours and week", "Codex · 5 часов и неделя"),
-            _ => T("Cursor and Codex", "Cursor и Codex")
-        };
+        var visible = registry.Providers.Where(provider => options.ShowsProvider(provider.Id)).ToArray();
+        DockStatus.Text = !options.Pin ? T("Available in the system tray.", "Доступно в трее.")
+            : !attached ? dock.Detail
+            : string.Join(" · ", visible.Select(provider => provider.TaskbarDescription(options.Russian)));
     }
 
-    private async Task<Usage> ReadCodex(int days, CancellationToken ct)
+    public void RefreshRequested()
     {
-        var local = Task.Run(() => sessions.Read(DateTimeOffset.UtcNow, days, ct), ct);
-        Limits? live = null;
-        bool failed = false;
-        bool fromDesktop = false;
-        try
-        {
-            var localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            var executables = CodexDesktop.Executables(localData, CodexPackage.InstalledPath());
-            (live, fromDesktop) = await CodexClient.LiveAsync(ct, executables);
-        }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or Win32Exception
-            or System.Text.Json.JsonException or OperationCanceledException or UnauthorizedAccessException) { failed = true; }
-        Usage data;
-        try { data = await local; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { data = Usage.Missing(Status.Failed); }
-        if (live is { Empty: false }) return new(live, data.Totals, Status.Live, DateTimeOffset.UtcNow) { FromDesktop = fromDesktop };
-        return failed && data.Status == Status.Disconnected ? Usage.Missing(Status.Failed) : data;
+        if (disposed) return;
+        _ = RefreshAsync();
+    }
+
+    public void ProviderChanged(string providerId)
+    {
+        if (disposed) return;
+        string prefix = providerId + "/";
+        foreach (var key in thresholds.Keys.Where(key => key.StartsWith(prefix, StringComparison.Ordinal)).ToArray())
+            thresholds.Remove(key);
+        Render();
+    }
+
+    public void ShowOverview()
+    {
+        if (disposed) return;
+        SelectPage(HomeTab);
     }
 
     private async Task RefreshAsync()
@@ -470,50 +497,21 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
         if (disposed) return;
         if (updating) { pending = true; return; }
         updating = true;
-        Refresh.IsEnabled = RetryCodex.IsEnabled = false;
+        Refresh.IsEnabled = false;
+        UpdateAccountViews();
         Footer.Text = T("Refreshing…", "Обновление…");
         int days = options.Days;
-        var key = token;
         var ct = lifetime.Token;
         try
         {
-            if (demo)
-            {
-                var now = DateTimeOffset.Now;
-                cursor = new(new(new(42.6, now.AddDays(3)), Plan: "Pro"),
-                    new([new("Grok", days * 18400), new("Auto", days * 4300)], days * 8, days * 0.81), Status.Demo);
-                var activity = Enumerable.Range(0, days).Select(i => new ActivityDay(
-                    DateOnly.FromDateTime(now.LocalDateTime.AddDays(i + 1 - days)), (i * 19753 + 8400) % 72000)).ToArray();
-                codex = new(new(new(64, now.AddHours(2)), new(32, now.AddDays(4)), "Plus"),
-                    new([new("GPT-5", activity.Sum(x => x.Tokens))]) { Daily = activity }, Status.Demo);
-            }
-            else
-            {
-                var codexTask = Task.Run(() => ReadCodex(days, ct), ct);
-                var cursorTask = new CursorClient(http).ReadAsync(key, days, ct);
-                async Task UpdateCursor()
+            await registry.RefreshAsync(days, demo, ct,
+                provider =>
                 {
-                    Usage data;
-                    try { data = await cursorTask; }
-                    catch (Exception ex) when (ex is HttpRequestException or FormatException or OperationCanceledException
-                        or ArgumentException or System.Text.Json.JsonException) { data = Usage.Missing(Status.Failed); }
-                    if (disposed || key != token || days != options.Days) return;
-                    if (rememberOnSuccess && data.Status == Status.Live)
-                    {
-                        stored = WindowsIntegration.StoreToken(key);
-                        storageFailed = !stored;
-                        rememberOnSuccess = false;
-                        UpdateConnection();
-                    }
-                    if (data.Status == Status.Unauthorized) rememberOnSuccess = false;
-                    cursor = cursor.OnRefresh(data, DateTimeOffset.Now);
-                    Render();
-                }
-                var cursorUpdate = UpdateCursor();
-                var result = await codexTask;
-                if (!disposed && days == options.Days) { codex = codex.OnRefresh(result, DateTimeOffset.Now); Render(); }
-                await cursorUpdate;
-            }
+                    if (disposed) return;
+                    if (Dispatcher.CheckAccess()) Render();
+                    else Dispatcher.InvokeAsync(Render);
+                },
+                provider => !disposed && days == options.Days && !ct.IsCancellationRequested);
             if (disposed) return;
             checkedAt = DateTimeOffset.Now;
             Render();
@@ -525,7 +523,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
             if (!disposed)
             {
                 Refresh.IsEnabled = true;
-                RetryCodex.IsEnabled = !demo;
+                UpdateAccountViews();
                 if (pending) { pending = false; await RefreshAsync(); }
             }
         }
@@ -535,31 +533,29 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
     {
         if (disposed) return;
         var now = DateTimeOffset.Now;
-        CursorCard.Render("Cursor", cursor, now, options.Russian);
-        CodexCard.Render("Codex", codex, now, options.Russian);
-        CodexSource.Text = codex.Status switch
+        foreach (var provider in registry.Providers)
         {
-            Status.Live => codex.FromDesktop ? "Codex Desktop" : "Codex CLI",
-            Status.Demo => T("Sample data", "Примеры данных"),
-            Status.Local => T("Local sessions", "Локальные сеансы"),
-            Status.Cached => T("Last known limits", "Последние данные"),
-            Status.Loading => T("Checking…", "Проверка…"),
-            _ => T("Connection unavailable", "Нет подключения")
-        };
-        AccountSummary.Text = demo ? T("Sample data", "Примеры данных") : (cursor.Status == Status.Live, codex.Status == Status.Live) switch
+            if (providerCards.TryGetValue(provider.Id, out var card))
+                card.Render(provider.CreateCardModel(now, options.Russian, demo), options.Russian);
+            provider.UpdateAccountView(options.Russian, demo);
+        }
+        if (demo) AccountSummary.Text = T("Sample data", "Примеры данных");
+        else
         {
-            (true, true) => "Cursor · " + CodexSource.Text,
-            (true, false) => "Cursor",
-            (false, true) => CodexSource.Text,
-            _ => T("Manage connections", "Управление подключениями")
-        };
-        var a = cursor.Visible(now);
-        var b = codex.Visible(now);
-        nextExpiry = new[] { a.Primary?.Reset, b.Primary?.Reset, b.Weekly?.Reset,
-            cursor.Observed?.AddHours(1), codex.Observed?.AddHours(1) }
-            .Where(x => x > now).Min() ?? DateTimeOffset.MaxValue;
-        string shortLabel = T("5h", "5 ч"), week = T("week", "нед.");
-        var readout = TaskbarReadout.Create(options.Providers, a, b, options.Russian, options.Remaining);
+            var parts = registry.Providers.Select(provider => provider.OverviewSummary(options.Russian, demo))
+                .Where(value => !string.IsNullOrWhiteSpace(value)).ToArray();
+            AccountSummary.Text = parts.Length == 0
+                ? T("Manage connections", "Управление подключениями")
+                : string.Join(" · ", parts);
+        }
+        nextExpiry = registry.NextExpiry(now);
+        var entries = registry.Providers
+            .Where(provider => options.ShowsProvider(provider.Id))
+            .Select(provider => provider.CreateTaskbarEntry(now, options.Russian, options.Remaining, demo))
+            .Where(entry => entry != null)
+            .Select(entry => entry!)
+            .ToArray();
+        var readout = TaskbarReadout.Create(entries, options.Russian, options.Remaining);
         tray.Text = (demo ? "Demo · " : "") + readout.Tooltip;
         var peak = readout.Peak;
         TaskbarItemInfo ??= new TaskbarItemInfo();
@@ -569,19 +565,23 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable
             : peak >= 80 ? TaskbarItemProgressState.Paused : TaskbarItemProgressState.Normal;
         TaskbarItemInfo.ProgressValue = Math.Min(1, (peak ?? 0) / 100);
         dock.Render(readout);
-        void Alert(int index, string name, Limit? value)
+        foreach (var provider in registry.Providers)
         {
-            if (thresholds[index].Crossed(value) && options.Alerts && !demo)
-                tray.ShowBalloonTip(5000, "AI Usage", $"{name} · {value!.Percent} " + T("used", "использовано"), Forms.ToolTipIcon.Info);
+            foreach (var alert in provider.Alerts(now, options.Russian))
+            {
+                string key = provider.Id + "/" + alert.Key;
+                if (!thresholds.TryGetValue(key, out var threshold))
+                    thresholds[key] = threshold = new Threshold();
+                if (threshold.Crossed(alert.Value) && options.Alerts && !demo)
+                    tray.ShowBalloonTip(5000, "AI Usage", $"{alert.Name} · {alert.Value!.Percent} " + T("used", "использовано"), Forms.ToolTipIcon.Info);
+            }
         }
-        Alert(0, "Cursor", a.Primary);
-        Alert(1, "Codex " + shortLabel, b.Primary);
-        Alert(2, "Codex " + week, b.Weekly);
+        var storageError = registry.Providers.Select(provider => provider.StorageFailureMessage(options.Russian))
+            .FirstOrDefault(message => !string.IsNullOrEmpty(message));
         Footer.Text = saveFailed ? T("Could not save settings", "Не удалось сохранить настройки")
-            : storageFailed ? T("Could not access saved Cursor token", "Не удалось прочитать или сохранить токен Cursor")
-            : demo ? T("Demo · Sample data", "Демо · Примеры данных")
+            : storageError ?? (demo ? T("Demo · Sample data", "Демо · Примеры данных")
             : checkedAt == null ? T("Checking…", "Проверка…")
-            : T("Checked at ", "Проверено в ") + checkedAt.Value.ToString("HH:mm");
+            : T("Checked at ", "Проверено в ") + checkedAt.Value.ToString("HH:mm"));
     }
 
     private async void InstallClick(object sender, RoutedEventArgs e) => await InstallAsync();

@@ -5,12 +5,11 @@ namespace AIUsage.Desktop;
 
 public partial class ProviderCard : UserControl
 {
-    private static readonly Brush Blue = new SolidColorBrush(Color.FromRgb(49, 142, 228));
-    private static readonly Brush Teal = new SolidColorBrush(Color.FromRgb(24, 166, 152));
-    public event Action? SetupRequested;
+    private string providerId = "";
+    public event Action<string>? SetupRequested;
     public ProviderCard() => InitializeComponent();
 
-    private void OpenSetup(object sender, RoutedEventArgs e) => SetupRequested?.Invoke();
+    private void OpenSetup(object sender, RoutedEventArgs e) => SetupRequested?.Invoke(providerId);
 
     private void ToggleBreakdown(object sender, RoutedEventArgs e)
     {
@@ -55,79 +54,38 @@ public partial class ProviderCard : UserControl
         Rows.Children.Add(track);
     }
 
-    public void Render(string provider, Usage usage, DateTimeOffset now, bool ru)
+    internal void Render(ProviderCardModel model, bool ru)
     {
         string T(string en, string russian) => ru ? russian : en;
         var culture = CultureInfo.GetCultureInfo(ru ? "ru-RU" : "en-US");
-        bool cursor = provider == "Cursor";
-        Provider.Text = provider;
-        Logo.Data = (Geometry)FindResource(provider + "Icon");
-        var limits = usage.Visible(now);
-        Plan.Text = limits.Plan ?? "";
-        if (limits.Credits is string balance)
-            Plan.Text += T("  ·  Credits ", "  ·  Кредиты ") + balance;
-        Plan.ToolTip = Plan.Text;
+        providerId = model.ProviderId;
+        Provider.Text = model.Title;
+        Logo.Data = model.Icon;
+        Plan.Text = model.Plan;
+        Plan.ToolTip = model.Plan;
         Rows.Children.Clear();
-        if (limits.Primary is Limit first)
-            Row(cursor ? T("Quota", "Лимит") : T("5 hours", "5 часов"), first, cursor ? Blue : Teal, ru, culture);
-        if (!cursor && limits.Weekly is Limit weekly) Row(T("Weekly", "Неделя"), weekly, Teal, ru, culture);
-        if (cursor && usage.Totals is { Requests: long requestsCount, Cost: double estimate })
+        foreach (var gauge in model.Gauges)
+            Row(gauge.Title, gauge.Limit, gauge.Color, ru, culture);
+        for (int index = 0; index < model.Metrics.Count; index++)
         {
-            var metrics = Pair(T("Requests", "Запросы") + "   " + requestsCount.ToString("N0", culture),
-                T("Est. ", "≈ ") + "$" + estimate.ToString("N2", culture));
-            metrics.Margin = new Thickness(0,20,0,0);
-            Rows.Children.Add(metrics);
+            var metric = model.Metrics[index];
+            var line = Pair(metric.Label, metric.Value);
+            line.Margin = new Thickness(0, index == 0 ? 20 : 10, 0, 0);
+            Rows.Children.Add(line);
         }
-        State.Text = usage.Status switch
-        {
-            Status.Loading => T("Checking…", "Проверка…"),
-            Status.Disconnected => T("Offline", "Не подключён"),
-            Status.Unauthorized => T("Sign in", "Нужен вход"),
-            Status.Failed => T("Unavailable", "Недоступно"),
-            Status.Local => T("Local", "Локально"),
-            Status.Demo => T("Demo", "Демо"),
-            Status.Cached => T("Saved", "Из кэша"),
-            Status.Live when !cursor => usage.FromDesktop ? "Desktop" : "CLI",
-            _ => T("Connected", "Подключён")
-        };
-        Signal.Fill = usage.Status switch
-        {
-            Status.Live => Brushes.MediumSeaGreen,
-            Status.Failed or Status.Unauthorized or Status.Cached => Brushes.DarkOrange,
-            Status.Local or Status.Demo => Blue,
-            _ => Brushes.Gray
-        };
-        Hint.Text = usage.Status switch
-        {
-            Status.Loading => "",
-            Status.Disconnected when cursor => T("Add a Cursor access token to see usage and costs.",
-                "Добавьте токен доступа Cursor, чтобы видеть расход и стоимость."),
-            Status.Disconnected => T("Sign in to Codex Desktop, start a session, then refresh.",
-                "Войдите в Codex Desktop, начните сеанс и обновите данные."),
-            Status.Unauthorized => T("Cursor rejected the token. Disconnect and enter a new one.",
-                "Cursor отклонил токен. Отключите аккаунт и введите новый токен."),
-            Status.Failed when cursor => T("Could not load usage. Check your connection and retry.",
-                "Не удалось получить расход. Проверьте сеть и обновите данные."),
-            Status.Failed => T("Check your connection and sign-in in Codex.", "Проверьте соединение и вход в Codex."),
-            Status.Local when limits.Empty => T("Local history only. Open Codex and refresh to check limits.",
-                "Доступна только история. Откройте Codex и обновите данные."),
-            Status.Local => T("Local session at ", "Локальная сессия в ") + usage.Observed?.ToLocalTime().ToString("HH:mm"),
-            Status.Cached when limits.Empty => T("Offline. Limits expired.", "Нет связи. Лимиты устарели."),
-            Status.Cached => T("Offline. Last update at ", "Нет связи. Последнее обновление в ") + usage.Observed?.ToLocalTime().ToString("HH:mm"),
-            _ when limits.Empty => T("Waiting for new limits.", "Ожидаем новые лимиты."),
-            _ => ""
-        };
+        State.Text = model.State;
+        Signal.Fill = model.Signal;
+        Hint.Text = model.Hint;
         Hint.Visibility = Hint.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        Setup.Visibility = usage.Status is Status.Disconnected or Status.Unauthorized || (!cursor && usage.Status == Status.Failed)
-            ? Visibility.Visible : Visibility.Collapsed;
-        Setup.Content = cursor ? T("Set up Cursor", "Настроить Cursor") : T("Check connection", "Проверить подключение");
+        Setup.Visibility = model.ShowSetup ? Visibility.Visible : Visibility.Collapsed;
+        Setup.Content = model.SetupLabel;
         Models.Children.Clear();
         Activity.Children.Clear();
-        History.Visibility = usage.Totals == null ? Visibility.Collapsed : Visibility.Visible;
-        if (usage.Totals is not Totals totals) return;
+        History.Visibility = model.Totals == null ? Visibility.Collapsed : Visibility.Visible;
+        if (model.Totals is not Totals totals) return;
         TokensLabel.Text = T("Tokens", "Токены");
         Total.Text = totals.Count.ToString("N0", culture);
-        AutomationProperties.SetName(Details, $"{provider} · {TokensLabel.Text} {Total.Text}");
+        AutomationProperties.SetName(Details, $"{model.Title} · {TokensLabel.Text} {Total.Text}");
         Activity.Visibility = Dates.Visibility = totals.Daily.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (totals.Daily.Length > 0)
         {
@@ -142,7 +100,7 @@ public partial class ProviderCard : UserControl
                 column.Children.Add(new Border
                 {
                     Height = Math.Max(2, 56.0 * day.Tokens / max), MaxWidth = 28,
-                    Background = Teal, Opacity = day.Tokens == 0 ? .22 : 1,
+                    Background = model.Accent, Opacity = day.Tokens == 0 ? .22 : 1,
                     VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(2,0,2,0),
                     CornerRadius = new CornerRadius(2)
                 });

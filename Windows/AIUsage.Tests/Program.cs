@@ -65,32 +65,65 @@ Check(TaskbarLayout.Place(1920, 183, 5, [new(0, 100), new(293, 1100)], trayStart
     "Exact fit between left-aligned buttons");
 var cursorDemo = new Limits(new(42.6, null));
 var codexDemo = new Limits(new(64, null), new(32, null));
-var both = TaskbarReadout.Create(TaskbarProviders.Both, cursorDemo, codexDemo, true);
-Check(both.CursorText == "42,6%" && both.CodexText == "64% · 32%" && both.Peak == 64, "Russian macOS menu format");
-var left = TaskbarReadout.Create(TaskbarProviders.Both, cursorDemo, codexDemo, true, remaining: true);
-Check(left.CursorText == "57,4%" && left.CodexText == "36% · 68%" && left.Peak == 64 &&
-    left.Tooltip.Contains("Осталось"), "Remaining display preserves usage for warnings");
-Check(TaskbarReadout.Create(TaskbarProviders.Both, new(null), new(null, new(102, null)), false, true)
-    is { CursorText: "—", CodexText: "wk 0%" }, "Unknown and over-limit values in remaining mode");
-var justCursor = TaskbarReadout.Create(TaskbarProviders.Cursor, cursorDemo, codexDemo, false);
-Check(justCursor.CursorText == "42.6%" && justCursor.CodexText == null && !justCursor.Tooltip.Contains("Codex")
-    && justCursor.Peak == 42.6, "Cursor only");
-var justCodex = TaskbarReadout.Create(TaskbarProviders.Codex, new(new(92, null)), codexDemo, true);
-Check(justCodex.CursorText == null && justCodex.CodexText == "64% · 32%" && !justCodex.Tooltip.Contains("Cursor")
-    && justCodex.Peak == 64, "Codex only");
-Check(TaskbarReadout.Create(TaskbarProviders.Both, new(null), new(null), true) is { CursorText: "—", CodexText: "—", Peak: null },
+Check(TaskbarReadout.Percent(cursorDemo.Primary, "F1", true) == "42,6%" &&
+    TaskbarReadout.Percent(cursorDemo.Primary, "F1", false) == "42.6%" &&
+    TaskbarReadout.Percent(cursorDemo.Primary, "F1", true, remaining: true) == "57,4%",
+    "Percent formatting uses culture and remaining mode");
+Check(TaskbarReadout.Percent(codexDemo.Primary, "F0", true) == "64%" &&
+    TaskbarReadout.Percent(codexDemo.Weekly, "F0", true, remaining: true) == "68%" &&
+    TaskbarReadout.Percent(codexDemo.Primary, "F0", true, remaining: true) == "36%",
+    "Codex windows format independently");
+Check(TaskbarReadout.Percent(null, "F0", false) == "—" &&
+    TaskbarReadout.Percent(new(102, null), "F0", false, remaining: true) == "0%",
+    "Unknown and over-limit values in remaining mode");
+Check(TaskbarReadout.Percent(new(0, null), "F1", false) == "0.0%", "Zero Cursor usage keeps decimal precision");
+var cursorEntry = new TaskbarEntry("cursor", "42.6%", "Cursor 42.6%", 42.6);
+var codexEntry = new TaskbarEntry("codex", "64% · 32%", "Codex 5h 64% / week 32%", 64);
+var thirdEntry = new TaskbarEntry("third", "17%", "Third 17%", 17);
+var both = TaskbarReadout.Create([cursorEntry, codexEntry], false);
+Check(both.Entries.Select(x => x.Text).SequenceEqual(["42.6%", "64% · 32%"]) && both.Peak == 64 &&
+    !both.Tooltip.Contains("Осталось"), "Generic taskbar readout combines entries");
+var remainingReadout = TaskbarReadout.Create([
+    new TaskbarEntry("cursor", "57.4%", "Cursor 57.4%", 42.6),
+    new TaskbarEntry("codex", "36% · 68%", "Codex 5h 36% / week 68%", 64)
+], true, remaining: true);
+Check(remainingReadout.Entries[0].Text == "57.4%" && remainingReadout.Entries[1].Text == "36% · 68%" &&
+    remainingReadout.Peak == 64 && remainingReadout.Tooltip.Contains("Осталось"),
+    "Remaining display preserves usage for warnings");
+var missing = TaskbarReadout.Create([
+    new TaskbarEntry("cursor", "—", "Cursor —", null),
+    new TaskbarEntry("codex", "—", "Codex —", null)
+], true);
+Check(missing.Entries.Select(x => x.Text).SequenceEqual(["—", "—"]) && missing.Peak == null,
     "Missing values keep selected providers visible");
-Check(TaskbarReadout.Create(TaskbarProviders.Both, new(new(0, null)), new(null, new(7.7, null)), false)
-    is { CursorText: "0.0%", CodexText: "wk 8%" }, "Weekly-only plan and zero Cursor usage");
-Check(TaskbarReadout.Create(TaskbarProviders.Codex, cursorDemo, new(null, new(32, null)), true).CodexText == "нед 32%",
-    "Weekly-only Russian label");
-Check(TaskbarReadout.Create(TaskbarProviders.Codex, cursorDemo, new(new(100, null)), true).CodexText == "100%",
-    "Short window without weekly quota");
-var migrated = JsonSerializer.Deserialize<Options>("""{"Russian":true,"Pin":true,"Seconds":60,"Days":7,"UseOverlay":false,"Floating":true,"Position":18,"Providers":2}""")!;
-Check(!migrated.Remaining && migrated.Pin && migrated.Position == 18 && migrated.Russian && migrated.Providers == TaskbarProviders.Codex,
-    "Preserve taskbar settings from Windows 1.3.0");
-Check(!JsonSerializer.Serialize(migrated).Contains("Floating") && !JsonSerializer.Serialize(migrated).Contains("UseOverlay"),
-    "Discard obsolete display modes");
+var third = TaskbarReadout.Create([cursorEntry, codexEntry, thirdEntry], false);
+Check(third.Entries.Count == 3 && third.Entries[2].ProviderId == "third" && third.Peak == 64 &&
+    third.Tooltip.Contains("Third 17%"), "Arbitrary third provider needs no readout changes");
+var justCursor = TaskbarReadout.Create([cursorEntry], false);
+Check(justCursor.Entries.Count == 1 && justCursor.Peak == 42.6 && !justCursor.Tooltip.Contains("Codex"),
+    "Single visible provider hides others from taskbar");
+var justCodex = TaskbarReadout.Create([codexEntry], true);
+Check(justCodex.Entries.Count == 1 && justCodex.Peak == 64 && !justCodex.Tooltip.Contains("Cursor"),
+    "Codex-only taskbar readout");
+var migrated = Options.Parse("""{"Russian":true,"Pin":true,"Seconds":60,"Days":7,"UseOverlay":false,"Floating":true,"Position":18,"Providers":2}""")!;
+Check(!migrated.Remaining && migrated.Pin && migrated.Position == 18 && migrated.Russian &&
+    migrated.LegacyProviders == null && !migrated.ShowsProvider("cursor") && migrated.ShowsProvider("codex") &&
+    migrated.ShowsProvider("third"), "Preserve taskbar settings and open provider selection from Windows 1.3.0");
+Check(!JsonSerializer.Serialize(migrated).Contains("Floating") && !JsonSerializer.Serialize(migrated).Contains("UseOverlay") &&
+    !JsonSerializer.Serialize(migrated).Contains("\"Providers\""), "Discard obsolete display modes and legacy provider enum");
+var legacyCursor = Options.Parse("""{"Russian":false,"Seconds":60,"Days":7,"Pin":true,"Alerts":false,"Providers":1}""")!;
+Check(legacyCursor.ShowsProvider("cursor") && !legacyCursor.ShowsProvider("codex") && legacyCursor.ShowsProvider("third"),
+    "Legacy Cursor-only taskbar selection");
+var legacyBoth = Options.Parse("""{"Russian":false,"Seconds":60,"Days":7,"Pin":true,"Alerts":false,"Providers":0}""")!;
+Check(legacyBoth.HiddenProviderIds.Length == 0, "Legacy Both taskbar selection");
+var generic = Options.Parse("""{"Russian":false,"Seconds":60,"Days":7,"Pin":true,"Alerts":false,"HiddenProviderIds":["third"]}""")!;
+Check(!generic.ShowsProvider("third") && generic.ShowsProvider("cursor") && generic.ShowsProvider("codex") &&
+    generic.ShowsProvider("fourth"), "Unknown provider ids persist and new providers default visible");
+var toggled = generic.SetProviderVisible("fourth", false).SetProviderVisible("third", true);
+Check(toggled.ShowsProvider("third") && !toggled.ShowsProvider("fourth") && toggled.ShowsProvider("cursor"),
+    "Provider visibility toggles arbitrary ids");
+Check(JsonSerializer.Deserialize<Options>(JsonSerializer.Serialize(toggled)) is { } restored &&
+    restored.HiddenProviderIds.SequenceEqual(["fourth"]), "Hidden provider selection round-trips");
 
 var manifestPath = Path.Combine(AppContext.BaseDirectory, "Package.appxmanifest");
 Check(File.Exists(manifestPath), "Store manifest is available to tests");

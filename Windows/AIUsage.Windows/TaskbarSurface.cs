@@ -10,7 +10,7 @@ internal sealed class TaskbarSurface : Forms.Form
     private TaskbarArtwork? artwork;
     internal bool Painted { get; private set; }
 
-    public TaskbarSurface(Action<TaskbarProviders> open)
+    public TaskbarSurface(Action<string> open)
     {
         Text = "AI Usage Meter";
         StartPosition = Forms.FormStartPosition.Manual;
@@ -22,8 +22,8 @@ internal sealed class TaskbarSurface : Forms.Form
         Cursor = Forms.Cursors.Hand;
         MouseUp += (_, e) =>
         {
-            if (e.Button == Forms.MouseButtons.Left && artwork != null && ClientSize.Width > 0)
-                open(artwork.ProviderAt((double)e.X / ClientSize.Width));
+            if (e.Button != Forms.MouseButtons.Left || artwork == null || ClientSize.Width <= 0) return;
+            if (artwork.ProviderAt((double)e.X / ClientSize.Width) is string providerId) open(providerId);
         };
     }
 
@@ -75,21 +75,37 @@ internal sealed class TaskbarSurface : Forms.Form
     internal static void VerifyDemo()
     {
         using var sample = new TaskbarSurface(_ => { });
-        foreach (var providers in Enum.GetValues<TaskbarProviders>())
-        foreach (var light in new[] { false, true })
+        var cursor = new TaskbarEntry("cursor", "42.6%", "Cursor 42.6%", 42.6);
+        var codex = new TaskbarEntry("codex", "64% · 32%", "Codex 5h 64% / week 32%", 64);
+        var third = new TaskbarEntry("third", "17%", "Third 17%", 17);
+        var cases = new[]
         {
-            var readout = TaskbarReadout.Create(providers, new(new(42.6, null)), new(new(64, null), new(32, null)), light);
-            var art = new TaskbarArtwork(readout, light);
-            sample.ClientSize = new Gdi.Size(art.Width, TaskbarArtwork.Height);
-            sample.UpdateMeter(art);
-            using var pixels = new Gdi.Bitmap(art.Width, TaskbarArtwork.Height);
-            sample.DrawToBitmap(pixels, new Gdi.Rectangle(0, 0, pixels.Width, pixels.Height));
-            if (!sample.Painted) throw new InvalidOperationException("Taskbar meter did not paint");
-            art.VerifyPixels(pixels);
-            var left = providers == TaskbarProviders.Codex ? TaskbarProviders.Codex : TaskbarProviders.Cursor;
-            var right = providers == TaskbarProviders.Cursor ? TaskbarProviders.Cursor : TaskbarProviders.Codex;
-            if (art.ProviderAt(.1) != left || art.ProviderAt(.9) != right)
-                throw new InvalidOperationException("Incorrect provider hit targets");
+            new[] { cursor },
+            new[] { codex },
+            new[] { cursor, codex },
+            new[] { cursor, codex, third }
+        };
+        Geometry IconFor(string id) => (Geometry)Application.Current.FindResource(id switch
+        {
+            "cursor" => "CursorIcon",
+            "codex" => "CodexIcon",
+            _ => "CodexIcon"
+        });
+        foreach (var entries in cases)
+        {
+            var readout = TaskbarReadout.Create(entries, true);
+            foreach (var light in new[] { false, true })
+            {
+                var art = new TaskbarArtwork(readout, light, IconFor);
+                sample.ClientSize = new Gdi.Size(art.Width, TaskbarArtwork.Height);
+                sample.UpdateMeter(art);
+                using var pixels = new Gdi.Bitmap(art.Width, TaskbarArtwork.Height);
+                sample.DrawToBitmap(pixels, new Gdi.Rectangle(0, 0, pixels.Width, pixels.Height));
+                if (!sample.Painted) throw new InvalidOperationException("Taskbar meter did not paint");
+                art.VerifyPixels(pixels);
+                if (art.ProviderAt(.05) != entries[0].ProviderId || art.ProviderAt(.95) != entries[^1].ProviderId)
+                    throw new InvalidOperationException("Incorrect provider hit targets");
+            }
         }
     }
 

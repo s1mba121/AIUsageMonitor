@@ -13,22 +13,6 @@ struct UsageLimit {
         let digest = SHA256.hash(data: Data(account.lowercased().utf8))
         return "usageAlert.\(source).\(Data(digest).base64EncodedString())"
     }
-
-    static func cursor(_ snapshot: CursorSnapshot) -> UsageLimit {
-        UsageLimit(source: snapshot.isGrokPool ? "grok" : "cursor", account: snapshot.email,
-                   title: snapshot.isGrokPool ? "Cursor · " + snapshot.limitTitle : snapshot.limitTitle, used: snapshot.percent, reset: snapshot.resetAt)
-    }
-
-    static func codex(_ snapshot: CodexSnapshot) -> [UsageLimit] {
-        let limits = snapshot.rateLimits
-        return [("primary", "period.hours5", limits?.primary), ("secondary", "limit.week", limits?.secondary)]
-            .compactMap { source, title, window in
-                guard let window else { return nil }
-                return UsageLimit(source: "codex." + source, account: snapshot.email,
-                                  title: "Codex · " + localized(title),
-                                  used: window.usedPercent, reset: window.resetsAt)
-            }
-    }
 }
 
 struct AlertHistory {
@@ -94,8 +78,7 @@ final class UsageAlerts: NSObject, ObservableObject, UNUserNotificationCenterDel
                 }
                 return
             }
-            if let cursor = CursorUsageStore.shared.snapshot { evaluate([.cursor(cursor)]) }
-            if let codex = CodexUsageStore.shared.snapshot { evaluate(UsageLimit.codex(codex)) }
+            evaluate(ProviderRegistry.shared.allAlertLimits)
         }
     }
 

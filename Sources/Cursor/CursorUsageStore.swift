@@ -3,11 +3,12 @@ import Combine
 
 @MainActor
 final class CursorUsageStore: ObservableObject {
-    static let shared = CursorUsageStore()
+    static let shared = CursorUsageStore(preferences: CursorPreferences())
 
     @Published private(set) var snapshot: CursorSnapshot?
     @Published private var failure: Error?
-    var errorMessage: String? { failure?.localizedDescription }
+    var errorMessage: String? { snapshot == nil ? failure?.localizedDescription : nil }
+    var warningMessage: String? { snapshot == nil ? nil : failure?.localizedDescription }
     @Published private(set) var isLoading = false
     @Published var refreshInterval: TimeInterval = 30 {
         didSet {
@@ -17,12 +18,15 @@ final class CursorUsageStore: ObservableObject {
         }
     }
 
+    let preferences: CursorPreferences
     private let provider = CursorTokenProvider()
     private var timerTask: Task<Void, Never>?
     private var isRefreshing = false
     private var started = false
 
-    private init() {}
+    init(preferences: CursorPreferences) {
+        self.preferences = preferences
+    }
 
     func start() {
         guard !started else { return }
@@ -55,7 +59,7 @@ final class CursorUsageStore: ObservableObject {
                     snapshot = try await CursorAPIClient(token: token).fetchSnapshot(email: email)
                 }
                 failure = nil
-                if let snapshot { UsageAlerts.shared.evaluate([.cursor(snapshot)]) }
+                if snapshot != nil { UsageAlerts.shared.evaluate(alertLimits) }
             } catch {
                 failure = error
             }

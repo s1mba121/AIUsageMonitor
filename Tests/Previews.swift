@@ -3,29 +3,134 @@ import SwiftUI
 
 // The preview target never links the API clients, Keychain or local session readers.
 @MainActor
-final class PreviewStore<Snapshot>: ObservableObject {
-    @Published var snapshot: Snapshot?
+final class PreviewCursorProvider: UsageProvider, ObservableObject {
+    @Published var snapshot: CursorSnapshot?
+    @Published var failureMessage: String?
+    @Published var isLoading = false
     var refreshInterval: TimeInterval = 30
-    var errorMessage: String?
-    var warningMessage: String?
-    var isLoading = false
+    let preferences = CursorPreferences()
+
+    var descriptor: ProviderDescriptor {
+        ProviderDescriptor(id: "cursor", title: "Cursor",
+                           dashboard: URL(string: "https://cursor.com/dashboard")!,
+                           dashboardTitle: localized("menu.cursor"), iconName: "cursor",
+                           systemSymbol: "cursorarrow.rays", appName: "Cursor", colorIconName: nil)
+    }
+    var hasContent: Bool { snapshot != nil }
+    var updatedAt: Date? { snapshot?.updatedAt }
+    var warningMessage: String? { snapshot == nil ? nil : failureMessage }
+    var errorMessage: String? { snapshot == nil ? failureMessage : nil }
+    var errorIcon: String { "key.slash" }
+    var errorTitle: String { localized("cursor.loadError") }
+    var loadingTitle: String { localized("cursor.loading") }
+    var loadingHint: String { localized("cursor.loadingHint") }
+    var refreshHelp: String { localized("refresh.cursor") }
+    var alertLimits: [UsageLimit] { [] }
+
     func start() {}
     func refresh() {}
+    func shutdown() {}
+
+    func makeContent() -> AnyView {
+        guard let snapshot else { return AnyView(EmptyView()) }
+        return AnyView(CursorUsagePanel(snapshot: snapshot, preferences: preferences))
+    }
+
+    func menuBar(remaining: Bool) -> ProviderMenuBar {
+        let usage = menuBarPercent(snapshot?.effectivePercent(now: Date()), remaining: remaining)
+            .map(Format.percent) ?? "—"
+        let help = snapshot.map { localized(remaining ? "menu.remaining" : "menu.usage", $0.limitTitle, usage) }
+            ?? "Cursor / Grok"
+        return ProviderMenuBar(text: usage, help: help)
+    }
+
+    func widgetContribution() -> WidgetSnapshot.Provider? {
+        guard let snapshot,
+              let limit = WidgetSnapshot.Limit(snapshot.effectivePercent(now: Date()),
+                                                reset: snapshot.resetAt, observed: snapshot.updatedAt) else { return nil }
+        return WidgetSnapshot.Provider(id: "cursor", title: "Cursor", icon: "cursor",
+                                       symbol: descriptor.systemSymbol,
+                                       gauges: [.init(id: "quota", title: snapshot.limitTitle, limit: limit)])
+    }
 }
 
-typealias CursorUsageStore = PreviewStore<CursorSnapshot>
-typealias CodexUsageStore = PreviewStore<CodexSnapshot>
+@MainActor
+final class PreviewCodexProvider: UsageProvider, ObservableObject {
+    @Published var snapshot: CodexSnapshot?
+    @Published var failureMessage: String?
+    @Published var isLoading = false
+    var refreshInterval: TimeInterval = 30
+    let preferences = CodexPreferences()
 
-extension PreviewStore where Snapshot == CodexSnapshot {
-    static var shared: CodexUsageStore { codex }
+    var descriptor: ProviderDescriptor {
+        ProviderDescriptor(id: "codex", title: "Codex",
+                           dashboard: URL(string: "https://chatgpt.com/settings/usage")!,
+                           dashboardTitle: localized("menu.codex"), iconName: "codex",
+                           systemSymbol: "chevron.left.forwardslash.chevron.right", appName: "Codex",
+                           colorIconName: "codex-color")
+    }
+    var hasContent: Bool { snapshot != nil }
+    var updatedAt: Date? { snapshot?.updatedAt }
+    var warningMessage: String? { snapshot == nil ? nil : failureMessage }
+    var errorMessage: String? { snapshot == nil ? failureMessage : nil }
+    var errorIcon: String { "exclamationmark.triangle" }
+    var errorTitle: String { localized("codex.loadError") }
+    var loadingTitle: String { localized("codex.loading") }
+    var loadingHint: String { localized("codex.loadingHint") }
+    var refreshHelp: String { localized("refresh.codex") }
+    var statusNote: String? { snapshot?.limitsAreLive == false ? localized("refresh.local") : nil }
+    var alertLimits: [UsageLimit] { [] }
+
+    func start() {}
+    func refresh() {}
+    func shutdown() {}
+
+    func makeContent() -> AnyView {
+        guard let snapshot else { return AnyView(EmptyView()) }
+        return AnyView(CodexUsagePanel(snapshot: snapshot, preferences: preferences))
+    }
+
+    func menuBar(remaining: Bool) -> ProviderMenuBar {
+        guard let limits = snapshot?.rateLimits else { return ProviderMenuBar(text: "—", help: "ChatGPT Codex") }
+        let now = Date()
+        let primary = menuBarPercent(CodexUsageMath.effectivePercent(limits.primary, now: now), remaining: remaining)
+        let secondary = menuBarPercent(CodexUsageMath.effectivePercent(limits.secondary, now: now), remaining: remaining)
+        let text: String
+        switch (primary.map(Format.percentShort), secondary.map(Format.percentShort)) {
+        case let (p?, s?): text = "\(p) · \(s)"
+        case let (p?, nil): text = p
+        case let (nil, s?): text = localized("menu.week", s)
+        default: text = "—"
+        }
+        return ProviderMenuBar(text: text, help: localized(remaining ? "menu.codexRemaining" : "menu.codexHelp",
+                                                          primary.map(Format.percent) ?? "—",
+                                                          secondary.map(Format.percent) ?? "—"))
+    }
+
+    func widgetContribution() -> WidgetSnapshot.Provider? {
+        guard let snapshot else { return nil }
+        let observed = snapshot.limitsObservedAt ?? snapshot.updatedAt
+        var gauges: [WidgetSnapshot.Gauge] = []
+        if let primary = snapshot.rateLimits?.primary,
+           let limit = WidgetSnapshot.Limit(primary.usedPercent, reset: primary.resetsAt, observed: observed) {
+            gauges.append(.init(id: "primary", title: localized("period.hours5"), limit: limit))
+        }
+        if let secondary = snapshot.rateLimits?.secondary,
+           let limit = WidgetSnapshot.Limit(secondary.usedPercent, reset: secondary.resetsAt, observed: observed) {
+            gauges.append(.init(id: "secondary", title: localized("limit.week"), limit: limit))
+        }
+        guard !gauges.isEmpty else { return nil }
+        return WidgetSnapshot.Provider(id: "codex", title: "Codex", icon: "codex",
+                                       symbol: descriptor.systemSymbol, gauges: gauges)
+    }
 }
 
-extension PreviewStore where Snapshot == CursorSnapshot {
-    static var shared: CursorUsageStore { cursor }
-}
+@MainActor private let cursor = PreviewCursorProvider()
+@MainActor private let codex = PreviewCodexProvider()
 
-@MainActor private let cursor = CursorUsageStore()
-@MainActor private let codex = CodexUsageStore()
+@MainActor extension ProviderRegistry {
+    static let shared = ProviderRegistry(providers: [cursor, codex])
+}
 
 @main
 struct Previews {
@@ -120,8 +225,8 @@ struct Previews {
     }
 
     @MainActor static func renderExamples(_ language: AppLanguage) throws {
-        cursor.errorMessage = nil
-        codex.warningMessage = nil
+        cursor.failureMessage = nil
+        codex.failureMessage = nil
         let date = Date()
         let reset = date.addingTimeInterval(184320)
         let email = "alex@example.com"
@@ -156,42 +261,42 @@ struct Previews {
         }
         codex.snapshot = sample(date.addingTimeInterval(8000))
         let labels = HStack(spacing: 16) {
-            CursorMenuBarLabel(store: cursor)
-            CodexMenuBarLabel(store: codex)
+            ProviderMenuBarLabel(provider: cursor)
+            ProviderMenuBarLabel(provider: codex)
         }
         let menu = ImageRenderer(content: labels.padding(8).foregroundStyle(.black).background(.white))
         menu.scale = 2
         let png = NSBitmapImageRep(cgImage: menu.cgImage!).representation(using: .png, properties: [:])!
         try png.write(to: URL(fileURLWithPath: "build/\(language.rawValue)-menu.png"))
-        for tab in SourceTab.allCases {
-            try render(tab, theme: .light, name: tab.rawValue)
-            try render(tab, theme: .dark, name: tab.rawValue + "-dark")
+        for provider in ProviderRegistry.shared.providers {
+            try render(provider.id, theme: .light, name: provider.id)
+            try render(provider.id, theme: .dark, name: provider.id + "-dark")
         }
         codex.snapshot = sample(date.addingTimeInterval(35), percent: 100)
-        try render(.codex, theme: .light, name: "blocked")
+        try render("codex", theme: .light, name: "blocked")
         codex.snapshot = sample(date.addingTimeInterval(-3600))
-        codex.warningMessage = localized("codex.refreshError", localized("codex.timeout"))
-        try render(.codex, theme: .dark, name: "expired")
+        codex.failureMessage = localized("codex.refreshError", localized("codex.timeout"))
+        try render("codex", theme: .dark, name: "expired")
         var longUsage = usage
         longUsage.models[0] = CursorModelUsage(name: String(repeating: "long-model-name-", count: 8), tokens: 7625000, costCents: 0)
         cursor.snapshot = CursorSnapshot(percent: 78.9, periodStart: date, resetAt: reset,
                                           planName: "Cursor Pro", email: String(repeating: "alex", count: 20) + "@example.com",
                                           weekly: longUsage, monthly: usage, prepaidCents: 0, onDemandSpentCents: 0,
                                           hasAvailableUsage: true, updatedAt: date)
-        try render(.cursor, theme: .light, name: "long")
+        try render("cursor", theme: .light, name: "long")
         precondition(cursor.snapshot?.effectivePercent(now: reset) == nil)
         cursor.snapshot = CursorSnapshot(percent: nil, periodStart: date, resetAt: nil,
                                          planName: "Cursor", email: "", weekly: .empty, monthly: usage,
                                          prepaidCents: 0, onDemandSpentCents: 0, hasAvailableUsage: true,
                                          updatedAt: date, isGrokPool: false)
-        try render(.cursor, theme: .dark, name: "missing")
+        try render("cursor", theme: .dark, name: "missing")
         cursor.snapshot = nil
-        cursor.errorMessage = localized("cursor.signIn")
-        try render(.cursor, theme: .light, name: "error")
+        cursor.failureMessage = localized("cursor.signIn")
+        try render("cursor", theme: .light, name: "error")
     }
 
-    @MainActor static func render(_ tab: SourceTab, theme: ColorScheme, name: String) throws {
-        let root = RootPopover(initialTab: tab, settings: .shared, cursorStore: cursor, codexStore: codex)
+    @MainActor static func render(_ providerID: String, theme: ColorScheme, name: String) throws {
+        let root = RootPopover(initialProviderID: providerID, settings: .shared, registry: .shared)
         let host = NSHostingView(rootView: root.environment(\.colorScheme, theme))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 600),
                               styleMask: [.borderless], backing: .buffered, defer: false)

@@ -16,10 +16,15 @@ final class AppWindows {
     private(set) lazy var about = makeWindow(AboutView(bundle: bundle), title: "menu.about")
 
     private lazy var usage = makeWindow(
-        RootPopover(initialTab: AppSettings.shared.menuBarMode == .codex ? .codex : .cursor,
-                    settings: .shared, cursorStore: .shared, codexStore: .shared),
+        RootPopover(initialProviderID: Self.initialProviderID(),
+                    settings: .shared, registry: .shared),
         title: "AI Usage"
     )
+
+    private static func initialProviderID() -> String {
+        ProviderRegistry.shared.providers.first { AppSettings.shared.showsProvider($0.id) }?.id
+            ?? ProviderRegistry.shared.initialProviderID
+    }
 
     func showUsage() { present(usage) }
     func showSettings() { present(preferences) }
@@ -79,6 +84,7 @@ private struct WindowContent<Content: View>: View {
 
 struct SettingsView: View {
     @ObservedObject private var settings = AppSettings.shared
+    @ObservedObject private var registry = ProviderRegistry.shared
     @ObservedObject private var alerts = UsageAlerts.shared
     @ObservedObject private var updates = Updates.shared
     @State private var launchAtLogin = LoginItem.isEnabled
@@ -96,10 +102,14 @@ struct SettingsView: View {
                 Toggle(localized("updates.auto"), isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic))
             }
             Section(localized("settings.usage")) {
-                Picker(localized("menu.mode"), selection: $settings.menuBarMode) {
-                    ForEach(MenuBarMode.allCases) { mode in
-                        Label { Text(mode.title) } icon: { mode.menuIcon }.tag(mode)
+                ForEach(registry.providers.indices, id: \.self) { index in
+                    let provider = registry.providers[index]
+                    Toggle(isOn: providerBinding(provider.id)) {
+                        Label { Text(provider.descriptor.title) } icon: {
+                            ProviderIcons.menuIcon(for: provider.descriptor)
+                        }
                     }
+                    .disabled(settings.showsProvider(provider.id) && visibleProviderCount == 1)
                 }
                 Toggle(localized("menu.showRemaining"), isOn: $settings.showRemaining)
                 Picker(localized("menu.interval"), selection: $settings.refreshInterval) {
@@ -127,6 +137,17 @@ struct SettingsView: View {
         } message: {
             Text(localized("menu.launchError", loginError ?? ""))
         }
+    }
+
+    private var visibleProviderCount: Int {
+        registry.providers.filter { settings.showsProvider($0.id) }.count
+    }
+
+    private func providerBinding(_ id: String) -> Binding<Bool> {
+        Binding(
+            get: { settings.showsProvider(id) },
+            set: { settings.setShowsProvider(id, $0) }
+        )
     }
 
     private var launchBinding: Binding<Bool> {

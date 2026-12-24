@@ -7,7 +7,7 @@ using Screen = System.Windows.Forms.Screen;
 
 namespace AIUsage.Desktop;
 
-internal sealed class TaskbarWidget(Action<TaskbarProviders> open) : IDisposable
+internal sealed class TaskbarWidget(Action<string> open, Func<string, Geometry?> iconFor) : IDisposable
 {
     private TaskbarSurface? panel;
     private HWND lastBar;
@@ -23,8 +23,8 @@ internal sealed class TaskbarWidget(Action<TaskbarProviders> open) : IDisposable
         bool light = Microsoft.Win32.Registry.GetValue(
             @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
             "SystemUsesLightTheme", 1) is 1;
-        if (artwork != null && artwork.Readout == readout && artwork.Light == light) return;
-        artwork = new TaskbarArtwork(readout, light);
+        if (artwork != null && artwork.Readout.SameAs(readout) && artwork.Light == light) return;
+        artwork = new TaskbarArtwork(readout, light, iconFor);
     }
 
     private static Layout MeasureBar(nint bar, int left, int right)

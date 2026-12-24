@@ -11,7 +11,7 @@ cp Widget/Info.plist "$contents/Info.plist"
 for key in CFBundleShortVersionString CFBundleVersion; do
   plutil -insert "$key" -string "$(plutil -extract "$key" raw Info.plist)" "$contents/Info.plist"
 done
-cp Resources/{cursor,codex}.svg Resources/LobeIcons-LICENSE.txt "$contents/Resources/"
+cp Resources/*.svg Resources/LobeIcons-LICENSE.txt "$contents/Resources/"
 cp -R Resources/*.lproj "$contents/Resources/"
 slices=()
 for arch in "$@"; do

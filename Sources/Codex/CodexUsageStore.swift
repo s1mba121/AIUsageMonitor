@@ -25,7 +25,7 @@ enum AuthInfo {
 
 @MainActor
 final class CodexUsageStore: ObservableObject {
-    static let shared = CodexUsageStore()
+    static let shared = CodexUsageStore(preferences: CodexPreferences())
 
     @Published private(set) var snapshot: CodexSnapshot?
     @Published private var failure: Error?
@@ -43,6 +43,7 @@ final class CodexUsageStore: ObservableObject {
         }
     }
 
+    let preferences: CodexPreferences
     private let reader = CodexSessionReader()
     private let appServer = CodexAppServerClient()
     private var timerTask: Task<Void, Never>?
@@ -54,7 +55,9 @@ final class CodexUsageStore: ObservableObject {
     private var liveUsage: CodexAccountUsage?
     private var liveUsageAt: Date?
 
-    private init() {}
+    init(preferences: CodexPreferences) {
+        self.preferences = preferences
+    }
 
     func start() {
         guard !started else { return }
@@ -98,8 +101,8 @@ final class CodexUsageStore: ObservableObject {
                 self.failure = error
             }
 
-            if let snapshot = self.snapshot {
-                UsageAlerts.shared.evaluate(UsageLimit.codex(snapshot))
+            if self.snapshot != nil {
+                UsageAlerts.shared.evaluate(self.alertLimits)
             }
             self.isLoading = false
             self.isRefreshing = false

@@ -4,6 +4,7 @@ struct WidgetSnapshot: Codable, Equatable {
     static let kind = "AIUsageLimits"
     static let group = "8P5Z5LY2WW.com.s1mba.aiusage"
     static let lifetime: TimeInterval = 3600
+    static let currentVersion = 2
 
     struct Limit: Codable, Equatable {
         let percent: Int
@@ -22,10 +23,81 @@ struct WidgetSnapshot: Codable, Equatable {
         func isCurrent(at date: Date) -> Bool { date < expiry }
     }
 
+    struct Gauge: Codable, Equatable {
+        let id: String
+        let title: String
+        var limit: Limit
+    }
+
+    struct Provider: Codable, Equatable {
+        let id: String
+        let title: String
+        let icon: String?
+        let symbol: String?
+        var gauges: [Gauge]
+    }
+
+    var version: Int
     var language: String
-    var cursor: Limit?
-    var fiveHours: Limit?
-    var week: Limit?
+    var providers: [Provider]
+
+    init(language: String, providers: [Provider] = []) {
+        version = Self.currentVersion
+        self.language = language
+        self.providers = providers
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case version, language, providers
+        case cursor, fiveHours, week
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        language = try container.decode(String.self, forKey: .language)
+        if let stored = try container.decodeIfPresent([Provider].self, forKey: .providers) {
+            version = try container.decodeIfPresent(Int.self, forKey: .version) ?? Self.currentVersion
+            providers = stored
+        } else {
+            version = 1
+            providers = Self.migrateLegacy(container, language: language)
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(Self.currentVersion, forKey: .version)
+        try container.encode(language, forKey: .language)
+        try container.encode(providers, forKey: .providers)
+    }
+
+    private static func migrateLegacy(_ container: KeyedDecodingContainer<CodingKeys>, language: String) -> [Provider] {
+        let cursor = try? container.decodeIfPresent(Limit.self, forKey: .cursor)
+        let fiveHours = try? container.decodeIfPresent(Limit.self, forKey: .fiveHours)
+        let week = try? container.decodeIfPresent(Limit.self, forKey: .week)
+        let russian = language == "ru"
+        var result: [Provider] = []
+        if let cursor {
+            result.append(Provider(
+                id: "cursor", title: "Cursor", icon: "cursor", symbol: "cursorarrow.rays",
+                gauges: [Gauge(id: "quota", title: russian ? "Лимит" : "Quota", limit: cursor)]
+            ))
+        }
+        var codex: [Gauge] = []
+        if let fiveHours {
+            codex.append(Gauge(id: "primary", title: russian ? "5 часов" : "5 hours", limit: fiveHours))
+        }
+        if let week {
+            codex.append(Gauge(id: "secondary", title: russian ? "Неделя" : "Week", limit: week))
+        }
+        if !codex.isEmpty {
+            result.append(Provider(
+                id: "codex", title: "Codex", icon: "codex", symbol: "chevron.left.forwardslash.chevron.right",
+                gauges: codex
+            ))
+        }
+        return result
+    }
 
     static var location: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
@@ -41,16 +113,35 @@ struct WidgetSnapshot: Codable, Equatable {
         try JSONEncoder().encode(self).write(to: url, options: .atomic)
     }
 
+    var hasReadings: Bool {
+        providers.contains { !$0.gauges.isEmpty }
+    }
+
     func boundaries(after date: Date) -> [Date] {
-        let times = [cursor, fiveHours, week].compactMap { $0?.expiry }.filter { $0 > date }
+        let times = providers.flatMap(\.gauges).compactMap(\.limit.expiry).filter { $0 > date }
         return Set(times).sorted()
     }
 
-    func needsReload(comparedTo old: Self, now: Date) -> Bool {
-        guard language == old.language else { return true }
-        return zip([cursor, fiveHours, week], [old.cursor, old.fiveHours, old.week]).contains { new, prior in
-            new?.percent != prior?.percent || new?.reset != prior?.reset ||
-                new?.isCurrent(at: now) != prior?.isCurrent(at: now)
+    func currentProviders(at date: Date) -> [Provider] {
+        providers.compactMap { provider in
+            let gauges = provider.gauges.filter { $0.limit.isCurrent(at: date) }
+            guard !gauges.isEmpty else { return nil }
+            return Provider(id: provider.id, title: provider.title, icon: provider.icon,
+                            symbol: provider.symbol, gauges: gauges)
         }
+    }
+
+    func needsReload(comparedTo old: Self, now: Date) -> Bool {
+        guard language == old.language, providers.count == old.providers.count else { return true }
+        for (new, prior) in zip(providers, old.providers) {
+            guard new.id == prior.id, new.title == prior.title, new.icon == prior.icon,
+                  new.symbol == prior.symbol, new.gauges.count == prior.gauges.count else { return true }
+            for (left, right) in zip(new.gauges, prior.gauges) {
+                guard left.id == right.id, left.title == right.title,
+                      left.limit.percent == right.limit.percent, left.limit.reset == right.limit.reset,
+                      left.limit.isCurrent(at: now) == right.limit.isCurrent(at: now) else { return true }
+            }
+        }
+        return false
     }
 }

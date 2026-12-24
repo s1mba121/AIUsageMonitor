@@ -2,7 +2,7 @@ import SwiftUI
 
 struct CodexUsagePanel: View {
     let snapshot: CodexSnapshot
-    @Binding var selectedPeriod: CodexPeriod
+    @ObservedObject var preferences: CodexPreferences
 
     var body: some View {
         AccountLine(plan: snapshot.planName, email: snapshot.email)
@@ -18,7 +18,7 @@ struct CodexUsagePanel: View {
                 if let limits { credits(limits) }
             }
         }
-        let period = snapshot.period(selectedPeriod)
+        let period = snapshot.period(preferences.period)
         let totals = period.totals
         UsageBreakdown(
             total: totals.total, input: totals.freshInput, output: totals.output,
@@ -27,9 +27,9 @@ struct CodexUsagePanel: View {
             detailHelp: localized("tokens.reasoningHelp", Format.number(totals.reasoning)),
             models: period.models.map { ModelUsage(name: $0.name, tokens: $0.tokens) },
             monthTotal: snapshot.month.totals.total,
-            showMonth: { selectedPeriod = .month }
+            showMonth: { preferences.period = .month }
         ) {
-            Picker(localized("period.codex"), selection: $selectedPeriod) {
+            Picker(localized("period.codex"), selection: $preferences.period) {
                 ForEach(CodexPeriod.allCases) { Text($0.title).tag($0) }
             }
         }

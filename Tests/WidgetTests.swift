@@ -2,6 +2,21 @@ import AppKit
 import SwiftUI
 
 enum WidgetTests {
+    static func sample(language: String, now: Date, empty: Bool) -> WidgetSnapshot {
+        guard !empty else { return WidgetSnapshot(language: language) }
+        let cursor = WidgetSnapshot.Limit(42, reset: now.addingTimeInterval(90000), observed: now)!
+        let primary = WidgetSnapshot.Limit(83, reset: now.addingTimeInterval(3600), observed: now)!
+        let week = WidgetSnapshot.Limit(36, reset: now.addingTimeInterval(340000), observed: now)!
+        return WidgetSnapshot(language: language, providers: [
+            .init(id: "cursor", title: "Cursor", icon: "cursor", symbol: "cursorarrow.rays",
+                  gauges: [.init(id: "quota", title: "Quota", limit: cursor)]),
+            .init(id: "codex", title: "Codex", icon: "codex",
+                  symbol: "chevron.left.forwardslash.chevron.right",
+                  gauges: [.init(id: "primary", title: "5 hours", limit: primary),
+                           .init(id: "secondary", title: "Week", limit: week)])
+        ])
+    }
+
     static func checkSnapshot() throws {
         let now = Date()
         let reset = now.addingTimeInterval(600)
@@ -11,22 +26,42 @@ enum WidgetTests {
         precondition(WidgetSnapshot.Limit(103, reset: nil, observed: now)?.percent == 100)
         let weekly = WidgetSnapshot.Limit(45, reset: nil, observed: now)!
         precondition(!weekly.isCurrent(at: now.addingTimeInterval(3600)))
-        let data = WidgetSnapshot(language: "ru", cursor: limit, fiveHours: limit, week: weekly)
+        let data = WidgetSnapshot(language: "ru", providers: [
+            .init(id: "cursor", title: "Cursor", icon: "cursor", symbol: "cursorarrow.rays",
+                  gauges: [.init(id: "quota", title: "Quota", limit: limit)]),
+            .init(id: "codex", title: "Codex", icon: "codex",
+                  symbol: "chevron.left.forwardslash.chevron.right",
+                  gauges: [.init(id: "primary", title: "5 hours", limit: limit),
+                           .init(id: "secondary", title: "Week", limit: weekly)])
+        ])
         precondition(data.boundaries(after: now) == [reset, weekly.expiry])
         precondition(data.boundaries(after: reset) == [weekly.expiry])
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }
         try data.write(to: url)
         precondition(WidgetSnapshot.read(from: url) == data)
+
         var changed = data
-        changed.week = .init(45, reset: nil, observed: now.addingTimeInterval(60))
+        changed.providers[1].gauges[1].limit = .init(45, reset: nil, observed: now.addingTimeInterval(60))!
         precondition(!changed.needsReload(comparedTo: data, now: now))
         precondition(changed.needsReload(comparedTo: data, now: weekly.expiry))
         changed.language = "en"
         precondition(changed.needsReload(comparedTo: data, now: now))
         changed = data
-        changed.cursor = nil
+        changed.providers[0].gauges = []
         precondition(changed.needsReload(comparedTo: data, now: now))
+        changed = data
+        changed.providers.append(.init(id: "third", title: "Third", icon: nil, symbol: "sparkles",
+                                       gauges: [.init(id: "quota", title: "Quota", limit: limit)]))
+        precondition(changed.needsReload(comparedTo: data, now: now))
+        precondition(changed.providers.count == 3)
+
+        let legacy = """
+        {"language":"en","cursor":{"percent":42,"observed":0,"reset":600},"fiveHours":{"percent":64,"observed":0},"week":{"percent":32,"observed":0}}
+        """
+        let migrated = try JSONDecoder().decode(WidgetSnapshot.self, from: Data(legacy.utf8))
+        precondition(migrated.version == 1 && migrated.providers.map(\.id) == ["cursor", "codex"])
+        precondition(migrated.providers[1].gauges.map(\.id) == ["primary", "secondary"])
         try Data("invalid".utf8).write(to: url)
         precondition(WidgetSnapshot.read(from: url) == nil)
         print("Passed widget snapshot checks")
@@ -38,12 +73,7 @@ enum WidgetTests {
             for compact in [true, false] {
                 for (theme, name) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
                     for empty in [true, false] {
-                        var data = WidgetSnapshot(language: language.rawValue)
-                        if !empty {
-                            data.cursor = .init(42, reset: now.addingTimeInterval(90000), observed: now)
-                            data.fiveHours = .init(83, reset: now.addingTimeInterval(3600), observed: now)
-                            data.week = .init(36, reset: now.addingTimeInterval(340000), observed: now)
-                        }
+                        let data = sample(language: language.rawValue, now: now, empty: empty)
                         let view = UsageWidgetView(snapshot: data, date: now, compact: compact)
                             .padding(16).frame(width: compact ? 158 : 338, height: 158)
                             .background(Color(nsColor: .windowBackgroundColor))
@@ -57,7 +87,7 @@ enum WidgetTests {
                         host.layoutSubtreeIfNeeded()
                         let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
                         host.cacheDisplay(in: host.bounds, to: bitmap)
-                        let file = "build/\(language.rawValue)-widget-\(compact ? "small" : "medium")-\(theme)\(empty ? "-empty" : "").png"
+                        let file = "build/\(language.rawValue)-widget-\(compact ? "small" : "medium")-\(theme)\(empty ? "-empty" : "")-refactor.png"
                         try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: file))
                     }
                 }

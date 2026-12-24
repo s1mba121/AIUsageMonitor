@@ -3,25 +3,26 @@ import AppKit
 
 struct RootPopover: View {
     @ObservedObject var settings: AppSettings
-    @ObservedObject var cursorStore: CursorUsageStore
-    @ObservedObject var codexStore: CodexUsageStore
+    @ObservedObject var registry: ProviderRegistry
 
-    private let initialTab: SourceTab
-    @State private var selectedTab: SourceTab
+    private let initialProviderID: String
+    @State private var selectedProviderID: String
     @State private var contentHeight: CGFloat = 240
     @State private var maxHeight: CGFloat = 620
 
     init(
-        initialTab: SourceTab,
+        initialProviderID: String,
         settings: AppSettings,
-        cursorStore: CursorUsageStore,
-        codexStore: CodexUsageStore
+        registry: ProviderRegistry
     ) {
-        self.initialTab = initialTab
-        _selectedTab = State(initialValue: initialTab)
+        self.initialProviderID = initialProviderID
+        _selectedProviderID = State(initialValue: initialProviderID)
         self.settings = settings
-        self.cursorStore = cursorStore
-        self.codexStore = codexStore
+        self.registry = registry
+    }
+
+    private var selectedProvider: (any UsageProvider)? {
+        registry.provider(selectedProviderID) ?? registry.providers.first
     }
 
     var body: some View {
@@ -41,7 +42,7 @@ struct RootPopover: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(height: min(contentHeight, maxHeight))
-            .id(selectedTab)
+            .id(selectedProviderID)
             footer
         }
         .environment(\.locale, settings.language.locale)
@@ -50,55 +51,40 @@ struct RootPopover: View {
         .onAppear {
             let frame = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }?.visibleFrame
             maxHeight = min(660, max(180, (frame?.height ?? 760) - 128))
-            if settings.menuBarMode == .both { selectedTab = initialTab }
-            cursorStore.start()
-            codexStore.start()
-        }
-        .onChange(of: settings.menuBarMode) { _, mode in
-            if mode == .cursor { selectedTab = .cursor }
-            if mode == .codex { selectedTab = .codex }
+            if registry.provider(selectedProviderID) == nil {
+                selectedProviderID = registry.initialProviderID
+            }
+            registry.start()
         }
     }
 
     @ViewBuilder private var panel: some View {
-        switch selectedTab {
-        case .cursor:
-            if let snapshot = cursorStore.snapshot {
-                if let error = cursorStore.errorMessage {
-                    ErrorBanner(text: error, retry: refreshActive)
-                }
-                CursorUsagePanel(snapshot: snapshot, selectedPeriod: $settings.cursorPeriod)
-            } else if let error = cursorStore.errorMessage {
-                EmptyErrorState(icon: "key.slash", title: localized("cursor.loadError"),
-                                message: error, retry: refreshActive)
-            } else {
-                LoadingState(title: localized("cursor.loading"),
-                             subtitle: localized("cursor.loadingHint"))
-            }
-        case .codex:
-            if let snapshot = codexStore.snapshot {
-                if let warning = codexStore.warningMessage {
+        if let provider = selectedProvider {
+            if provider.hasContent {
+                if let warning = provider.warningMessage {
                     ErrorBanner(text: warning, retry: refreshActive)
                 }
-                CodexUsagePanel(snapshot: snapshot, selectedPeriod: $settings.codexPeriod)
-            } else if let error = codexStore.errorMessage {
-                EmptyErrorState(icon: "exclamationmark.triangle", title: localized("codex.loadError"),
+                provider.makeContent()
+            } else if let error = provider.errorMessage {
+                EmptyErrorState(icon: provider.errorIcon, title: provider.errorTitle,
                                 message: error, retry: refreshActive)
             } else {
-                LoadingState(title: localized("codex.loading"),
-                             subtitle: localized("codex.loadingHint"))
+                LoadingState(title: provider.loadingTitle,
+                             subtitle: provider.loadingHint)
             }
         }
     }
 
     private var topBar: some View {
         HStack(spacing: 3) {
-            ForEach(SourceTab.allCases) { tab in
-                let selected = selectedTab == tab
-                Button { selectedTab = tab } label: {
+            ForEach(registry.providers.indices, id: \.self) { index in
+                let provider = registry.providers[index]
+                let selected = selectedProviderID == provider.id
+                Button { selectedProviderID = provider.id } label: {
                     HStack(spacing: 4) {
-                        tab.appIcon.accessibilityHidden(true)
-                        Text(tab.title).fontWeight(selected ? .semibold : .regular)
+                        ProviderIcons.appIcon(for: provider.descriptor)
+                            .accessibilityHidden(true)
+                        Text(provider.descriptor.title).fontWeight(selected ? .semibold : .regular)
                     }
                     .padding(.leading, 5)
                     .padding(.trailing, 10)
@@ -108,7 +94,7 @@ struct RootPopover: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
-                .keyboardShortcut(tab == .cursor ? "1" : "2")
+                .modifier(ProviderTabShortcut(index: index))
             }
             Spacer(minLength: 0)
             refreshButton
@@ -119,24 +105,26 @@ struct RootPopover: View {
     }
 
     private var footer: some View {
-        let cursor = selectedTab == .cursor
-        let date = cursor ? cursorStore.snapshot?.updatedAt : codexStore.snapshot?.updatedAt
-        let warning = cursor ? cursorStore.errorMessage : (codexStore.warningMessage ?? codexStore.errorMessage)
+        let provider = selectedProvider
+        let date = provider?.updatedAt
+        let warning = provider?.warningMessage
         return HStack(spacing: 6) {
             if let date {
                 Text(warning == nil ? localized("refresh.updated", Format.time(date)) : localized("refresh.failure"))
                     .monospacedDigit()
-                if !cursor, warning == nil, codexStore.snapshot?.limitsAreLive == false {
-                    Text(localized("refresh.local"))
+                if warning == nil, let note = provider?.statusNote {
+                    Text(note)
                 }
             } else {
-                Text(activeIsLoading ? localized("refresh.progress") : localized("unavailable"))
+                Text((provider?.isLoading ?? false) ? localized("refresh.progress") : localized("unavailable"))
             }
             Spacer()
-            Link(destination: selectedTab.dashboard) {
-                HStack(spacing: 4) {
-                    Text(cursor ? localized("menu.cursor") : localized("menu.codex"))
-                    Image(systemName: "arrow.up.right").font(.caption)
+            if let provider {
+                Link(destination: provider.descriptor.dashboard) {
+                    HStack(spacing: 4) {
+                        Text(provider.descriptor.dashboardTitle)
+                        Image(systemName: "arrow.up.right").font(.caption)
+                    }
                 }
             }
         }
@@ -148,17 +136,11 @@ struct RootPopover: View {
     }
 
     private var activeIsLoading: Bool {
-        switch selectedTab {
-        case .cursor: return cursorStore.isLoading
-        case .codex: return codexStore.isLoading
-        }
+        selectedProvider?.isLoading ?? false
     }
 
     private func refreshActive() {
-        switch selectedTab {
-        case .cursor: cursorStore.refresh()
-        case .codex: codexStore.refresh()
-        }
+        selectedProvider?.refresh()
     }
 
     @ViewBuilder
@@ -167,7 +149,7 @@ struct RootPopover: View {
             ProgressView()
                 .controlSize(.small)
                 .frame(width: 30, height: 30)
-        } else {
+        } else if let provider = selectedProvider {
             Button(action: refreshActive) {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 15, weight: .medium))
@@ -177,7 +159,7 @@ struct RootPopover: View {
             .buttonStyle(.plain)
             .keyboardShortcut("r")
             .accessibilityLabel(localized("refresh"))
-            .help(selectedTab == .cursor ? localized("refresh.cursor") : localized("refresh.codex"))
+            .help(provider.refreshHelp)
         }
     }
 
@@ -187,11 +169,11 @@ struct RootPopover: View {
                 .keyboardShortcut(",")
             Button(localized("menu.about")) { AppWindows.shared.showAbout() }
             Divider()
-            Button(localized("menu.cursor")) {
-                NSWorkspace.shared.open(SourceTab.cursor.dashboard)
-            }
-            Button(localized("menu.codex")) {
-                NSWorkspace.shared.open(SourceTab.codex.dashboard)
+            ForEach(registry.providers.indices, id: \.self) { index in
+                let provider = registry.providers[index]
+                Button(provider.descriptor.dashboardTitle) {
+                    NSWorkspace.shared.open(provider.descriptor.dashboard)
+                }
             }
             Divider()
             Button(localized("menu.quit")) {
@@ -207,5 +189,18 @@ struct RootPopover: View {
         .fixedSize()
         .help(localized("menu.settingsHelp"))
         .accessibilityLabel(localized("menu.settings"))
+    }
+}
+
+private struct ProviderTabShortcut: ViewModifier {
+    let index: Int
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if index < 9 {
+            content.keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
+        } else {
+            content
+        }
     }
 }

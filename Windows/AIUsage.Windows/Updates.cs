@@ -76,7 +76,8 @@ public partial class MainWindow
             await available.DownloadAsync(service, file, timeout.Token);
             if (disposed) return;
             var launch = new ProcessStartInfo(file, "/SILENT /NORESTART /RESTARTAPP=1") { UseShellExecute = false };
-            launch.Environment.Remove("CURSOR_USAGE_TOKEN");
+            foreach (var provider in registry.Providers)
+                foreach (var name in provider.EnvironmentSecrets) launch.Environment.Remove(name);
             using var setup = Process.Start(launch) ?? throw new IOException();
             Application.Current.Shutdown();
         }

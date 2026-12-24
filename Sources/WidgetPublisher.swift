@@ -12,23 +12,16 @@ final class WidgetPublisher {
 
     func start() {
         guard subscription == nil, let url = WidgetSnapshot.location else { return }
-        subscription = Publishers.CombineLatest3(CursorUsageStore.shared.$snapshot,
-                                                  CodexUsageStore.shared.$snapshot,
-                                                  AppSettings.shared.$language)
-            .debounce(for: .seconds(1), scheduler: RunLoop.main)
-            .sink { [weak self] cursor, codex, language in
-                func window(_ value: CodexRateWindow?) -> WidgetSnapshot.Limit? {
-                    guard let value, let observed = codex?.limitsObservedAt else { return nil }
-                    return .init(value.usedPercent, reset: value.resetsAt, observed: observed)
-                }
-                let data = WidgetSnapshot(
-                    language: language.rawValue,
-                    cursor: cursor.flatMap { .init($0.percent, reset: $0.resetAt, observed: $0.updatedAt) },
-                    fiveHours: window(codex?.rateLimits?.primary),
-                    week: window(codex?.rateLimits?.secondary)
-                )
-                self?.publish(data, to: url)
-            }
+        let registry = ProviderRegistry.shared
+        let settings = AppSettings.shared
+        subscription = Publishers.Merge(
+            registry.objectWillChange.map { _ in () },
+            settings.$language.map { _ in () }
+        )
+        .debounce(for: .seconds(1), scheduler: RunLoop.main)
+        .sink { [weak self] in
+            self?.publish(registry.widgetSnapshot(language: settings.language), to: url)
+        }
     }
 
     private func publish(_ snapshot: WidgetSnapshot, to url: URL) {
@@ -45,10 +38,7 @@ final class WidgetPublisher {
         }
         guard changed else { return }
         let delay = 300 - now.timeIntervalSince(lastReload)
-        // The two providers can finish their first refresh several seconds apart.
-        let firstReading = (old?.cursor == nil && snapshot.cursor != nil)
-            || (old?.fiveHours == nil && snapshot.fiveHours != nil)
-            || (old?.week == nil && snapshot.week != nil)
+        let firstReading = !(old?.hasReadings ?? false) && snapshot.hasReadings
         if delay <= 0 || firstReading || old?.language != snapshot.language {
             reload()
         } else if delayedReload == nil {

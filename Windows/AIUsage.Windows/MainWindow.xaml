@@ -91,10 +91,7 @@
                             <ComboBox x:Name="Period" DockPanel.Dock="Right" MinWidth="140" SelectionChanged="PeriodChanged"/>
                             <TextBlock x:Name="PeriodLabel" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="18"/>
                         </DockPanel>
-                        <UniformGrid x:Name="Providers" Columns="2">
-                            <local:ProviderCard x:Name="CursorCard" Margin="6,0" VerticalAlignment="Top"/>
-                            <local:ProviderCard x:Name="CodexCard" Margin="6,0" VerticalAlignment="Top"/>
-                        </UniformGrid>
+                        <UniformGrid x:Name="Providers" Columns="2"/>
                         <TextBlock x:Name="ControlsTitle" Style="{StaticResource SectionTitle}" Margin="6,12,6,10"/>
                         <UniformGrid x:Name="Shortcuts" Columns="2">
                             <ui:Button Click="OpenTaskbar" Padding="16,14" Margin="6,0,6,10" MinHeight="80" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
@@ -149,28 +146,8 @@
                                     <CheckBox x:Name="Pin" Click="OptionsChanged"/>
                                     <StackPanel x:Name="Placement" Margin="0,4,0,0">
                                         <DockPanel Margin="0,6,0,6">
-                                            <ComboBox x:Name="ProviderChoice" DockPanel.Dock="Right" MinWidth="157"
-                                                      SelectionChanged="OptionsChanged">
-                                                <ComboBoxItem>
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <Path Data="{StaticResource CursorIcon}" Width="16" Height="16" Stretch="Uniform" Fill="{DynamicResource TextFillColorPrimaryBrush}"/>
-                                                        <Path Data="{StaticResource CodexIcon}" Width="16" Height="16" Stretch="Uniform" Margin="6,0,8,0" Fill="{DynamicResource TextFillColorPrimaryBrush}"/>
-                                                        <TextBlock x:Name="BothLabel"/>
-                                                    </StackPanel>
-                                                </ComboBoxItem>
-                                                <ComboBoxItem>
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <Path Data="{StaticResource CursorIcon}" Width="16" Height="16" Stretch="Uniform" Margin="0,0,8,0" Fill="{DynamicResource TextFillColorPrimaryBrush}"/>
-                                                        <TextBlock Text="Cursor"/>
-                                                    </StackPanel>
-                                                </ComboBoxItem>
-                                                <ComboBoxItem>
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <Path Data="{StaticResource CodexIcon}" Width="16" Height="16" Stretch="Uniform" Margin="0,0,8,0" Fill="{DynamicResource TextFillColorPrimaryBrush}"/>
-                                                        <TextBlock Text="Codex"/>
-                                                    </StackPanel>
-                                                </ComboBoxItem>
-                                            </ComboBox>
+                                            <StackPanel x:Name="ProviderToggles" DockPanel.Dock="Right" MinWidth="157"
+                                                        VerticalAlignment="Center"/>
                                             <TextBlock x:Name="ProviderLabel" VerticalAlignment="Center"/>
                                         </DockPanel>
                                         <TextBlock x:Name="MeterDetail" Style="{StaticResource Muted}" Margin="0,2,0,6"/>
@@ -183,31 +160,7 @@
                             </Border>
                         </StackPanel>
                     </UniformGrid>
-                    <UniformGrid x:Name="Accounts" Columns="2" Visibility="Collapsed" VerticalAlignment="Top">
-                        <Border Style="{StaticResource Card}" Margin="6,8,6,4" x:Name="ConnectCard">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <Path Data="{StaticResource CursorIcon}" Width="18" Height="18" Stretch="Uniform" Fill="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,8,0"/>
-                                    <TextBlock Text="Cursor" FontWeight="SemiBold" FontSize="16"/>
-                                </StackPanel>
-                                <TextBlock x:Name="ConnectHelp" Margin="0,6,0,10" Style="{StaticResource Muted}"/>
-                                <PasswordBox x:Name="Token" MaxLength="16384"/>
-                                <CheckBox x:Name="Remember" Margin="0,6,0,0"/>
-                                <ui:Button x:Name="Connect" Margin="0,8,0,0" Click="ConnectClick"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Card}" Margin="6,8,6,4">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <Path Data="{StaticResource CodexIcon}" Width="18" Height="18" Stretch="Uniform" Fill="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,8,0"/>
-                                    <TextBlock Text="Codex" FontWeight="SemiBold" FontSize="16"/>
-                                </StackPanel>
-                                <TextBlock x:Name="CodexHelp" Margin="0,8,0,12" Style="{StaticResource Muted}"/>
-                                <TextBlock x:Name="CodexSource" TextWrapping="Wrap" FontWeight="SemiBold"/>
-                                <ui:Button x:Name="RetryCodex" Click="RefreshClick" Margin="0,14,0,0"/>
-                            </StackPanel>
-                        </Border>
-                    </UniformGrid>
+                    <UniformGrid x:Name="Accounts" Columns="2" Visibility="Collapsed" VerticalAlignment="Top"/>
                     <StackPanel x:Name="InfoPage" Visibility="Collapsed" Margin="6,8">
                         <Border Style="{StaticResource Card}" Padding="22">
                             <DockPanel>

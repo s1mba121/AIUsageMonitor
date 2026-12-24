@@ -7,11 +7,19 @@ struct UsageEntry: TimelineEntry {
 
     static func sample() -> UsageEntry {
         let now = Date()
+        let cursor = WidgetSnapshot.Limit(42, reset: now.addingTimeInterval(86400), observed: now)!
+        let primary = WidgetSnapshot.Limit(64, reset: now.addingTimeInterval(4800), observed: now)!
+        let weekly = WidgetSnapshot.Limit(32, reset: now.addingTimeInterval(172800), observed: now)!
         return UsageEntry(date: now, snapshot: WidgetSnapshot(
             language: AppLanguage.systemDefault.rawValue,
-            cursor: .init(42, reset: now.addingTimeInterval(86400), observed: now),
-            fiveHours: .init(64, reset: now.addingTimeInterval(4800), observed: now),
-            week: .init(32, reset: now.addingTimeInterval(172800), observed: now)
+            providers: [
+                .init(id: "cursor", title: "Cursor", icon: "cursor", symbol: "cursorarrow.rays",
+                      gauges: [.init(id: "quota", title: "Quota", limit: cursor)]),
+                .init(id: "codex", title: "Codex", icon: "codex",
+                      symbol: "chevron.left.forwardslash.chevron.right",
+                      gauges: [.init(id: "primary", title: "5 hours", limit: primary),
+                               .init(id: "secondary", title: "Week", limit: weekly)])
+            ]
         ))
     }
 }
