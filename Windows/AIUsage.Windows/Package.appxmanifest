@@ -15,7 +15,7 @@
     <DisplayName>AIUsage Monitor</DisplayName>
     <PublisherDisplayName>s1mba121</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <Description>Track Cursor and Codex usage from your Windows taskbar.</Description>
+    <Description>Track Cursor, Codex and Claude Code usage from your Windows taskbar.</Description>
   </Properties>
 
   <Dependencies>

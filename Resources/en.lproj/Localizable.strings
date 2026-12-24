@@ -8,6 +8,9 @@
 "menu.launch" = "Launch at Login";
 "menu.cursor" = "Cursor dashboard";
 "menu.codex" = "ChatGPT limits";
+"menu.claude" = "Claude dashboard";
+"menu.claudeHelp" = "Claude Code · 5 hours %@ · weekly %@";
+"menu.claudeRemaining" = "Claude Code remaining · 5 hours %@ · weekly %@";
 "menu.quit" = "Quit AI Usage";
 "menu.settings" = "Settings";
 "menu.settingsHelp" = "AI Usage settings";
@@ -18,6 +21,7 @@
 "refresh" = "Refresh";
 "refresh.cursor" = "Refresh Cursor";
 "refresh.codex" = "Refresh Codex";
+"refresh.claude" = "Refresh Claude Code";
 "refresh.progress" = "Refreshing…";
 "refresh.updated" = "Updated %@";
 "refresh.failure" = "Refresh failed";
@@ -32,6 +36,12 @@
 "limit.grok" = "Grok weekly pool";
 "limit.cursor" = "Cursor plan limit";
 "limit.week" = "Weekly";
+"limit.spend" = "Spend limit";
+"limit.spendDaily" = "Daily spend";
+"limit.spendWeekly" = "Weekly spend";
+"limit.spendMonthly" = "Monthly spend";
+"limit.spendAmount" = "%@ of %@";
+"limit.spendUsed" = "%@ spent";
 "reset.soon" = "Resets in under a minute";
 "reset.days" = "Resets in %@d %@h";
 "reset.hours" = "Resets in %@h %@m";
@@ -42,6 +52,7 @@
 "period.month" = "30 days";
 "period.cursor" = "Cursor period";
 "period.codex" = "Codex period";
+"period.claude" = "Claude period";
 "period.showMonth" = "Show 30 days · %@";
 "tokens" = "Tokens";
 "tokens.input" = "Input";
@@ -51,6 +62,8 @@
 "tokens.reasoningHelp" = "Included in output tokens · %@";
 "tokens.cost" = "Est. cost %@";
 "tokens.costHelp" = "Cursor’s estimate based on model rates";
+"tokens.cacheWrite" = "Cache written %@";
+"tokens.cacheWriteHelp" = "Included in input tokens · %@";
 "requests.one" = "%@ request";
 "requests.few" = "%@ requests";
 "requests.many" = "%@ requests";
@@ -102,6 +115,22 @@
 "codex.timeout" = "codex app-server timed out";
 "codex.exited" = "codex app-server exited";
 "codex.apiError" = "Codex API error";
+"claude.loadError" = "Couldn’t load Claude Code usage";
+"claude.loading" = "Loading Claude Code usage…";
+"claude.loadingHint" = "Reading local Claude Code transcripts and cached limits.";
+"claude.limitsHint" = "Install the status line bridge below to show 5-hour and weekly limits.";
+"claude.noSessions" = "No Claude Code transcripts found yet. Send a request in Claude Code.";
+"claude.statuslineTitle" = "Claude Code limits";
+"claude.statuslineDetail" = "Copies local rate limits without OAuth access. Existing status lines keep working.";
+"claude.statuslineEnable" = "Enable";
+"claude.statuslineDisable" = "Disable";
+"claude.statuslineInstalled" = "Status line bridge is on";
+"claude.statuslineNotInstalled" = "Status line bridge is off";
+"claude.statuslineCaptured" = "Captured %@";
+"claude.statuslineChain" = "Your previous status line command is kept and chained.";
+"claude.settingsInvalid" = "~/.claude/settings.json isn’t valid JSON. Fix it and retry.";
+"claude.statuslineUnsupported" = "settings.json uses a statusLine format that can’t be updated automatically.";
+"claude.setupFailed" = "Couldn’t update Claude Code status line settings.";
 
 "installer.title" = "AI Usage is installed";
 "installer.detail" = "Look for AI Usage in the menu bar. You can eject the installer or eject it and move this file to the Trash:\n\n%@";
@@ -129,7 +158,7 @@
 "about.version" = "Version %@ (Build %@)";
 "about.github" = "View on GitHub";
 
-"widget.description" = "Track Cursor and Codex limits and see when they reset.";
+"widget.description" = "Track Cursor, Codex and Claude Code limits and see when they reset.";
 "widget.five" = "5h";
 "widget.week" = "7d";
 "widget.reset" = "Resets";
