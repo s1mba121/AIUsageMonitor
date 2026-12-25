@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Windows.Input;
 using System.Windows.Interop;
 using Windows.Win32;
@@ -9,7 +10,6 @@ namespace AIUsage.Desktop;
 
 internal sealed record FlyoutRow(string Name, string Value, double? Used, string Reset);
 
-// Small panel above the taskbar meter, in the manner of a Windows 11 flyout.
 internal sealed class Flyout : Window
 {
     public Flyout(IEnumerable<FlyoutRow> rows, string openText, Action open)
@@ -58,7 +58,6 @@ internal sealed class Flyout : Window
         return block;
     }
 
-    // Opens centred above the pointer, kept inside the work area. Coordinates are physical pixels.
     public void ShowAtPointer()
     {
         var pointer = Forms.Cursor.Position;
@@ -66,7 +65,6 @@ internal sealed class Flyout : Window
         Show();
         UpdateLayout();
         var handle = new HWND(new WindowInteropHelper(this).Handle);
-        // Twice: moving to a monitor with another scale changes the window size.
         for (int pass = 0; pass < 2; pass++)
         {
             if (!PInvoke.GetWindowRect(handle, out var rect)) break;
