@@ -167,3 +167,6 @@
 "menu.remaining" = "%@ · %@ remaining";
 "menu.codexRemaining" = "Codex remaining · 5 hours %@ · weekly %@";
 "about.licenses" = "Open source licenses";
+"claude.readFolder" = "Cannot access the Claude Code sessions folder. Check its permissions.";
+"claude.readFiles" = "Some Claude Code logs could not be read (errors: %@). Data may be incomplete.";
+"claude.readStatusline" = "The Claude Code limits cache is damaged or unreadable.";
