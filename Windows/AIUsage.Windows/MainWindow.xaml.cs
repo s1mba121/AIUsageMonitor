@@ -18,7 +18,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
     private readonly DispatcherTimer refreshTimer = new();
     private readonly DispatcherTimer layoutTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
     private readonly HttpClient http = new(new HttpClientHandler { AllowAutoRedirect = false })
-        { Timeout = TimeSpan.FromSeconds(10) };
+    { Timeout = TimeSpan.FromSeconds(10) };
     private readonly CancellationTokenSource lifetime = new();
     private readonly ProviderRegistry registry;
     private readonly Dictionary<string, ProviderCard> providerCards = new();
@@ -160,6 +160,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         Overview.Visibility = page == HomeTab ? Visibility.Visible : Visibility.Collapsed;
         Accounts.Visibility = page == AccountsTab ? Visibility.Visible : Visibility.Collapsed;
         Preferences.Visibility = page == SettingsTab ? Visibility.Visible : Visibility.Collapsed;
+        TaskbarPage.Visibility = page == TaskbarTab ? Visibility.Visible : Visibility.Collapsed;
         InfoPage.Visibility = page == AboutTab ? Visibility.Visible : Visibility.Collapsed;
         Heading.Text = (string)page.Content;
         if (page != AccountsTab)
@@ -178,16 +179,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         if (ActualWidth < 610 && Rail.Width > 56) Rail.Width = 56;
         ExpandMenu.IsEnabled = ActualWidth >= 610;
         int columns = e.NewSize.Width >= 724 ? 2 : 1;
-        Providers.Columns = Shortcuts.Columns = Preferences.Columns = Accounts.Columns = columns;
+        Providers.Columns = Shortcuts.Columns = Accounts.Columns = columns;
     }
 
     private void OpenAccounts(object sender, RoutedEventArgs e) => SelectPage(AccountsTab);
 
-    private void OpenTaskbar(object sender, RoutedEventArgs e)
-    {
-        SelectPage(SettingsTab);
-        Dispatcher.InvokeAsync(() => Pin.BringIntoView(), DispatcherPriority.Loaded);
-    }
+    private void OpenTaskbar(object sender, RoutedEventArgs e) => SelectPage(TaskbarTab);
+
+    private void OpenSettings(object sender, RoutedEventArgs e) => SelectPage(SettingsTab);
+
+    internal void ThemeChanged() => Render();
 
     private void Localize()
     {
@@ -206,9 +207,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         Period.ItemsSource = new[] { T("Last 7 days", "За 7 дней"), T("Last 30 days", "За 30 дней") };
         Period.SelectedIndex = options.Days == 7 ? 0 : 1;
         LocalizeUpdate();
-        GeneralTitle.Text = T("General", "Основные");
-        TaskbarTitle.Text = T("Taskbar", "Панель задач");
-        Startup.Content = T("Start minimized at sign-in", "Запускать в трее при входе в Windows");
+        TaskbarTab.Content = T("Taskbar", "Панель задач");
+        SettingsSummary.Text = T("Language, startup, notifications", "Язык, автозапуск, уведомления");
+        IntervalHint.Text = T("How often usage is checked", "Как часто проверяется расход");
+        PinHint.Text = T("A compact meter next to your apps", "Компактный индикатор рядом с приложениями");
+        ProviderHint.Text = T("What the meter shows", "Что показывает индикатор");
+        RemainingHint.Text = T("Available share instead of used", "Доступная доля вместо израсходованной");
+        AlertsHint.Text = T("Windows notifications near the limit", "Уведомления Windows при приближении к лимиту");
+        StartupLabel.Text = T("Start minimized at sign-in", "Запускать в трее при входе в Windows");
         Startup.Visibility = demo ? Visibility.Collapsed : Visibility.Visible;
         if (demo)
         {
@@ -235,20 +241,23 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         Interval.ItemsSource = new[] { T("30 seconds", "30 секунд"), T("1 minute", "1 минуту"), T("5 minutes", "5 минут") };
         Interval.SelectedIndex = options.Seconds switch { 30 => 0, 60 => 1, _ => 2 };
         refreshTimer.Interval = TimeSpan.FromSeconds(options.Seconds);
-        Pin.Content = T("Show on the taskbar", "Показывать на панели задач");
+        PinLabel.Text = T("Show on the taskbar", "Показывать на панели задач");
         Pin.IsChecked = options.Pin;
         Placement.Visibility = options.Pin ? Visibility.Visible : Visibility.Collapsed;
         ProviderLabel.Text = T("Services", "Сервисы");
         UpdateProviderToggles();
-        Remaining.Content = T("Show remaining quota", "Показывать остаток лимита");
+        RemainingLabel.Text = T("Show remaining quota", "Показывать остаток лимита");
         Remaining.IsChecked = options.Remaining;
-        Manual.Content = T("Choose position manually", "Выбрать положение вручную");
+        ManualLabel.Text = T("Choose position manually", "Выбрать положение вручную");
         Manual.IsChecked = options.Position.HasValue;
         BarPosition.Visibility = options.Position.HasValue ? Visibility.Visible : Visibility.Collapsed;
         BarPosition.Value = options.Position ?? 0;
         System.Windows.Automation.AutomationProperties.SetName(BarPosition, T("Taskbar position", "Положение на панели задач"));
-        Alerts.Content = T("Notify at 80%, 90% and 100%", "Уведомлять при 80%, 90% и 100%");
+        AlertsLabel.Text = T("Notify at 80%, 90% and 100%", "Уведомлять при 80%, 90% и 100%");
         Alerts.IsChecked = options.Alerts;
+        foreach (var (control, label) in new (FrameworkElement, TextBlock)[] { (Startup, StartupLabel), (Pin, PinLabel),
+            (Remaining, RemainingLabel), (Manual, ManualLabel), (Alerts, AlertsLabel) })
+            System.Windows.Automation.AutomationProperties.SetName(control, label.Text);
         UpdateAccountViews();
         VersionText.Text = "v" + typeof(App).Assembly.GetName().Version?.ToString(3);
         LicenseTitle.Text = T("Open source licenses", "Лицензии открытого ПО");
@@ -268,7 +277,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         menu.Items[0].Text = Title;
         menu.Items[1].Text = T("Settings", "Настройки");
         menu.Items[3].Text = T("Quit", "Выйти");
-        Heading.Text = (string)new[] { HomeTab, AccountsTab, SettingsTab, AboutTab }
+        Heading.Text = (string)new[] { HomeTab, AccountsTab, TaskbarTab, SettingsTab, AboutTab }
             .First(tab => tab.IsChecked == true).Content;
         ready = true;
     }
@@ -393,7 +402,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         AppMark.VerifyEdges();
         SelectPage(SettingsTab);
         UpdateLayout();
-        if (!Preferences.IsVisible || ProviderToggles.Children.Count != registry.Providers.Count)
+        if (!Preferences.IsVisible) throw new InvalidOperationException("Settings");
+        SelectPage(TaskbarTab);
+        UpdateLayout();
+        if (!TaskbarPage.IsVisible || ProviderToggles.Children.Count != registry.Providers.Count)
             throw new InvalidOperationException("Settings");
         if (registry.Providers.Any(provider => !providerToggles.TryGetValue(provider.Id, out var toggle) ||
             toggle.IsChecked != options.ShowsProvider(provider.Id)))
@@ -601,8 +613,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
                 {
                     row.Content = new TextBox
                     {
-                        Text = File.ReadAllText(path), IsReadOnly = true, TextWrapping = TextWrapping.Wrap,
-                        MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+                        Text = File.ReadAllText(path),
+                        IsReadOnly = true,
+                        TextWrapping = TextWrapping.Wrap,
+                        MaxHeight = 220,
+                        VerticalScrollBarVisibility = ScrollBarVisibility.Auto
                     };
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

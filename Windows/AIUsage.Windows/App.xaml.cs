@@ -39,9 +39,7 @@ public partial class App : Application
                 return;
             }
         }
-        var light = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
-            "AppsUseLightTheme", 1);
-        ApplicationThemeManager.Apply(light is 0 ? ApplicationTheme.Dark : ApplicationTheme.Light);
+        ApplyTheme();
         main = new MainWindow(demo, smoke);
         MainWindow = main;
         if (activate != null)
@@ -50,6 +48,7 @@ public partial class App : Application
         if (fromBuild) main.ShowAbout();
         if (!background) main.Show();
         main.StartMonitoring();
+        SystemEvents.UserPreferenceChanged += PreferenceChanged;
         if (smoke)
         {
             main.UpdateLayout();
@@ -59,8 +58,26 @@ public partial class App : Application
         }
     }
 
+    private static void ApplyTheme()
+    {
+        var light = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+            "AppsUseLightTheme", 1);
+        ApplicationThemeManager.Apply(light is 0 ? ApplicationTheme.Dark : ApplicationTheme.Light);
+    }
+
+    private void PreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category != UserPreferenceCategory.General) return;
+        Dispatcher.InvokeAsync(() =>
+        {
+            ApplyTheme();
+            main?.ThemeChanged();
+        });
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        SystemEvents.UserPreferenceChanged -= PreferenceChanged;
         main?.Dispose();
         listener?.Unregister(null);
         activate?.Dispose();
