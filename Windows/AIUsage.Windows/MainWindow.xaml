@@ -180,22 +180,6 @@
                         VerticalAlignment="Center"
                         Style="{StaticResource Muted}"/>
             </DockPanel>
-            <Border x:Name="UpdateBanner"
-                    DockPanel.Dock="Top"
-                    Visibility="Collapsed"
-                    Style="{StaticResource Card}"
-                    Margin="24,0,24,12">
-                <DockPanel>
-                    <ui:Button DockPanel.Dock="Right"
-                            x:Name="InstallUpdate"
-                            Appearance="Primary"
-                            Click="InstallClick"
-                            Margin="8,0,0,0"/>
-                    <TextBlock x:Name="UpdateLabel"
-                            TextWrapping="Wrap"
-                            VerticalAlignment="Center"/>
-                </DockPanel>
-            </Border>
             <ScrollViewer x:Name="PageScroll"
                     VerticalScrollBarVisibility="Auto"
                     HorizontalScrollBarVisibility="Disabled">
@@ -210,12 +194,33 @@
                                 <Border Width="194"
                                         Height="94"
                                         CornerRadius="6"
-                                        Margin="0,0,16,0">
+                                        Margin="0,0,16,0"
+                                        RenderOptions.BitmapScalingMode="HighQuality">
                                     <Border.Background>
-                                        <ImageBrush ImageSource="pack://application:,,,/Overview.png"
+                                        <ImageBrush ImageSource="pack://application:,,,/Assets/banner.png"
                                                 Stretch="UniformToFill"/>
                                     </Border.Background>
                                 </Border>
+                                <StackPanel DockPanel.Dock="Right"
+                                        VerticalAlignment="Center"
+                                        MaxWidth="240"
+                                        Margin="16,0,0,0">
+                                    <ui:Button x:Name="CheckUpdate"
+                                            Icon="{ui:SymbolIcon ArrowSync24}"
+                                            HorizontalAlignment="Right"
+                                            Click="CheckClick"/>
+                                    <ui:Button x:Name="InstallUpdate"
+                                            Icon="{ui:SymbolIcon ArrowDownload24}"
+                                            Appearance="Primary"
+                                            HorizontalAlignment="Right"
+                                            Click="InstallClick"
+                                            Visibility="Collapsed"/>
+                                    <TextBlock x:Name="UpdateLabel"
+                                            Style="{StaticResource Muted}"
+                                            TextWrapping="Wrap"
+                                            TextAlignment="Right"
+                                            Margin="0,6,0,0"/>
+                                </StackPanel>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="AI Usage"
                                             FontWeight="SemiBold"

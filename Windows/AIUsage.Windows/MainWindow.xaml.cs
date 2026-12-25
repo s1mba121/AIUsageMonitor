@@ -408,8 +408,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
                     var limit = meter.Provider.MeterLimit(meter.Kind, now);
                     var text = TaskbarReadout.Percent(limit, meter.Kind == "quota" ? "F1" : "F0",
                         options.Russian, options.Remaining);
-                    var mark = meter.Kind == "week" ? T("wk ", "нед ") : meter.Kind == "spend" ? T("spend ", "расх ") : "";
-                    return (Text: mark + text, Hint: meter.Name + " " + text, limit?.Used);
+                    return (Text: text, Hint: meter.Name + " " + text, limit?.Used);
                 }).ToArray();
                 return new TaskbarEntry(group.Key.Id, string.Join(" · ", values.Select(x => x.Text)),
                     string.Join(" / ", values.Select(x => x.Hint)), values.Max(x => x.Used));
@@ -695,13 +694,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         var entries = SlotEntries(now);
         var readout = TaskbarReadout.Create(entries, options.Russian, options.Remaining);
         tray.Text = (demo ? "Demo · " : "") + readout.Tooltip;
-        var peak = readout.Peak;
-        TaskbarItemInfo ??= new TaskbarItemInfo();
-        TaskbarItemInfo.Description = readout.Tooltip;
-        TaskbarItemInfo.ProgressState = !options.Pin || peak == null ? TaskbarItemProgressState.None
-            : peak >= 100 ? TaskbarItemProgressState.Error
-            : peak >= 80 ? TaskbarItemProgressState.Paused : TaskbarItemProgressState.Normal;
-        TaskbarItemInfo.ProgressValue = Math.Min(1, (peak ?? 0) / 100);
         dock.Render(readout);
         foreach (var provider in registry.Providers)
         {
