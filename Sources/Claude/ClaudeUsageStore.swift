@@ -7,6 +7,7 @@ final class ClaudeUsageStore: ObservableObject {
 
     @Published private(set) var snapshot: ClaudeSnapshot?
     @Published private(set) var isLoading = false
+    @Published private var readIssue: ClaudeReadIssue?
     @Published var refreshInterval: TimeInterval = 30 {
         didSet {
             if oldValue != refreshInterval, started {
@@ -44,8 +45,8 @@ final class ClaudeUsageStore: ObservableObject {
         self.statusline.onChange = { [weak self] in self?.refresh() }
     }
 
-    var errorMessage: String? { nil }
-    var warningMessage: String? { nil }
+    var errorMessage: String? { snapshot == nil ? readIssue?.message : nil }
+    var warningMessage: String? { snapshot == nil ? nil : readIssue?.message }
 
     func start() {
         guard !started else { return }
@@ -64,9 +65,11 @@ final class ClaudeUsageStore: ObservableObject {
             guard let self else { return }
             let local = await self.reader.read()
             let now = Date()
-            self.snapshot = self.buildSnapshot(local: local, now: now)
+            self.readIssue = local.issue
             self.statusline.refreshState()
-            if self.snapshot != nil {
+            // Nothing readable: keep the previous snapshot instead of showing zeros.
+            if local.issue == nil || !local.records.isEmpty || local.statusline != nil {
+                self.snapshot = self.buildSnapshot(local: local, now: now)
                 UsageAlerts.shared.evaluate(self.alertLimits)
             }
             self.isLoading = false

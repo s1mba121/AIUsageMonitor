@@ -10,7 +10,6 @@ final class MenuBarController: NSObject {
     private var cancellables = Set<AnyCancellable>()
     private var popover: NSPopover?
     private var activeProviderID: String?
-    private var sizeCancellable: AnyCancellable?
 
     init(settings: AppSettings, registry: ProviderRegistry) {
         self.settings = settings
@@ -74,23 +73,22 @@ final class MenuBarController: NSObject {
             return
         }
         popover?.close()
-        let root = RootPopover(initialProviderID: provider.id, settings: settings, registry: registry)
-        let host = NSHostingController(rootView: root)
-        host.sizingOptions = [.preferredContentSize]
         let next = NSPopover()
         next.behavior = .transient
         next.animates = true
+        next.contentSize = NSSize(width: 360, height: 420)
+        let root = RootPopover(initialProviderID: provider.id, settings: settings, registry: registry) { [weak next] height in
+            // Deferred so AppKit is not resized in the middle of a SwiftUI layout pass.
+            DispatchQueue.main.async {
+                next?.contentSize = NSSize(width: 360, height: min(700, height))
+            }
+        }
+        let host = NSHostingController(rootView: root)
+        // The popover size is set only by the callback above.
+        host.sizingOptions = []
         next.contentViewController = host
-        let height = host.preferredContentSize.height > 0 ? host.preferredContentSize.height : 420
-        next.contentSize = NSSize(width: 360, height: min(700, height))
         popover = next
         activeProviderID = id
-        sizeCancellable = host.publisher(for: \.preferredContentSize)
-            .receive(on: RunLoop.main)
-            .sink { [weak next] size in
-                guard size.height > 0 else { return }
-                next?.contentSize = NSSize(width: 360, height: min(700, size.height))
-            }
         next.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
     }
 }

@@ -141,7 +141,7 @@ final class PreviewClaudeProvider: UsageProvider, ObservableObject {
     }
 
     var descriptor: ProviderDescriptor {
-        ProviderDescriptor(id: "claude", title: "Claude Code",
+        ProviderDescriptor(id: "claude", title: "Claude",
                            dashboard: URL(string: "https://claude.ai/settings/usage")!,
                            dashboardTitle: localized("menu.claude"), iconName: "claude",
                            systemSymbol: "sparkles", appName: nil, colorIconName: "claude-color")

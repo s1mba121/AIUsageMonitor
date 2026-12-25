@@ -5,7 +5,23 @@ struct ClaudeLocalData {
     let statusline: ClaudeStatuslineCache?
     let email: String
 
+    var issue: ClaudeReadIssue? = nil
+
     static let empty = ClaudeLocalData(records: [], statusline: nil, email: "")
+}
+
+enum ClaudeReadIssue: Equatable {
+    case folder
+    case files(Int)
+    case statusline
+
+    var message: String {
+        switch self {
+        case .folder: return localized("claude.readFolder")
+        case .files(let count): return localized("claude.readFiles", String(count))
+        case .statusline: return localized("claude.readStatusline")
+        }
+    }
 }
 
 // Retain incomplete lines until the next read of an append-only transcript.
@@ -17,6 +33,8 @@ actor ClaudeSessionReader {
         var lineIndex = 0
         var records: [String: ClaudeUsageRecord] = [:]
     }
+
+    private static let chunkSize = 1 << 20
 
     private let configDirectory: URL
     private let homeDirectory: URL
@@ -52,11 +70,26 @@ actor ClaudeSessionReader {
         let projects = configDirectory.appendingPathComponent("projects", isDirectory: true)
         var fileURLs: [String: URL] = [:]
 
-        if fileManager.fileExists(atPath: projects.path),
+        var failed = 0
+        var folderFailed = false
+
+        do {
+            _ = try fileManager.contentsOfDirectory(atPath: projects.path)
+        } catch CocoaError.fileReadNoSuchFile {
+            // Claude Code has not created any sessions yet.
+        } catch {
+            folderFailed = true
+        }
+
+        if !folderFailed,
            let enumerator = fileManager.enumerator(
                at: projects,
                includingPropertiesForKeys: [.isRegularFileKey],
-               options: []
+               options: [],
+               errorHandler: { url, _ in
+                   if url.path != projects.path { failed += 1 }
+                   return true
+               }
            ) {
             for case let url as URL in enumerator {
                 guard url.pathExtension.lowercased() == "jsonl" else { continue }
@@ -66,14 +99,20 @@ actor ClaudeSessionReader {
             }
         }
 
-        for key in files.keys where fileURLs[key] == nil {
-            files.removeValue(forKey: key)
+        // Keep what was already read if the folder is temporarily unreadable.
+        if !folderFailed {
+            for key in files.keys where fileURLs[key] == nil {
+                files.removeValue(forKey: key)
+            }
         }
 
         for (path, url) in fileURLs {
             guard let attrs = try? fileManager.attributesOfItem(atPath: path),
                   let inode = (attrs[.systemFileNumber] as? NSNumber)?.uint64Value,
-                  let size = (attrs[.size] as? NSNumber)?.uint64Value else { continue }
+                  let size = (attrs[.size] as? NSNumber)?.uint64Value else {
+                failed += 1
+                continue
+            }
 
             var state = files[path] ?? FileState(inode: inode)
             if state.inode != inode || size < state.offset {
@@ -81,17 +120,11 @@ actor ClaudeSessionReader {
             }
 
             if size > state.offset {
-                if let handle = try? FileHandle(forReadingFrom: url) {
-                    do {
-                        try handle.seek(toOffset: state.offset)
-                        if let chunk = try handle.readToEnd(), !chunk.isEmpty {
-                            state.offset += UInt64(chunk.count)
-                            process(chunk: chunk, path: path, into: &state)
-                        }
-                    } catch {
-                        // Keep the offset unchanged so the next refresh retries this chunk.
-                    }
-                    try? handle.close()
+                do {
+                    try readNewData(from: url, into: &state)
+                } catch {
+                    // The offset covers only processed chunks, so the next refresh resumes there.
+                    failed += 1
                 }
             }
             files[path] = state
@@ -113,19 +146,53 @@ actor ClaudeSessionReader {
         }
 
         let cacheURL = configDirectory.appendingPathComponent("aiusage-statusline.json")
+        let statusline = ClaudeStatuslineCache.read(from: cacheURL)
+        let issue: ClaudeReadIssue?
+        if folderFailed {
+            issue = .folder
+        } else if failed > 0 {
+            issue = .files(failed)
+        } else if statusline == nil, fileManager.fileExists(atPath: cacheURL.path) {
+            issue = .statusline
+        } else {
+            issue = nil
+        }
         return ClaudeLocalData(
             records: records,
-            statusline: ClaudeStatuslineCache.read(from: cacheURL),
-            email: Self.readEmail(home: homeDirectory, config: configDirectory)
+            statusline: statusline,
+            email: Self.readEmail(home: homeDirectory, config: configDirectory),
+            issue: issue
         )
+    }
+
+    // Reads in fixed-size chunks so that large transcripts never sit in memory as a whole.
+    private func readNewData(from url: URL, into state: inout FileState) throws {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        try handle.seek(toOffset: state.offset)
+        var more = true
+        while more {
+            // The actor's thread does not drain Foundation temporaries by itself.
+            try autoreleasepool {
+                guard let chunk = try handle.read(upToCount: Self.chunkSize), !chunk.isEmpty else {
+                    more = false
+                    return
+                }
+                state.offset += UInt64(chunk.count)
+                process(chunk: chunk, path: url.path, into: &state)
+            }
+        }
     }
 
     private func process(chunk: Data, path: String, into state: inout FileState) {
         var buffer = state.pending
+        state.pending = Data()
+        let scanned = buffer.count
         buffer.append(chunk)
 
         var lineStart = buffer.startIndex
-        var searchStart = buffer.startIndex
+        // The pending part is already known to have no newline.
+        var searchStart = buffer.index(buffer.startIndex, offsetBy: scanned)
         while let newline = buffer[searchStart...].firstIndex(of: 0x0A) {
             state.lineIndex += 1
             if newline > lineStart {

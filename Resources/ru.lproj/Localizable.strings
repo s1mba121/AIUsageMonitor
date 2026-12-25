@@ -167,3 +167,6 @@
 "menu.remaining" = "%@ · осталось %@";
 "menu.codexRemaining" = "Осталось в Codex · 5 часов %@ · неделя %@";
 "about.licenses" = "Лицензии открытого ПО";
+"claude.readFolder" = "Нет доступа к папке с диалогами Claude Code. Проверьте права на неё.";
+"claude.readFiles" = "Не удалось прочитать часть логов Claude Code (ошибок: %@). Данные могут быть неполными.";
+"claude.readStatusline" = "Кэш лимитов Claude Code повреждён или недоступен.";
