@@ -104,8 +104,8 @@
                 Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}">
             <ui:TitleBar.Icon>
                 <ui:ImageIcon Source="AIUsage.ico"
-                        Width="22"
-                        Height="22"
+                        Width="17"
+                        Height="17"
                         RenderOptions.BitmapScalingMode="HighQuality"/>
             </ui:TitleBar.Icon>
         </ui:TitleBar>
@@ -329,11 +329,16 @@
                                 </DockPanel>
                             </ui:Button>
                         </UniformGrid>
-                        <ui:Button x:Name="Coffee"
-                                Click="CoffeeClick"
-                                HorizontalAlignment="Left"
-                                Margin="6,6,6,12"
-                                Padding="14,8"/>
+                        <StackPanel Orientation="Horizontal"
+                                Margin="6,6,6,12">
+                            <ui:Button x:Name="Coffee"
+                                    Click="CoffeeClick"
+                                    Padding="14,8"/>
+                            <ui:Button x:Name="ReportBug"
+                                    Click="ReportClick"
+                                    Padding="14,8"
+                                    Margin="8,0,0,0"/>
+                        </StackPanel>
                         <DockPanel Margin="6,0,6,8">
                             <ui:Button x:Name="Star"
                                     DockPanel.Dock="Right"

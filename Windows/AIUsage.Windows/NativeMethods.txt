@@ -11,3 +11,4 @@ GetWindowLong
 SetWindowLong
 SetLayeredWindowAttributes
 WindowFromPoint
+SetForegroundWindow

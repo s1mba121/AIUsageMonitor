@@ -10,6 +10,7 @@ namespace AIUsage.Desktop;
 
 internal sealed record FlyoutRow(string Name, string Value, double? Used, string Reset);
 
+// Small panel above the taskbar meter, in the manner of a Windows 11 flyout.
 internal sealed class Flyout : Window
 {
     public Flyout(IEnumerable<FlyoutRow> rows, string openText, Action open)
@@ -48,6 +49,19 @@ internal sealed class Flyout : Window
         frame.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
         Content = frame;
 
+        // Rises a little and fades in, like the Windows 11 flyouts.
+        var shift = new TranslateTransform(0, 16);
+        frame.RenderTransform = shift;
+        frame.Opacity = 0;
+        var time = TimeSpan.FromMilliseconds(200);
+        var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+        ContentRendered += (_, _) =>
+        {
+            frame.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1, time));
+            shift.BeginAnimation(TranslateTransform.YProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(0, time) { EasingFunction = ease });
+        };
+
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
     }
 
@@ -58,6 +72,7 @@ internal sealed class Flyout : Window
         return block;
     }
 
+    // Opens centred above the pointer, kept inside the work area. Coordinates are physical pixels.
     public void ShowAtPointer()
     {
         var pointer = Forms.Cursor.Position;
@@ -65,6 +80,7 @@ internal sealed class Flyout : Window
         Show();
         UpdateLayout();
         var handle = new HWND(new WindowInteropHelper(this).Handle);
+        // Twice: moving to a monitor with another scale changes the window size.
         for (int pass = 0; pass < 2; pass++)
         {
             if (!PInvoke.GetWindowRect(handle, out var rect)) break;

@@ -12,7 +12,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
 {
     private readonly bool demo;
     private readonly Forms.NotifyIcon tray;
-    private readonly Forms.ContextMenuStrip menu = new();
+    private readonly ContextMenu menu = new();
     private readonly System.Drawing.Icon icon;
     private readonly TaskbarWidget dock;
     private readonly DispatcherTimer refreshTimer = new();
@@ -52,12 +52,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         using var resource = Application.GetResourceStream(new Uri("AIUsage.ico", UriKind.Relative))!.Stream;
         using var loaded = new System.Drawing.Icon(resource, 32, 32);
         icon = (System.Drawing.Icon)loaded.Clone();
-        menu.Items.Add("AI Usage", null, (_, _) => Reveal());
-        menu.Items.Add("", null, (_, _) => { Reveal(); SelectPage(SettingsTab); });
-        menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("", null, (_, _) => Application.Current.Shutdown());
-        tray = new Forms.NotifyIcon { Icon = icon, Text = "AI Usage", ContextMenuStrip = menu, Visible = !smoke };
+        foreach (var action in new Action[] { Reveal, OpenRepository, ReportProblem })
+        {
+            var item = new MenuItem();
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+        }
+        menu.Items.Add(new Separator());
+        var quit = new MenuItem();
+        quit.Click += (_, _) => Application.Current.Shutdown();
+        menu.Items.Add(quit);
+        tray = new Forms.NotifyIcon { Icon = icon, Text = "AI Usage", Visible = !smoke };
         tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) Reveal(); };
+        tray.MouseUp += (_, e) => { if (e.Button == Forms.MouseButtons.Right) ShowTrayMenu(); };
         tray.BalloonTipClicked += (_, _) => Reveal();
         refreshTimer.Tick += async (_, _) => await RefreshAsync();
         layoutTimer.Tick += (_, _) => { PositionMeter(); if (DateTimeOffset.Now >= nextExpiry) Render(); };
@@ -311,9 +318,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         foreach (var (box, label) in new[] { (LanguageChoice, LanguageLabel), (Interval, IntervalLabel), (Period, PeriodLabel) })
             System.Windows.Automation.AutomationProperties.SetName(box, label.Text);
         Quit.Content = T("Quit", "Выйти");
-        menu.Items[0].Text = Title;
-        menu.Items[1].Text = T("System", "Система");
-        menu.Items[3].Text = T("Quit", "Выйти");
+        var labels = new[] { T("Settings", "Настройки"), T("Repository", "Репозиторий"),
+            T("Report a problem", "Сообщить об ошибке"), T("Quit AI Usage", "Закрыть AI Usage") };
+        var entries = menu.Items.OfType<MenuItem>().ToArray();
+        for (int index = 0; index < entries.Length; index++) entries[index].Header = labels[index];
+        ReportBug.Content = T("Report a problem", "Сообщить об ошибке");
         Heading.Text = (string)new[] { HomeTab, UsageTab, AccountsTab, TaskbarTab, SettingsTab, AboutTab }
             .First(tab => tab.IsChecked == true).Content;
         ready = true;
@@ -768,6 +777,21 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         OpenUrl("https://github.com/s1mba121/AIUsageMonitor", "GitHub");
     }
 
+    private void ShowTrayMenu()
+    {
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+        menu.IsOpen = true;
+        // A tray menu closes on an outside click only when it owns the foreground.
+        if (PresentationSource.FromVisual(menu) is System.Windows.Interop.HwndSource source)
+            Windows.Win32.PInvoke.SetForegroundWindow(new Windows.Win32.Foundation.HWND(source.Handle));
+    }
+
+    private void OpenRepository() => OpenUrl("https://github.com/s1mba121/AIUsageMonitor", "GitHub");
+
+    private void ReportProblem() => OpenUrl("https://github.com/s1mba121/AIUsageMonitor/issues/new", "GitHub");
+
+    private void ReportClick(object sender, RoutedEventArgs e) => ReportProblem();
+
     private void CoffeeClick(object sender, RoutedEventArgs e) => OpenUrl("https://ko-fi.com/H0H62CXLEN", "Ko-fi");
 
     private void PrivacyClick(object sender, RoutedEventArgs e)
@@ -794,7 +818,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         dock.Dispose();
         tray.Visible = false;
         tray.Dispose();
-        menu.Dispose();
+        menu.IsOpen = false;
         icon.Dispose();
         http.Dispose();
         lifetime.Dispose();
