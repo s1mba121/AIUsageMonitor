@@ -13,18 +13,9 @@ internal sealed record FlyoutRow(string Name, string Value, double? Used, string
 // Small panel above the taskbar meter, in the manner of a Windows 11 flyout.
 internal sealed class Flyout : Window
 {
-    public Flyout(IEnumerable<FlyoutRow> rows, string openText, Action open)
+    // The limits panel.
+    public Flyout(IEnumerable<FlyoutRow> rows, string openText, Action open) : this(320)
     {
-        Title = "AI Usage";
-        WindowStyle = WindowStyle.None;
-        ResizeMode = ResizeMode.NoResize;
-        AllowsTransparency = true;
-        Background = System.Windows.Media.Brushes.Transparent;
-        ShowInTaskbar = false;
-        Topmost = true;
-        Width = 320;
-        SizeToContent = SizeToContent.Height;
-
         var list = new StackPanel { Margin = new Thickness(16) };
         foreach (var row in rows)
         {
@@ -43,6 +34,52 @@ internal sealed class Flyout : Window
         var button = new Wpf.Ui.Controls.Button { Content = openText, HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch };
         button.Click += (_, _) => { Close(); open(); };
         list.Children.Add(button);
+        Present(list);
+    }
+
+    // The tray menu. An entry without an action is a separator.
+    public Flyout(IEnumerable<(string Text, Action? Run)> items) : this(240)
+    {
+        var list = new StackPanel { Margin = new Thickness(4) };
+        foreach (var item in items)
+        {
+            if (item.Run is not { } run)
+            {
+                var line = new Border { Height = 1, Margin = new Thickness(8, 4, 8, 4) };
+                line.SetResourceReference(Border.BackgroundProperty, "CardStrokeColorDefaultBrush");
+                list.Children.Add(line);
+                continue;
+            }
+            var choice = new Wpf.Ui.Controls.Button
+            {
+                Content = item.Text,
+                Appearance = Wpf.Ui.Controls.ControlAppearance.Transparent,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(12, 8, 12, 8),
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left
+            };
+            choice.Click += (_, _) => { Close(); run(); };
+            list.Children.Add(choice);
+        }
+        Present(list);
+    }
+
+    private Flyout(double width)
+    {
+        Title = "AI Usage";
+        Width = width;
+        SizeToContent = SizeToContent.Height;
+    }
+
+    private void Present(StackPanel list)
+    {
+        WindowStyle = WindowStyle.None;
+        ResizeMode = ResizeMode.NoResize;
+        AllowsTransparency = true;
+        Background = System.Windows.Media.Brushes.Transparent;
+        ShowInTaskbar = false;
+        Topmost = true;
 
         var frame = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Child = list };
         frame.SetResourceReference(Border.BackgroundProperty, "ApplicationBackgroundBrush");
@@ -90,6 +127,7 @@ internal sealed class Flyout : Window
             PInvoke.SetWindowPos(handle, default, x, y, 0, 0,
                 SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOZORDER);
         }
+        PInvoke.SetForegroundWindow(handle);
         Activate();
         Deactivated += (_, _) => Dispatcher.InvokeAsync(Close);
     }

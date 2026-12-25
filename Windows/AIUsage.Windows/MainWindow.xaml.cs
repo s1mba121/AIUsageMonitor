@@ -12,7 +12,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
 {
     private readonly bool demo;
     private readonly Forms.NotifyIcon tray;
-    private readonly ContextMenu menu = new();
+    private Flyout? trayMenu;
     private readonly System.Drawing.Icon icon;
     private readonly TaskbarWidget dock;
     private readonly DispatcherTimer refreshTimer = new();
@@ -52,16 +52,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         using var resource = Application.GetResourceStream(new Uri("AIUsage.ico", UriKind.Relative))!.Stream;
         using var loaded = new System.Drawing.Icon(resource, 32, 32);
         icon = (System.Drawing.Icon)loaded.Clone();
-        foreach (var action in new Action[] { Reveal, OpenRepository, ReportProblem })
-        {
-            var item = new MenuItem();
-            item.Click += (_, _) => action();
-            menu.Items.Add(item);
-        }
-        menu.Items.Add(new Separator());
-        var quit = new MenuItem();
-        quit.Click += (_, _) => Application.Current.Shutdown();
-        menu.Items.Add(quit);
         tray = new Forms.NotifyIcon { Icon = icon, Text = "AI Usage", Visible = !smoke };
         tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) Reveal(); };
         tray.MouseUp += (_, e) => { if (e.Button == Forms.MouseButtons.Right) ShowTrayMenu(); };
@@ -318,10 +308,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         foreach (var (box, label) in new[] { (LanguageChoice, LanguageLabel), (Interval, IntervalLabel), (Period, PeriodLabel) })
             System.Windows.Automation.AutomationProperties.SetName(box, label.Text);
         Quit.Content = T("Quit", "Выйти");
-        var labels = new[] { T("Settings", "Настройки"), T("Repository", "Репозиторий"),
-            T("Report a problem", "Сообщить об ошибке"), T("Quit AI Usage", "Закрыть AI Usage") };
-        var entries = menu.Items.OfType<MenuItem>().ToArray();
-        for (int index = 0; index < entries.Length; index++) entries[index].Header = labels[index];
         ReportBug.Content = T("Report a problem", "Сообщить об ошибке");
         Heading.Text = (string)new[] { HomeTab, UsageTab, AccountsTab, TaskbarTab, SettingsTab, AboutTab }
             .First(tab => tab.IsChecked == true).Content;
@@ -779,11 +765,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
 
     private void ShowTrayMenu()
     {
-        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
-        menu.IsOpen = true;
-        // A tray menu closes on an outside click only when it owns the foreground.
-        if (PresentationSource.FromVisual(menu) is System.Windows.Interop.HwndSource source)
-            Windows.Win32.PInvoke.SetForegroundWindow(new Windows.Win32.Foundation.HWND(source.Handle));
+        trayMenu?.Close();
+        if (disposed) return;
+        var panel = new Flyout(new (string, Action?)[]
+        {
+            (T("Settings", "Настройки"), Reveal),
+            (T("Repository", "Репозиторий"), OpenRepository),
+            (T("Report a problem", "Сообщить об ошибке"), ReportProblem),
+            ("", null),
+            (T("Quit AI Usage", "Закрыть AI Usage"), () => Application.Current.Shutdown())
+        });
+        panel.Closed += (_, _) => { if (trayMenu == panel) trayMenu = null; };
+        trayMenu = panel;
+        panel.ShowAtPointer();
     }
 
     private void OpenRepository() => OpenUrl("https://github.com/s1mba121/AIUsageMonitor", "GitHub");
@@ -818,7 +812,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         dock.Dispose();
         tray.Visible = false;
         tray.Dispose();
-        menu.IsOpen = false;
+        trayMenu?.Close();
         icon.Dispose();
         http.Dispose();
         lifetime.Dispose();
