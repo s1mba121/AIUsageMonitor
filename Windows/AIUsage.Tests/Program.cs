@@ -757,9 +757,10 @@ try
         static (int ExitCode, string Output, string Error) RunBridge(string command, string input)
         {
             const string executable = "powershell.exe";
-            if (!command.StartsWith(executable + " ", StringComparison.Ordinal))
+            const string commandName = "powershell ";
+            if (!command.StartsWith(commandName, StringComparison.Ordinal))
                 throw new Exception("Unexpected Claude bridge command");
-            var info = new ProcessStartInfo(executable, command[(executable.Length + 1)..])
+            var info = new ProcessStartInfo(executable, command[commandName.Length..])
             {
                 UseShellExecute = false,
                 RedirectStandardInput = true,
