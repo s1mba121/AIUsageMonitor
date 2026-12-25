@@ -66,6 +66,12 @@ internal abstract class UsageProvider
     public abstract TaskbarEntry? CreateTaskbarEntry(DateTimeOffset now, bool russian, bool remaining, bool demo);
     public abstract string TaskbarDescription(bool russian);
     public abstract IEnumerable<ProviderAlert> Alerts(DateTimeOffset now, bool russian);
+    // Values of this service that can be put into a taskbar slot.
+    public virtual IEnumerable<(string Kind, string Name)> MeterKinds(bool russian) =>
+        [("5h", russian ? "5 часов" : "5 hours"), ("week", russian ? "неделя" : "week")];
+    public virtual Limit? MeterLimit(string kind, DateTimeOffset now) =>
+        kind == "week" ? State.Visible(now).Weekly : State.Visible(now).Primary;
+
     public virtual string? OverviewSummary(bool russian, bool demo) => null;
     public virtual FrameworkElement? CreateAccountView(IProviderUiHost host) => null;
     public virtual void UpdateAccountView(bool russian, bool demo) { }

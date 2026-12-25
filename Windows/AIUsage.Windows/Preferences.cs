@@ -14,6 +14,8 @@ internal sealed record Options(bool Russian, int Seconds, int Days, bool Pin, bo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TaskbarProviders? LegacyProviders { get; init; }
     public bool Remaining { get; init; }
+    // Taskbar slots as "provider/kind". Null until the user picks them.
+    public string[]? Slots { get; init; }
     public int? Position { get; init; }
 
     public bool ShowsProvider(string id) => !HiddenProviderIds.Contains(id, StringComparer.OrdinalIgnoreCase);

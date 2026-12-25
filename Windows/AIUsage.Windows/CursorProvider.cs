@@ -57,7 +57,8 @@ internal sealed class CursorProvider : UsageProvider
         try { data = await new CursorClient(http).ReadAsync(key, days, cancel); }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { throw; }
         catch (Exception ex) when (ex is HttpRequestException or FormatException or OperationCanceledException
-            or ArgumentException or JsonException) { data = Usage.Missing(Status.Failed); }
+            or ArgumentException or JsonException)
+        { data = Usage.Missing(Status.Failed); }
         if (key != token) return null;
         if (rememberOnSuccess && data.Status == Status.Live)
         {
@@ -120,6 +121,9 @@ internal sealed class CursorProvider : UsageProvider
         return new TaskbarEntry(Id, text, $"Cursor {text}", limits.Primary?.Used);
     }
 
+    public override IEnumerable<(string Kind, string Name)> MeterKinds(bool russian) =>
+        [("quota", russian ? "лимит" : "quota")];
+
     public override string TaskbarDescription(bool russian) => "Cursor";
 
     public override IEnumerable<ProviderAlert> Alerts(DateTimeOffset now, bool russian)
@@ -143,18 +147,24 @@ internal sealed class CursorProvider : UsageProvider
         var logo = new System.Windows.Shapes.Path
         {
             Data = Icon,
-            Width = 18, Height = 18, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 8, 0)
+            Width = 18,
+            Height = 18,
+            Stretch = Stretch.Uniform,
+            Margin = new Thickness(0, 0, 8, 0)
         };
         logo.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "TextFillColorPrimaryBrush");
         header.Children.Add(logo);
         header.Children.Add(new TextBlock
         {
-            Text = Title, FontWeight = FontWeights.SemiBold, FontSize = 16
+            Text = Title,
+            FontWeight = FontWeights.SemiBold,
+            FontSize = 16
         });
         panel.Children.Add(header);
         panel.Children.Add(helpText = new TextBlock
         {
-            Style = (Style)Application.Current.FindResource("Muted"), Margin = new Thickness(0, 6, 0, 10)
+            Style = (Style)Application.Current.FindResource("Muted"),
+            Margin = new Thickness(0, 6, 0, 10)
         });
         panel.Children.Add(tokenBox = new PasswordBox { MaxLength = 16384 });
         panel.Children.Add(rememberBox = new CheckBox { Margin = new Thickness(0, 6, 0, 0) });
