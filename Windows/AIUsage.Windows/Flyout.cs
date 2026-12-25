@@ -37,34 +37,6 @@ internal sealed class Flyout : Window
         Present(list);
     }
 
-    // The tray menu. An entry without an action is a separator.
-    public Flyout(IEnumerable<(string Text, Action? Run)> items) : this(240)
-    {
-        var list = new StackPanel { Margin = new Thickness(4) };
-        foreach (var item in items)
-        {
-            if (item.Run is not { } run)
-            {
-                var line = new Border { Height = 1, Margin = new Thickness(8, 4, 8, 4) };
-                line.SetResourceReference(Border.BackgroundProperty, "CardStrokeColorDefaultBrush");
-                list.Children.Add(line);
-                continue;
-            }
-            var choice = new Wpf.Ui.Controls.Button
-            {
-                Content = item.Text,
-                Appearance = Wpf.Ui.Controls.ControlAppearance.Transparent,
-                BorderThickness = new Thickness(0),
-                Padding = new Thickness(12, 8, 12, 8),
-                HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left
-            };
-            choice.Click += (_, _) => { Close(); run(); };
-            list.Children.Add(choice);
-        }
-        Present(list);
-    }
-
     private Flyout(double width)
     {
         Title = "AI Usage";
