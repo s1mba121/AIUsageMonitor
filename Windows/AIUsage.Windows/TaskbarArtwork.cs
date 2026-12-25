@@ -11,7 +11,7 @@ internal sealed class TaskbarArtwork
     private const int Gap = 15;
     private const int IconSize = 17;
     private const int LabelOffset = IconSize + 5;
-    public const int Height = 26;
+    public const int Height = 32;
 
     private sealed record Segment(string ProviderId, string Text, int IconStart, int LabelStart, int End);
 
@@ -74,13 +74,25 @@ internal sealed class TaskbarArtwork
         return segments[^1].ProviderId;
     }
 
-    public Gdi.Bitmap Rasterize(int width, int height)
+    public Gdi.Bitmap Rasterize(int width, int height, float glow = 0, bool pressed = false)
     {
         var visual = new DrawingVisual();
         using (var context = visual.RenderOpen())
         {
             var background = new SolidColorBrush(Light ? Color.FromRgb(237, 241, 247) : Color.FromRgb(34, 35, 38));
             context.DrawRectangle(background, null, new Rect(0, 0, width, height));
+            if (glow > 0)
+            {
+                // The soft rounded plate of Windows 11 taskbar buttons, weaker while pressed.
+                double unit = (double)height / Height;
+                double ease = glow * glow * (3 - 2 * glow);
+                byte fill = (byte)(ease * (Light ? pressed ? 90 : 165 : pressed ? 10 : 20));
+                context.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(fill, 255, 255, 255)),
+                    new Pen(new SolidColorBrush(Color.FromArgb((byte)(ease * (Light ? 18 : 16)),
+                        Light ? (byte)0 : (byte)255, Light ? (byte)0 : (byte)255, Light ? (byte)0 : (byte)255)), unit),
+                    new Rect(unit / 2, unit / 2, Math.Max(0, width - unit), Math.Max(0, height - unit)),
+                    4 * unit, 4 * unit);
+            }
             context.PushTransform(new ScaleTransform((double)width / Width, (double)height / Height));
             context.DrawDrawing(drawing);
             context.Pop();

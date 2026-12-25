@@ -12,18 +12,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
 {
     private readonly bool demo;
     private readonly Forms.NotifyIcon tray;
-    private readonly Forms.ContextMenuStrip menu = new();
+    private readonly ContextMenu menu = new();
     private readonly System.Drawing.Icon icon;
     private readonly TaskbarWidget dock;
     private readonly DispatcherTimer refreshTimer = new();
     private readonly DispatcherTimer layoutTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
     private readonly HttpClient http = new(new HttpClientHandler { AllowAutoRedirect = false })
-        { Timeout = TimeSpan.FromSeconds(10) };
+    { Timeout = TimeSpan.FromSeconds(10) };
     private readonly CancellationTokenSource lifetime = new();
     private readonly ProviderRegistry registry;
     private readonly Dictionary<string, ProviderCard> providerCards = new();
     private readonly Dictionary<string, FrameworkElement> providerAccounts = new();
-    private readonly Dictionary<string, CheckBox> providerToggles = new();
+    private readonly ComboBox[] slotBoxes = new ComboBox[3];
+    private readonly TextBlock[] slotLabels = new TextBlock[3];
     private readonly Dictionary<string, Threshold> thresholds = new();
     private Options options;
     private bool ready, updating, pending, disposed, attached, saveFailed;
@@ -38,22 +39,32 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         options = Options.Load(demo);
         if (smoke) options = options with { Pin = false };
         InitializeComponent();
+        App.ApplyTheme(options.Theme);
         registry = AppProviders.Create(http, demo);
         if (!registry.Providers.Any(provider => options.ShowsProvider(provider.Id)))
             options = options with { HiddenProviderIds = [] };
         Width = Math.Clamp(SystemParameters.WorkArea.Width - 16, MinWidth, Width);
         Height = Math.Clamp(SystemParameters.WorkArea.Height - 16, MinHeight, Height);
         BuildProviderViews();
-        dock = new TaskbarWidget(OpenProviderFromTaskbar, providerId => registry.Find(providerId)?.Icon);
+        BuildSlotRows();
+        Refresh.Visibility = Visibility.Collapsed;
+        dock = new TaskbarWidget(_ => ToggleFlyout(), providerId => registry.Find(providerId)?.Icon);
         using var resource = Application.GetResourceStream(new Uri("AIUsage.ico", UriKind.Relative))!.Stream;
         using var loaded = new System.Drawing.Icon(resource, 32, 32);
         icon = (System.Drawing.Icon)loaded.Clone();
-        menu.Items.Add("AI Usage", null, (_, _) => Reveal());
-        menu.Items.Add("", null, (_, _) => { Reveal(); SelectPage(SettingsTab); });
-        menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("", null, (_, _) => Application.Current.Shutdown());
-        tray = new Forms.NotifyIcon { Icon = icon, Text = "AI Usage", ContextMenuStrip = menu, Visible = !smoke };
+        foreach (var action in new Action[] { Reveal, OpenRepository, ReportProblem })
+        {
+            var item = new MenuItem();
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+        }
+        menu.Items.Add(new Separator());
+        var quit = new MenuItem();
+        quit.Click += (_, _) => Application.Current.Shutdown();
+        menu.Items.Add(quit);
+        tray = new Forms.NotifyIcon { Icon = icon, Text = "AI Usage", Visible = !smoke };
         tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) Reveal(); };
+        tray.MouseUp += (_, e) => { if (e.Button == Forms.MouseButtons.Right) ShowTrayMenu(); };
         tray.BalloonTipClicked += (_, _) => Reveal();
         refreshTimer.Tick += async (_, _) => await RefreshAsync();
         layoutTimer.Tick += (_, _) => { PositionMeter(); if (DateTimeOffset.Now >= nextExpiry) Render(); };
@@ -70,42 +81,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
             providerCards[provider.Id] = card;
             Providers.Children.Add(card);
 
-            var toggle = new CheckBox
-            {
-                Tag = provider.Id,
-                Margin = new Thickness(0, 3, 0, 3),
-                VerticalContentAlignment = VerticalAlignment.Center,
-                Content = ProviderToggleContent(provider)
-            };
-            toggle.Click += ProviderToggleClick;
-            System.Windows.Automation.AutomationProperties.SetName(toggle, provider.Title);
-            providerToggles[provider.Id] = toggle;
-            ProviderToggles.Children.Add(toggle);
-
             if (provider.CreateAccountView(this) is FrameworkElement account)
             {
                 providerAccounts[provider.Id] = account;
                 Accounts.Children.Add(account);
             }
         }
-    }
-
-    private static StackPanel ProviderToggleContent(UsageProvider provider)
-    {
-        var content = new StackPanel { Orientation = Orientation.Horizontal };
-        var icon = new System.Windows.Shapes.Path
-        {
-            Data = provider.Icon,
-            Width = 16,
-            Height = 16,
-            Stretch = Stretch.Uniform,
-            Margin = new Thickness(0, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        icon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "TextFillColorPrimaryBrush");
-        content.Children.Add(icon);
-        content.Children.Add(new TextBlock { Text = provider.Title, VerticalAlignment = VerticalAlignment.Center });
-        return content;
     }
 
     private void OpenProviderSetup(string providerId)
@@ -118,11 +99,30 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         }, DispatcherPriority.Loaded);
     }
 
-    private void OpenProviderFromTaskbar(string providerId)
+    private Flyout? flyout;
+    private DateTime flyoutClosed;
+
+    private void ToggleFlyout()
     {
-        Reveal();
-        if (!providerCards.TryGetValue(providerId, out var card)) return;
-        Dispatcher.InvokeAsync(() => card.BringIntoView(), DispatcherPriority.Loaded);
+        if (flyout != null) { flyout.Close(); return; }
+        // A click on the meter first deactivates the open panel; do not reopen it at once.
+        if (disposed || DateTime.UtcNow - flyoutClosed < TimeSpan.FromMilliseconds(300)) return;
+        var now = DateTimeOffset.Now;
+        var meters = Meters().ToArray();
+        var rows = SelectedSlots().Select(key => meters.First(meter => meter.Key == key)).Select(meter =>
+        {
+            var limit = meter.Provider.MeterLimit(meter.Kind, now);
+            var value = TaskbarReadout.Percent(limit, meter.Kind == "quota" ? "F1" : "F0", options.Russian, options.Remaining);
+            var reset = limit?.Reset is DateTimeOffset at
+                ? T("Resets ", "Сброс ") + at.ToLocalTime().ToString("g",
+                    System.Globalization.CultureInfo.GetCultureInfo(options.Russian ? "ru-RU" : "en-US"))
+                : T("Reset time unknown", "Время сброса неизвестно");
+            return new FlyoutRow(meter.Name, value, limit?.Used, reset);
+        }).ToArray();
+        var panel = new Flyout(rows, T("Open app", "Открыть приложение"), Reveal);
+        panel.Closed += (_, _) => { flyout = null; flyoutClosed = DateTime.UtcNow; };
+        flyout = panel;
+        panel.ShowAtPointer();
     }
 
     internal async void StartMonitoring()
@@ -160,6 +160,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         Overview.Visibility = page == HomeTab ? Visibility.Visible : Visibility.Collapsed;
         Accounts.Visibility = page == AccountsTab ? Visibility.Visible : Visibility.Collapsed;
         Preferences.Visibility = page == SettingsTab ? Visibility.Visible : Visibility.Collapsed;
+        Refresh.Visibility = page == UsageTab ? Visibility.Visible : Visibility.Collapsed;
+        Usage.Visibility = page == UsageTab ? Visibility.Visible : Visibility.Collapsed;
+        TaskbarPage.Visibility = page == TaskbarTab ? Visibility.Visible : Visibility.Collapsed;
         InfoPage.Visibility = page == AboutTab ? Visibility.Visible : Visibility.Collapsed;
         Heading.Text = (string)page.Content;
         if (page != AccountsTab)
@@ -169,25 +172,45 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
 
     private void ToggleMenu(object sender, RoutedEventArgs e)
     {
-        Rail.Width = Rail.Width > 56 ? 56 : 166;
+        SetRail(!railOpen);
+    }
+
+    private bool railOpen;
+
+    private void SetRail(bool open)
+    {
+        railOpen = open;
+        // Starts from the current width, so a second click reverses smoothly.
+        Rail.BeginAnimation(WidthProperty, new System.Windows.Media.Animation.DoubleAnimation(
+            open ? 166 : 56, TimeSpan.FromMilliseconds(220))
+        {
+            EasingFunction = new System.Windows.Media.Animation.CubicEase
+            { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
+        });
     }
 
     private void LayoutChanged(object sender, SizeChangedEventArgs e)
     {
         if (!e.WidthChanged) return;
-        if (ActualWidth < 610 && Rail.Width > 56) Rail.Width = 56;
+        if (ActualWidth < 610 && railOpen) SetRail(false);
         ExpandMenu.IsEnabled = ActualWidth >= 610;
         int columns = e.NewSize.Width >= 724 ? 2 : 1;
-        Providers.Columns = Shortcuts.Columns = Preferences.Columns = Accounts.Columns = columns;
+        Providers.Columns = Shortcuts.Columns = Accounts.Columns = columns;
     }
 
     private void OpenAccounts(object sender, RoutedEventArgs e) => SelectPage(AccountsTab);
 
-    private void OpenTaskbar(object sender, RoutedEventArgs e)
+    private void OpenTaskbar(object sender, RoutedEventArgs e) => SelectPage(TaskbarTab);
+
+    private void OpenSettings(object sender, RoutedEventArgs e) => SelectPage(SettingsTab);
+
+    internal void ThemeChanged()
     {
-        SelectPage(SettingsTab);
-        Dispatcher.InvokeAsync(() => Pin.BringIntoView(), DispatcherPriority.Loaded);
+        App.ApplyTheme(options.Theme);
+        Render();
     }
+
+    private void OpenUsage(object sender, RoutedEventArgs e) => SelectPage(UsageTab);
 
     private void Localize()
     {
@@ -197,7 +220,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         System.Windows.Automation.AutomationProperties.SetName(Refresh, (string)Refresh.ToolTip);
         HomeTab.Content = T("Overview", "Главная");
         AccountsTab.Content = T("Accounts", "Аккаунты");
-        SettingsTab.Content = T("Settings", "Настройки");
+        SettingsTab.Content = T("System", "Система");
         AboutTab.Content = T("About", "О приложении");
         ExpandMenu.ToolTip = T("Toggle navigation", "Развернуть или свернуть меню");
         System.Windows.Automation.AutomationProperties.SetName(ExpandMenu, (string)ExpandMenu.ToolTip);
@@ -206,9 +229,23 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         Period.ItemsSource = new[] { T("Last 7 days", "За 7 дней"), T("Last 30 days", "За 30 дней") };
         Period.SelectedIndex = options.Days == 7 ? 0 : 1;
         LocalizeUpdate();
-        GeneralTitle.Text = T("General", "Основные");
-        TaskbarTitle.Text = T("Taskbar", "Панель задач");
-        Startup.Content = T("Start minimized at sign-in", "Запускать в трее при входе в Windows");
+        TaskbarTab.Content = T("Widget", "Виджет");
+        LookTitle.Text = T("Appearance", "Внешний вид");
+        StartTitle.Text = T("Startup and tray", "Запуск и трей");
+        MonitorTitle.Text = T("Monitoring", "Мониторинг");
+        ExitTitle.Text = T("Exit", "Выход");
+        QuitLabel.Text = T("Close the app completely", "Полностью закрыть приложение");
+        ValuesTitle.Text = T("Values", "Показатели");
+        PlaceTitle.Text = T("Placement", "Расположение");
+        Coffee.Content = T("☕  Buy me a coffee", "☕  Купить мне кофе");
+        StarText.Text = T("Like the app? Give it a star on GitHub.", "Нравится приложение? Поставьте звёздочку на GitHub.");
+        Star.Content = T("GitHub repository  ↗", "Репозиторий GitHub  ↗");
+        SettingsSummary.Text = T("Language, startup, notifications", "Язык, автозапуск, уведомления");
+        IntervalHint.Text = T("How often usage is checked", "Как часто проверяется расход");
+        PinHint.Text = T("A compact meter next to your apps", "Компактный индикатор рядом с приложениями");
+        RemainingHint.Text = T("Available share instead of used", "Доступная доля вместо израсходованной");
+        AlertsHint.Text = T("Windows notifications near the limit", "Уведомления Windows при приближении к лимиту");
+        StartupLabel.Text = T("Start minimized at sign-in", "Запускать в трее при входе в Windows");
         Startup.Visibility = demo ? Visibility.Collapsed : Visibility.Visible;
         if (demo)
         {
@@ -235,20 +272,36 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         Interval.ItemsSource = new[] { T("30 seconds", "30 секунд"), T("1 minute", "1 минуту"), T("5 minutes", "5 минут") };
         Interval.SelectedIndex = options.Seconds switch { 30 => 0, 60 => 1, _ => 2 };
         refreshTimer.Interval = TimeSpan.FromSeconds(options.Seconds);
-        Pin.Content = T("Show on the taskbar", "Показывать на панели задач");
+        PinLabel.Text = T("Show on the taskbar", "Показывать на панели задач");
         Pin.IsChecked = options.Pin;
         Placement.Visibility = options.Pin ? Visibility.Visible : Visibility.Collapsed;
-        ProviderLabel.Text = T("Services", "Сервисы");
-        UpdateProviderToggles();
-        Remaining.Content = T("Show remaining quota", "Показывать остаток лимита");
+        UpdateSlots();
+        RemainingLabel.Text = T("Show remaining quota", "Показывать остаток лимита");
         Remaining.IsChecked = options.Remaining;
-        Manual.Content = T("Choose position manually", "Выбрать положение вручную");
-        Manual.IsChecked = options.Position.HasValue;
+        ManualLabel.Text = T("Position on the taskbar", "Положение на панели задач");
+        var places = new[] { T("Left", "Слева"), T("Right", "Справа"), T("Manual", "Вручную") };
+        for (int index = 0; index < places.Length; index++) ((ComboBoxItem)PositionChoice.Items[index]).Content = places[index];
+        PositionChoice.SelectedIndex = options.Position.HasValue ? 2 : options.AlignRight ? 1 : 0;
         BarPosition.Visibility = options.Position.HasValue ? Visibility.Visible : Visibility.Collapsed;
         BarPosition.Value = options.Position ?? 0;
         System.Windows.Automation.AutomationProperties.SetName(BarPosition, T("Taskbar position", "Положение на панели задач"));
-        Alerts.Content = T("Notify at 80%, 90% and 100%", "Уведомлять при 80%, 90% и 100%");
+        AlertsLabel.Text = T("Notify at 80%, 90% and 100%", "Уведомлять при 80%, 90% и 100%");
         Alerts.IsChecked = options.Alerts;
+        UsageTab.Content = T("Limits", "Лимиты");
+        BannerText.Text = T("Cursor, Codex and Claude Code limits on your taskbar", "Лимиты Cursor, Codex и Claude Code на панели задач");
+        ThemeLabel.Text = T("App theme", "Тема приложения");
+        ScreenLabel.Text = T("Taskbar meter screen", "Экран с индикатором");
+        TrayLabel.Text = T("Hide tray icon", "Скрыть значок в трее");
+        var themes = new[] { T("As in Windows", "Как в Windows"), T("Light", "Светлая"), T("Dark", "Тёмная") };
+        for (int index = 0; index < themes.Length; index++) ((ComboBoxItem)ThemeChoice.Items[index]).Content = themes[index];
+        ThemeChoice.SelectedIndex = options.Theme switch { "light" => 1, "dark" => 2, _ => 0 };
+        UpdateScreens();
+        HideTray.IsChecked = options.HideTray;
+        ApplyTray();
+        System.Windows.Automation.AutomationProperties.SetName(HideTray, TrayLabel.Text);
+        foreach (var (control, label) in new (FrameworkElement, TextBlock)[] { (Startup, StartupLabel), (Pin, PinLabel),
+            (Remaining, RemainingLabel), (PositionChoice, ManualLabel), (Alerts, AlertsLabel) })
+            System.Windows.Automation.AutomationProperties.SetName(control, label.Text);
         UpdateAccountViews();
         VersionText.Text = "v" + typeof(App).Assembly.GetName().Version?.ToString(3);
         LicenseTitle.Text = T("Open source licenses", "Лицензии открытого ПО");
@@ -265,46 +318,115 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         foreach (var (box, label) in new[] { (LanguageChoice, LanguageLabel), (Interval, IntervalLabel), (Period, PeriodLabel) })
             System.Windows.Automation.AutomationProperties.SetName(box, label.Text);
         Quit.Content = T("Quit", "Выйти");
-        menu.Items[0].Text = Title;
-        menu.Items[1].Text = T("Settings", "Настройки");
-        menu.Items[3].Text = T("Quit", "Выйти");
-        Heading.Text = (string)new[] { HomeTab, AccountsTab, SettingsTab, AboutTab }
+        var labels = new[] { T("Settings", "Настройки"), T("Repository", "Репозиторий"),
+            T("Report a problem", "Сообщить об ошибке"), T("Quit AI Usage", "Закрыть AI Usage") };
+        var entries = menu.Items.OfType<MenuItem>().ToArray();
+        for (int index = 0; index < entries.Length; index++) entries[index].Header = labels[index];
+        ReportBug.Content = T("Report a problem", "Сообщить об ошибке");
+        Heading.Text = (string)new[] { HomeTab, UsageTab, AccountsTab, TaskbarTab, SettingsTab, AboutTab }
             .First(tab => tab.IsChecked == true).Content;
         ready = true;
     }
 
-    private void UpdateProviderToggles()
+    private void BuildSlotRows()
     {
-        int visible = registry.Providers.Count(provider => options.ShowsProvider(provider.Id));
-        foreach (var provider in registry.Providers)
+        for (int index = 0; index < slotBoxes.Length; index++)
         {
-            if (!providerToggles.TryGetValue(provider.Id, out var toggle)) continue;
-            bool shows = options.ShowsProvider(provider.Id);
-            toggle.IsChecked = shows;
-            toggle.IsEnabled = !(shows && visible == 1);
+            var box = new ComboBox { MinWidth = 210, VerticalAlignment = VerticalAlignment.Center };
+            box.SelectionChanged += SlotChanged;
+            DockPanel.SetDock(box, Dock.Right);
+            var label = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+            var content = new DockPanel();
+            content.Children.Add(box);
+            content.Children.Add(label);
+            SlotRows.Children.Add(new Border { Style = (Style)FindResource("Row"), Child = content });
+            slotBoxes[index] = box;
+            slotLabels[index] = label;
         }
+    }
+
+    private IEnumerable<(string Key, UsageProvider Provider, string Kind, string Name)> Meters() =>
+        registry.Providers.SelectMany(provider => provider.MeterKinds(options.Russian)
+            .Select(meter => (provider.Id + "/" + meter.Kind, provider, meter.Kind, provider.Title + " · " + meter.Name)));
+
+    private string[] SelectedSlots()
+    {
+        var meters = Meters().ToArray();
+        var chosen = (options.Slots ?? []).Where(key => meters.Any(meter => meter.Key == key)).Distinct().Take(3).ToArray();
+        if (chosen.Length > 0) return chosen;
+        // Before the first choice: the main limit of every service that was visible.
+        return registry.Providers.Where(provider => options.ShowsProvider(provider.Id))
+            .Select(provider => provider.Id + "/" + provider.MeterKinds(options.Russian).First().Kind).Take(3).ToArray();
+    }
+
+    private void UpdateSlots()
+    {
+        bool wasReady = ready;
+        ready = false;
+        var chosen = SelectedSlots();
+        var meters = Meters().ToArray();
+        for (int index = 0; index < slotBoxes.Length; index++)
+        {
+            var box = slotBoxes[index];
+            var current = index < chosen.Length ? chosen[index] : "";
+            box.Items.Clear();
+            if (index > 0) box.Items.Add(new ComboBoxItem { Content = T("Hidden", "Не показывать"), Tag = "" });
+            foreach (var meter in meters)
+                box.Items.Add(new ComboBoxItem
+                {
+                    Content = meter.Name,
+                    Tag = meter.Key,
+                    IsEnabled = meter.Key == current || !chosen.Contains(meter.Key)
+                });
+            box.SelectedItem = box.Items.OfType<ComboBoxItem>().First(item => (string)item.Tag == current);
+            box.IsEnabled = index <= chosen.Length;
+            slotLabels[index].Text = T("Value ", "Показатель ") + (index + 1);
+            System.Windows.Automation.AutomationProperties.SetName(box, slotLabels[index].Text);
+        }
+        ready = wasReady;
+    }
+
+    private void SlotChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!ready) return;
+        options = options with
+        {
+            Slots = slotBoxes.Select(box => (box.SelectedItem as ComboBoxItem)?.Tag as string)
+                .Where(key => !string.IsNullOrEmpty(key)).Select(key => key!).ToArray()
+        };
+        Save();
+        // Rebuild the lists after WPF has finished handling this selection.
+        Dispatcher.InvokeAsync(() =>
+        {
+            UpdateSlots();
+            Render();
+            PositionMeter();
+        });
+    }
+
+    // One taskbar segment per service, with its values in slot order.
+    private TaskbarEntry[] SlotEntries(DateTimeOffset now)
+    {
+        var meters = Meters().ToArray();
+        return SelectedSlots().Select(key => meters.First(meter => meter.Key == key))
+            .GroupBy(meter => meter.Provider)
+            .Select(group =>
+            {
+                var values = group.Select(meter =>
+                {
+                    var limit = meter.Provider.MeterLimit(meter.Kind, now);
+                    var text = TaskbarReadout.Percent(limit, meter.Kind == "quota" ? "F1" : "F0",
+                        options.Russian, options.Remaining);
+                    return (Text: text, Hint: meter.Name + " " + text, limit?.Used);
+                }).ToArray();
+                return new TaskbarEntry(group.Key.Id, string.Join(" · ", values.Select(x => x.Text)),
+                    string.Join(" / ", values.Select(x => x.Hint)), values.Max(x => x.Used));
+            }).ToArray();
     }
 
     private void UpdateAccountViews()
     {
         foreach (var provider in registry.Providers) provider.UpdateAccountView(options.Russian, demo);
-    }
-
-    private void ProviderToggleClick(object sender, RoutedEventArgs e)
-    {
-        if (!ready || sender is not CheckBox { Tag: string providerId } toggle) return;
-        var next = options.SetProviderVisible(providerId, toggle.IsChecked == true);
-        if (!registry.Providers.Any(provider => next.ShowsProvider(provider.Id)))
-        {
-            toggle.IsChecked = true;
-            UpdateProviderToggles();
-            return;
-        }
-        options = next;
-        Save();
-        UpdateProviderToggles();
-        Render();
-        PositionMeter();
     }
 
     private async void ChangeStartup(object sender, RoutedEventArgs e)
@@ -393,19 +515,20 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         AppMark.VerifyEdges();
         SelectPage(SettingsTab);
         UpdateLayout();
-        if (!Preferences.IsVisible || ProviderToggles.Children.Count != registry.Providers.Count)
-            throw new InvalidOperationException("Settings");
-        if (registry.Providers.Any(provider => !providerToggles.TryGetValue(provider.Id, out var toggle) ||
-            toggle.IsChecked != options.ShowsProvider(provider.Id)))
-            throw new InvalidOperationException("Provider settings");
+        if (!Preferences.IsVisible) throw new InvalidOperationException("Settings");
+        SelectPage(TaskbarTab);
+        UpdateLayout();
+        if (!TaskbarPage.IsVisible || SlotRows.Children.Count != slotBoxes.Length ||
+            slotBoxes.Any(box => box.SelectedItem == null))
+            throw new InvalidOperationException("Taskbar settings");
         LanguageChoice.SelectedIndex = 1 - LanguageChoice.SelectedIndex;
-        SelectPage(HomeTab);
+        SelectPage(UsageTab);
         UpdateLayout();
         var cards = registry.Providers.Select(provider => providerCards[provider.Id]).ToArray();
         if (Providers.Columns == 2 && cards.Length > 1 &&
             cards[0].TranslatePoint(new Point(), this).X >= cards[1].TranslatePoint(new Point(), this).X)
             throw new InvalidOperationException("Horizontal layout");
-        if (!Overview.IsVisible || cards.Any(card => !card.IsVisible) ||
+        if (!Usage.IsVisible || cards.Any(card => !card.IsVisible) ||
             registry.Providers.Any(provider => provider.State.Status != Status.Demo))
             throw new InvalidOperationException("Usage view");
         PageContent.MaxWidth = 390;
@@ -429,14 +552,41 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
             Russian = LanguageChoice.SelectedIndex == 1,
             Seconds = Interval.SelectedIndex switch { 0 => 30, 1 => 60, _ => 300 },
             Pin = Pin.IsChecked == true,
+            Theme = ThemeChoice.SelectedIndex switch { 1 => "light", 2 => "dark", _ => null },
+            Screen = (ScreenChoice.SelectedItem as ComboBoxItem)?.Tag is string { Length: > 0 } screen ? screen : null,
+            HideTray = HideTray.IsChecked == true,
             Remaining = Remaining.IsChecked == true,
-            Position = Manual.IsChecked == true ? (int)BarPosition.Value : null,
+            Position = PositionChoice.SelectedIndex == 2 ? options.Position ?? (options.AlignRight ? 100 : 0) : null,
+            AlignRight = PositionChoice.SelectedIndex == 1,
             Alerts = Alerts.IsChecked == true
         };
         Save();
+        App.ApplyTheme(options.Theme);
         Localize();
         Render();
         PositionMeter();
+    }
+
+    private void ApplyTray()
+    {
+        dock.ScreenName = options.Screen;
+        tray.Visible = !options.HideTray;
+    }
+
+    private void UpdateScreens()
+    {
+        var screens = new List<(string Id, string Name)> { ("", T("Primary", "Основной")) };
+        screens.AddRange(Forms.Screen.AllScreens.Select((screen, index) => (screen.DeviceName,
+            T("Screen ", "Экран ") + $"{index + 1} · {screen.Bounds.Width}×{screen.Bounds.Height}")));
+        var saved = options.Screen ?? "";
+        if (screens.All(screen => screen.Id != saved)) screens.Add((saved, T("Disconnected screen", "Отключённый экран")));
+        if (!ScreenChoice.Items.OfType<ComboBoxItem>().Select(item => (string)item.Tag).SequenceEqual(screens.Select(x => x.Id)))
+        {
+            ScreenChoice.Items.Clear();
+            foreach (var screen in screens) ScreenChoice.Items.Add(new ComboBoxItem { Tag = screen.Id });
+        }
+        for (int index = 0; index < screens.Count; index++) ((ComboBoxItem)ScreenChoice.Items[index]).Content = screens[index].Name;
+        ScreenChoice.SelectedItem = ScreenChoice.Items.OfType<ComboBoxItem>().First(item => (string)item.Tag == saved);
     }
 
     private async void PeriodChanged(object sender, RoutedEventArgs e)
@@ -460,15 +610,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
     private void PositionMeter()
     {
         if (disposed) return;
-        attached = options.Pin ? dock.Position(options.Position, options.Russian) : dock.Hide();
+        attached = options.Pin ? dock.Position(options.Position, options.Russian, options.AlignRight) : dock.Hide();
         MeterDetail.Text = !attached ? dock.Detail : options.Position.HasValue
             ? T("Manual position", "Положение выбрано вручную")
+            : options.AlignRight ? T("Next to the tray", "Рядом с треем")
             : T("Leftmost free space", "У левого края панели задач");
         MeterDetail.ToolTip = dock.Detail;
-        var visible = registry.Providers.Where(provider => options.ShowsProvider(provider.Id)).ToArray();
+        var chosen = SelectedSlots();
         DockStatus.Text = !options.Pin ? T("Available in the system tray.", "Доступно в трее.")
             : !attached ? dock.Detail
-            : string.Join(" · ", visible.Select(provider => provider.TaskbarDescription(options.Russian)));
+            : string.Join(", ", Meters().Where(meter => chosen.Contains(meter.Key)).Select(meter => meter.Name));
     }
 
     public void RefreshRequested()
@@ -549,21 +700,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
                 : string.Join(" · ", parts);
         }
         nextExpiry = registry.NextExpiry(now);
-        var entries = registry.Providers
-            .Where(provider => options.ShowsProvider(provider.Id))
-            .Select(provider => provider.CreateTaskbarEntry(now, options.Russian, options.Remaining, demo))
-            .Where(entry => entry != null)
-            .Select(entry => entry!)
-            .ToArray();
+        var entries = SlotEntries(now);
         var readout = TaskbarReadout.Create(entries, options.Russian, options.Remaining);
         tray.Text = (demo ? "Demo · " : "") + readout.Tooltip;
-        var peak = readout.Peak;
-        TaskbarItemInfo ??= new TaskbarItemInfo();
-        TaskbarItemInfo.Description = readout.Tooltip;
-        TaskbarItemInfo.ProgressState = !options.Pin || peak == null ? TaskbarItemProgressState.None
-            : peak >= 100 ? TaskbarItemProgressState.Error
-            : peak >= 80 ? TaskbarItemProgressState.Paused : TaskbarItemProgressState.Normal;
-        TaskbarItemInfo.ProgressValue = Math.Min(1, (peak ?? 0) / 100);
         dock.Render(readout);
         foreach (var provider in registry.Providers)
         {
@@ -573,7 +712,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
                 if (!thresholds.TryGetValue(key, out var threshold))
                     thresholds[key] = threshold = new Threshold();
                 if (threshold.Crossed(alert.Value) && options.Alerts && !demo)
+                {
+                    // Windows shows a notification only for a visible tray icon.
+                    tray.Visible = true;
                     tray.ShowBalloonTip(5000, "AI Usage", $"{alert.Name} · {alert.Value!.Percent} " + T("used", "использовано"), Forms.ToolTipIcon.Info);
+                    if (options.HideTray)
+                        _ = Task.Delay(TimeSpan.FromSeconds(10)).ContinueWith(_ => Dispatcher.InvokeAsync(() =>
+                        {
+                            if (!disposed) tray.Visible = !options.HideTray;
+                        }));
+                }
             }
         }
         var storageError = registry.Providers.Select(provider => provider.StorageFailureMessage(options.Russian))
@@ -601,8 +749,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
                 {
                     row.Content = new TextBox
                     {
-                        Text = File.ReadAllText(path), IsReadOnly = true, TextWrapping = TextWrapping.Wrap,
-                        MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+                        Text = File.ReadAllText(path),
+                        IsReadOnly = true,
+                        TextWrapping = TextWrapping.Wrap,
+                        MaxHeight = 220,
+                        VerticalScrollBarVisibility = ScrollBarVisibility.Auto
                     };
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -626,6 +777,29 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         OpenUrl("https://github.com/s1mba121/AIUsageMonitor", "GitHub");
     }
 
+    private void ShowTrayMenu()
+    {
+        if (disposed) return;
+        // As for any tray menu, a window of this app must be in the foreground before it opens,
+        // otherwise it closes at once or ignores outside clicks. A hidden window is enough.
+        var owner = new System.Windows.Interop.WindowInteropHelper(this).EnsureHandle();
+        Windows.Win32.PInvoke.SetForegroundWindow(new Windows.Win32.Foundation.HWND(owner));
+        // Open after the tray click has been fully processed.
+        Dispatcher.BeginInvoke(() =>
+        {
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+            menu.IsOpen = true;
+        }, DispatcherPriority.ApplicationIdle);
+    }
+
+    private void OpenRepository() => OpenUrl("https://github.com/s1mba121/AIUsageMonitor", "GitHub");
+
+    private void ReportProblem() => OpenUrl("https://github.com/s1mba121/AIUsageMonitor/issues/new", "GitHub");
+
+    private void ReportClick(object sender, RoutedEventArgs e) => ReportProblem();
+
+    private void CoffeeClick(object sender, RoutedEventArgs e) => OpenUrl("https://ko-fi.com/H0H62CXLEN", "Ko-fi");
+
     private void PrivacyClick(object sender, RoutedEventArgs e)
     {
         OpenUrl("https://github.com/s1mba121/AIUsageMonitor/blob/main/docs/privacy.md",
@@ -646,10 +820,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         updateTimer?.Stop();
         lifetime.Cancel();
         updates?.Dispose();
+        flyout?.Close();
         dock.Dispose();
         tray.Visible = false;
         tray.Dispose();
-        menu.Dispose();
+        menu.IsOpen = false;
         icon.Dispose();
         http.Dispose();
         lifetime.Dispose();

@@ -12,6 +12,18 @@ public partial class MainWindow
     private HttpClient? updates;
     private WindowsRelease? available;
     private bool checking, installing;
+    private bool? checkSucceeded;
+
+    // Only the installed build can update itself; other builds open the releases page.
+    private async void CheckClick(object sender, RoutedEventArgs e)
+    {
+        if (updates == null)
+        {
+            OpenUrl("https://github.com/s1mba121/AIUsageMonitor/releases/latest", "GitHub");
+            return;
+        }
+        await CheckUpdates();
+    }
 
     private void StartUpdates()
     {
@@ -36,6 +48,8 @@ public partial class MainWindow
         var service = updates;
         if (checking || installing || disposed || service == null) return;
         checking = true;
+        checkSucceeded = null;
+        LocalizeUpdate();
         try
         {
             var current = Version.Parse(typeof(App).Assembly.GetName().Version!.ToString(3));
@@ -44,19 +58,33 @@ public partial class MainWindow
             if (disposed || installing) return;
             bool notify = release != null && release.Version != available?.Version;
             available = release;
+            checkSucceeded = true;
             LocalizeUpdate();
             if (notify && !IsVisible)
                 tray.ShowBalloonTip(5000, "AI Usage", UpdateLabel.Text, System.Windows.Forms.ToolTipIcon.Info);
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or
-            System.Text.Json.JsonException or InvalidDataException or IOException) { }
-        finally { checking = false; }
+            System.Text.Json.JsonException or InvalidDataException or IOException)
+        { checkSucceeded = false; }
+        finally
+        {
+            checking = false;
+            if (!disposed && !installing) LocalizeUpdate();
+        }
     }
 
     private void LocalizeUpdate()
     {
-        UpdateBanner.Visibility = available == null ? Visibility.Collapsed : Visibility.Visible;
-        UpdateLabel.Text = T("AI Usage update available · ", "Доступно обновление AI Usage · ") + available?.Version;
+        CheckUpdate.Content = T("Check for updates", "Проверить обновления");
+        CheckUpdate.Visibility = available == null && !PackagedApp.IsPackaged ? Visibility.Visible : Visibility.Collapsed;
+        CheckUpdate.IsEnabled = !checking;
+        InstallUpdate.Visibility = available == null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateLabel.Text = available != null ? T("Update available · ", "Доступно обновление · ") + available.Version
+            : PackagedApp.IsPackaged ? T("Updates come from Microsoft Store", "Обновления приходят из Microsoft Store")
+            : checking ? T("Checking…", "Проверка…")
+            : checkSucceeded == true ? T("You have the latest version", "У вас последняя версия")
+            : checkSucceeded == false ? T("Could not check. Try again.", "Не удалось проверить. Повторите.")
+            : "";
         InstallUpdate.Content = installing ? T("Downloading…", "Загрузка…") : T("Update and restart", "Обновить и перезапустить");
     }
 

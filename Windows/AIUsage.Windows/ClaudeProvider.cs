@@ -61,7 +61,8 @@ internal sealed class ClaudeProvider : UsageProvider
             var totals = new Totals([
                 new("claude-sonnet-4-5", total * 3 / 4),
                 new("claude-opus-4-1", total - total * 3 / 4)
-            ], requests, null, total) { Daily = activity };
+            ], requests, null, total)
+            { Daily = activity };
             var limits = new ClaudeLimits(
                 new ClaudeRateWindow(61, now.AddHours(2)),
                 new ClaudeRateWindow(43, now.AddDays(4)),
@@ -202,6 +203,13 @@ internal sealed class ClaudeProvider : UsageProvider
         return new TaskbarEntry(Id, text, hint, peak);
     }
 
+    public override IEnumerable<(string Kind, string Name)> MeterKinds(bool russian) =>
+        base.MeterKinds(russian).Append(("spend", russian ? "расходы" : "spend"));
+
+    public override Limit? MeterLimit(string kind, DateTimeOffset now) =>
+        kind != "spend" ? base.MeterLimit(kind, now)
+        : VisibleClaudeLimits(now).Spend is { } spend ? new Limit(spend.EffectivePercent(now), spend.ResetsAt) : null;
+
     public override string TaskbarDescription(bool russian) =>
         T(russian, "Claude Code · 5 hours and week", "Claude Code · 5 часов и неделя");
 
@@ -233,7 +241,10 @@ internal sealed class ClaudeProvider : UsageProvider
         var logo = new System.Windows.Shapes.Path
         {
             Data = Icon,
-            Width = 18, Height = 18, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 8, 0)
+            Width = 18,
+            Height = 18,
+            Stretch = Stretch.Uniform,
+            Margin = new Thickness(0, 0, 8, 0)
         };
         logo.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "TextFillColorPrimaryBrush");
         header.Children.Add(logo);

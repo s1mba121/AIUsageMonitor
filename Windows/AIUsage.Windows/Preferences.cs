@@ -4,7 +4,6 @@ using System.Text.Json.Serialization;
 
 namespace AIUsage.Desktop;
 
-// Legacy values are read once when migrating settings written before provider selection was open-ended.
 internal enum TaskbarProviders { Both, Cursor, Codex }
 
 internal sealed record Options(bool Russian, int Seconds, int Days, bool Pin, bool Alerts)
@@ -14,6 +13,11 @@ internal sealed record Options(bool Russian, int Seconds, int Days, bool Pin, bo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TaskbarProviders? LegacyProviders { get; init; }
     public bool Remaining { get; init; }
+    public string[]? Slots { get; init; }
+    public string? Theme { get; init; }
+    public string? Screen { get; init; }
+    public bool HideTray { get; init; }
+    public bool AlignRight { get; init; }
     public int? Position { get; init; }
 
     public bool ShowsProvider(string id) => !HiddenProviderIds.Contains(id, StringComparer.OrdinalIgnoreCase);
@@ -87,9 +91,6 @@ internal static class AppData
             Directory = directory;
     }
 
-    // Packaged builds keep data in LocalCache\Local\AI Usage. Reads through the legacy
-    // path merge in the real %LOCALAPPDATA% folder, so an existing installation can be
-    // imported once without overwriting files already saved by the Store build.
     public static bool MigrateFrom(string legacyDirectory, string dataDirectory)
     {
         try

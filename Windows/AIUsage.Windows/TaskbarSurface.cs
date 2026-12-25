@@ -8,6 +8,9 @@ internal sealed class TaskbarSurface : Forms.Form
     private readonly Forms.ToolTip tip = new();
     private Gdi.Bitmap? image;
     private TaskbarArtwork? artwork;
+    private bool hover, pressed;
+    private float glow; // 0 = no hover plate, 1 = fully shown
+    private readonly Forms.Timer fade = new() { Interval = 15 };
     internal bool Painted { get; private set; }
 
     public TaskbarSurface(Action<string> open)
@@ -20,8 +23,21 @@ internal sealed class TaskbarSurface : Forms.Form
         DoubleBuffered = true;
         ResizeRedraw = true;
         Cursor = Forms.Cursors.Hand;
+        fade.Tick += (_, _) =>
+        {
+            float target = hover ? 1 : 0;
+            // About 200 ms in either direction.
+            glow = target > glow ? Math.Min(target, glow + .08f) : Math.Max(target, glow - .08f);
+            if (glow == target) fade.Stop();
+            Rebuild();
+            Update();
+        };
+        MouseEnter += (_, _) => SetState(true, false);
+        MouseLeave += (_, _) => SetState(false, false);
+        MouseDown += (_, e) => { if (e.Button == Forms.MouseButtons.Left) SetState(true, true); };
         MouseUp += (_, e) =>
         {
+            SetState(hover, false);
             if (e.Button != Forms.MouseButtons.Left || artwork == null || ClientSize.Width <= 0) return;
             if (artwork.ProviderAt((double)e.X / ClientSize.Width) is string providerId) open(providerId);
         };
@@ -34,9 +50,20 @@ internal sealed class TaskbarSurface : Forms.Form
         get
         {
             var parameters = base.CreateParams;
-            parameters.ExStyle |= 0x08000080; // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
+            parameters.ExStyle |= 0x08080080; // WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TOOLWINDOW
             return parameters;
         }
+    }
+
+    protected override void WndProc(ref Forms.Message m)
+    {
+        // UI Automation requests to a window inside Explorer's taskbar can stall it.
+        if (m.Msg == 0x003D) // WM_GETOBJECT
+        {
+            m.Result = 0;
+            return;
+        }
+        base.WndProc(ref m);
     }
 
     public void UpdateMeter(TaskbarArtwork next)
@@ -45,6 +72,15 @@ internal sealed class TaskbarSurface : Forms.Form
         artwork = next;
         tip.SetToolTip(this, next.Readout.Tooltip);
         AccessibleName = next.Readout.Tooltip;
+        Rebuild();
+    }
+
+    private void SetState(bool over, bool down)
+    {
+        if (hover == over && pressed == down) return;
+        hover = over;
+        pressed = down;
+        fade.Start();
         Rebuild();
     }
 
@@ -57,7 +93,7 @@ internal sealed class TaskbarSurface : Forms.Form
     private void Rebuild()
     {
         if (artwork == null || ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
-        var next = artwork.Rasterize(ClientSize.Width, ClientSize.Height);
+        var next = artwork.Rasterize(ClientSize.Width, ClientSize.Height, glow, pressed);
         image?.Dispose();
         image = next;
         Painted = false;
@@ -116,6 +152,7 @@ internal sealed class TaskbarSurface : Forms.Form
             image?.Dispose();
             image = null;
             tip.Dispose();
+            fade.Dispose();
         }
         base.Dispose(disposing);
     }
