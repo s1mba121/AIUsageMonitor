@@ -103,7 +103,10 @@
         <ui:TitleBar DockPanel.Dock="Top"
                 Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}">
             <ui:TitleBar.Icon>
-                <ui:ImageIcon Source="AIUsage.ico"/>
+                <ui:ImageIcon Source="AIUsage.ico"
+                        Width="22"
+                        Height="22"
+                        RenderOptions.BitmapScalingMode="HighQuality"/>
             </ui:TitleBar.Icon>
         </ui:TitleBar>
         <DockPanel x:Name="Rail"
@@ -202,7 +205,7 @@
                                     </Border.Background>
                                 </Border>
                                 <StackPanel DockPanel.Dock="Right"
-                                        VerticalAlignment="Center"
+                                        VerticalAlignment="Top"
                                         MaxWidth="240"
                                         Margin="16,0,0,0">
                                     <ui:Button x:Name="CheckUpdate"
