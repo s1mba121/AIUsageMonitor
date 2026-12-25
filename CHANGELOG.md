@@ -5,12 +5,20 @@
 ### English
 
 - Claude Code is now a provider on macOS and Windows. See five-hour and weekly limits, optional spend limits, token breakdowns and alerts.
-- Token usage is read from local Claude transcripts. To see limits, enable the optional status line bridge. It does not access OAuth credentials or Keychain, keeps your existing status line command and restores it when disabled.
+- Token usage is read from local Claude transcripts. To see limits, enable the optional status line bridge. It does not access OAuth credentials or Keychain, keeps your existing status line command and restores it when disabled. On Windows the bridge runs with the default PowerShell execution policy.
+- Refreshed the Claude view on macOS with shared activity charts, clearer transcript and status line read errors, and more reliable popover sizing.
+- Redesigned the Windows app for Windows 11: Fluent navigation with **Limits**, **Widget**, **System** and **About** pages, refreshed icons and artwork, and instant app theme switching.
+- The Windows taskbar meter now shows up to three chosen values across Cursor, Codex and Claude Code, supports left, right and manual placement on a selected display, and opens a compact flyout with limits and reset times when clicked.
+- Windows **System** now includes a tray icon toggle, update check feedback and the option to open the releases page from portable builds.
 
 ### Русский
 
 - Добавили Claude Code на macOS и Windows: пятичасовой и недельный лимиты, лимит расходов (если есть), разбивка по токенам и уведомления.
-- Расход токенов читается из локальных записей сессий Claude. Для лимитов включите мост строки состояния. Он не обращается к OAuth-данным и Keychain, сохраняет вашу прежнюю команду и восстанавливает её при отключении.
+- Расход токенов читается из локальных записей сессий Claude. Для лимитов включите мост строки состояния. Он не обращается к OAuth-данным и Keychain, сохраняет вашу прежнюю команду и восстанавливает её при отключении. В Windows мост запускается при стандартной политике выполнения PowerShell.
+- Обновили раздел Claude в macOS: общие графики активности, понятные сообщения об ошибках чтения диалогов и строки состояния, более надёжный размер всплывающего окна.
+- Переработали интерфейс Windows в стиле Windows 11: навигация **Лимиты**, **Виджет**, **Система** и **О приложении**, обновлённые значки и оформление, мгновенное переключение темы приложения.
+- Индикатор на панели задач Windows теперь показывает до трёх выбранных показателей Cursor, Codex и Claude Code, размещается слева, справа или вручную на выбранном экране, а по щелчку открывает компактную панель с лимитами и временем сброса.
+- В разделе **Система** Windows появились скрытие значка в трее, понятный результат проверки обновлений и переход на страницу релизов из портативной сборки.
 
 [Source code / Исходный код](https://github.com/s1mba121/AIUsageMonitor/releases/download/v1.5.0/AI-Usage-1.5.0-source.zip) · [English](https://github.com/s1mba121/AIUsageMonitor/blob/v1.5.0/README.md) · [Русский](https://github.com/s1mba121/AIUsageMonitor/blob/v1.5.0/README.ru.md)
 

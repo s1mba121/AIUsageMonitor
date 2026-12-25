@@ -598,7 +598,7 @@ try
         var statusLine = document.RootElement.GetProperty("statusLine");
         Check(statusLine.GetProperty("type").GetString() == "command" &&
             statusLine.GetProperty("command").GetString() == setup.CommandString &&
-            setup.CommandString.StartsWith("powershell -NoProfile -File \"") &&
+            setup.CommandString.StartsWith("powershell -NoProfile -ExecutionPolicy Bypass -File \"") &&
             setup.CommandString.Contains("\"" + setup.ScriptPath.Replace('\\', '/') + "\""),
             "Claude status line writes the PowerShell bridge command");
     }
@@ -754,10 +754,12 @@ try
         var runtimeConfig = claudeSetupRoot.CreateSubdirectory("runtime");
         var runtime = new ClaudeStatusline(runtimeConfig.FullName, claudeSetupRoot.FullName);
         Check(runtime.Enable().Success, "Claude bridge runtime setup");
-        static (int ExitCode, string Output, string Error) RunBridge(string script, string input)
+        static (int ExitCode, string Output, string Error) RunBridge(string command, string input)
         {
-            var info = new ProcessStartInfo("powershell.exe",
-                "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"")
+            const string executable = "powershell.exe";
+            if (!command.StartsWith(executable + " ", StringComparison.Ordinal))
+                throw new Exception("Unexpected Claude bridge command");
+            var info = new ProcessStartInfo(executable, command[(executable.Length + 1)..])
             {
                 UseShellExecute = false,
                 RedirectStandardInput = true,
@@ -778,12 +780,12 @@ try
             return (process.ExitCode, output, error);
         }
         var payload = """{"rate_limits":{"five_hour":{"used_percentage":12,"resets_at":1800000900}}}""";
-        var direct = RunBridge(runtime.ScriptPath, payload);
+        var direct = RunBridge(runtime.CommandString, payload);
         Check(direct.ExitCode == 0 && File.ReadAllText(runtime.CachePath) == payload,
             "Claude bridge script caches status line stdin");
         File.WriteAllText(runtime.PreviousPath, "findstr \".\"");
         var chainedPayload = "{\"model\":{\"display_name\":\"Claude\"}}\n";
-        var chained = RunBridge(runtime.ScriptPath, chainedPayload);
+        var chained = RunBridge(runtime.CommandString, chainedPayload);
         Check(chained.ExitCode == 0 && File.ReadAllText(runtime.CachePath) == chainedPayload &&
             chained.Output.Contains("\"display_name\""),
             $"Claude bridge script chains the previous command (exit {chained.ExitCode}, " +

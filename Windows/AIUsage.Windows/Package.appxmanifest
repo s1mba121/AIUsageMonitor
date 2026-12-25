@@ -31,7 +31,7 @@
     <Application Id="App" Executable="AIUsage.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="AIUsage Monitor"
-        Description="Track Cursor and Codex usage from your Windows taskbar."
+        Description="Track Cursor, Codex and Claude Code usage from your Windows taskbar."
         BackgroundColor="#1B1B1B"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">

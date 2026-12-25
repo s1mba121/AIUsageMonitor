@@ -27,7 +27,8 @@ public sealed class ClaudeStatusline
     public string ScriptPath => Path.Combine(ConfigDirectory, "aiusage-statusline.ps1");
     public string PreviousPath => Path.Combine(ConfigDirectory, "aiusage-statusline-previous");
     public string CachePath => Path.Combine(ConfigDirectory, "aiusage-statusline.json");
-    public string CommandString => "powershell -NoProfile -File \"" + ScriptPath.Replace('\\', '/') + "\"";
+    public string CommandString => "powershell -NoProfile -ExecutionPolicy Bypass -File \"" +
+        ScriptPath.Replace('\\', '/') + "\"";
 
     public ClaudeStatusline()
         : this(ClaudePaths.ConfigDirectory(), ClaudePaths.HomeDirectory())
