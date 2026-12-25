@@ -9,6 +9,8 @@ internal sealed class TaskbarSurface : Forms.Form
     private Gdi.Bitmap? image;
     private TaskbarArtwork? artwork;
     private bool hover, pressed;
+    private float glow; // 0 = no hover plate, 1 = fully shown
+    private readonly Forms.Timer fade = new() { Interval = 15 };
     internal bool Painted { get; private set; }
 
     public TaskbarSurface(Action<string> open)
@@ -21,6 +23,15 @@ internal sealed class TaskbarSurface : Forms.Form
         DoubleBuffered = true;
         ResizeRedraw = true;
         Cursor = Forms.Cursors.Hand;
+        fade.Tick += (_, _) =>
+        {
+            float target = hover ? 1 : 0;
+            // About 200 ms in either direction.
+            glow = target > glow ? Math.Min(target, glow + .08f) : Math.Max(target, glow - .08f);
+            if (glow == target) fade.Stop();
+            Rebuild();
+            Update();
+        };
         MouseEnter += (_, _) => SetState(true, false);
         MouseLeave += (_, _) => SetState(false, false);
         MouseDown += (_, e) => { if (e.Button == Forms.MouseButtons.Left) SetState(true, true); };
@@ -69,6 +80,7 @@ internal sealed class TaskbarSurface : Forms.Form
         if (hover == over && pressed == down) return;
         hover = over;
         pressed = down;
+        fade.Start();
         Rebuild();
     }
 
@@ -81,7 +93,7 @@ internal sealed class TaskbarSurface : Forms.Form
     private void Rebuild()
     {
         if (artwork == null || ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
-        var next = artwork.Rasterize(ClientSize.Width, ClientSize.Height, hover, pressed);
+        var next = artwork.Rasterize(ClientSize.Width, ClientSize.Height, glow, pressed);
         image?.Dispose();
         image = next;
         Painted = false;
@@ -140,6 +152,7 @@ internal sealed class TaskbarSurface : Forms.Form
             image?.Dispose();
             image = null;
             tip.Dispose();
+            fade.Dispose();
         }
         base.Dispose(disposing);
     }

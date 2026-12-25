@@ -74,20 +74,21 @@ internal sealed class TaskbarArtwork
         return segments[^1].ProviderId;
     }
 
-    public Gdi.Bitmap Rasterize(int width, int height, bool hover = false, bool pressed = false)
+    public Gdi.Bitmap Rasterize(int width, int height, float glow = 0, bool pressed = false)
     {
         var visual = new DrawingVisual();
         using (var context = visual.RenderOpen())
         {
             var background = new SolidColorBrush(Light ? Color.FromRgb(237, 241, 247) : Color.FromRgb(34, 35, 38));
             context.DrawRectangle(background, null, new Rect(0, 0, width, height));
-            if (hover)
+            if (glow > 0)
             {
                 // The soft rounded plate of Windows 11 taskbar buttons, weaker while pressed.
                 double unit = (double)height / Height;
-                byte fill = Light ? (byte)(pressed ? 90 : 165) : (byte)(pressed ? 10 : 20);
+                double ease = glow * glow * (3 - 2 * glow);
+                byte fill = (byte)(ease * (Light ? pressed ? 90 : 165 : pressed ? 10 : 20));
                 context.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(fill, 255, 255, 255)),
-                    new Pen(new SolidColorBrush(Color.FromArgb(Light ? (byte)18 : (byte)16,
+                    new Pen(new SolidColorBrush(Color.FromArgb((byte)(ease * (Light ? 18 : 16)),
                         Light ? (byte)0 : (byte)255, Light ? (byte)0 : (byte)255, Light ? (byte)0 : (byte)255)), unit),
                     new Rect(unit / 2, unit / 2, Math.Max(0, width - unit), Math.Max(0, height - unit)),
                     4 * unit, 4 * unit);

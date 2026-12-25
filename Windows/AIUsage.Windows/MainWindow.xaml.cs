@@ -47,16 +47,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         Height = Math.Clamp(SystemParameters.WorkArea.Height - 16, MinHeight, Height);
         BuildProviderViews();
         BuildSlotRows();
-        foreach (var provider in registry.Providers)
-            BannerIcons.Children.Add(new System.Windows.Shapes.Path
-            {
-                Data = provider.Icon,
-                Width = 34,
-                Height = 34,
-                Stretch = Stretch.Uniform,
-                Fill = System.Windows.Media.Brushes.White,
-                Margin = new Thickness(10, 0, 10, 0)
-            });
+        Refresh.Visibility = Visibility.Collapsed;
         dock = new TaskbarWidget(_ => ToggleFlyout(), providerId => registry.Find(providerId)?.Icon);
         using var resource = Application.GetResourceStream(new Uri("AIUsage.ico", UriKind.Relative))!.Stream;
         using var loaded = new System.Drawing.Icon(resource, 32, 32);
@@ -162,6 +153,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         Overview.Visibility = page == HomeTab ? Visibility.Visible : Visibility.Collapsed;
         Accounts.Visibility = page == AccountsTab ? Visibility.Visible : Visibility.Collapsed;
         Preferences.Visibility = page == SettingsTab ? Visibility.Visible : Visibility.Collapsed;
+        Refresh.Visibility = page == UsageTab ? Visibility.Visible : Visibility.Collapsed;
         Usage.Visibility = page == UsageTab ? Visibility.Visible : Visibility.Collapsed;
         TaskbarPage.Visibility = page == TaskbarTab ? Visibility.Visible : Visibility.Collapsed;
         InfoPage.Visibility = page == AboutTab ? Visibility.Visible : Visibility.Collapsed;
@@ -207,7 +199,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         System.Windows.Automation.AutomationProperties.SetName(Refresh, (string)Refresh.ToolTip);
         HomeTab.Content = T("Overview", "Главная");
         AccountsTab.Content = T("Accounts", "Аккаунты");
-        SettingsTab.Content = T("Settings", "Настройки");
+        SettingsTab.Content = T("System", "Система");
         AboutTab.Content = T("About", "О приложении");
         ExpandMenu.ToolTip = T("Toggle navigation", "Развернуть или свернуть меню");
         System.Windows.Automation.AutomationProperties.SetName(ExpandMenu, (string)ExpandMenu.ToolTip);
@@ -216,7 +208,17 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         Period.ItemsSource = new[] { T("Last 7 days", "За 7 дней"), T("Last 30 days", "За 30 дней") };
         Period.SelectedIndex = options.Days == 7 ? 0 : 1;
         LocalizeUpdate();
-        TaskbarTab.Content = T("Taskbar", "Панель задач");
+        TaskbarTab.Content = T("Widget", "Виджет");
+        LookTitle.Text = T("Appearance", "Внешний вид");
+        StartTitle.Text = T("Startup and tray", "Запуск и трей");
+        MonitorTitle.Text = T("Monitoring", "Мониторинг");
+        ExitTitle.Text = T("Exit", "Выход");
+        QuitLabel.Text = T("Close the app completely", "Полностью закрыть приложение");
+        ValuesTitle.Text = T("Values", "Показатели");
+        PlaceTitle.Text = T("Placement", "Расположение");
+        Coffee.Content = T("☕  Buy me a coffee", "☕  Купить мне кофе");
+        StarText.Text = T("Like the app? Give it a star on GitHub.", "Нравится приложение? Поставьте звёздочку на GitHub.");
+        Star.Content = T("GitHub repository  ↗", "Репозиторий GitHub  ↗");
         SettingsSummary.Text = T("Language, startup, notifications", "Язык, автозапуск, уведомления");
         IntervalHint.Text = T("How often usage is checked", "Как часто проверяется расход");
         PinHint.Text = T("A compact meter next to your apps", "Компактный индикатор рядом с приложениями");
@@ -255,15 +257,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         UpdateSlots();
         RemainingLabel.Text = T("Show remaining quota", "Показывать остаток лимита");
         Remaining.IsChecked = options.Remaining;
-        ManualLabel.Text = T("Choose position manually", "Выбрать положение вручную");
-        Manual.IsChecked = options.Position.HasValue;
+        ManualLabel.Text = T("Position on the taskbar", "Положение на панели задач");
+        var places = new[] { T("Left", "Слева"), T("Right", "Справа"), T("Manual", "Вручную") };
+        for (int index = 0; index < places.Length; index++) ((ComboBoxItem)PositionChoice.Items[index]).Content = places[index];
+        PositionChoice.SelectedIndex = options.Position.HasValue ? 2 : options.AlignRight ? 1 : 0;
         BarPosition.Visibility = options.Position.HasValue ? Visibility.Visible : Visibility.Collapsed;
         BarPosition.Value = options.Position ?? 0;
         System.Windows.Automation.AutomationProperties.SetName(BarPosition, T("Taskbar position", "Положение на панели задач"));
         AlertsLabel.Text = T("Notify at 80%, 90% and 100%", "Уведомлять при 80%, 90% и 100%");
         Alerts.IsChecked = options.Alerts;
         UsageTab.Content = T("Limits", "Лимиты");
-        BannerText.Text = T("Cursor, Codex and Claude Code limits on your taskbar", "Лимиты Cursor, Codex и Claude Code на панели задач");
         ThemeLabel.Text = T("App theme", "Тема приложения");
         ScreenLabel.Text = T("Taskbar meter screen", "Экран с индикатором");
         TrayLabel.Text = T("Hide tray icon", "Скрыть значок в трее");
@@ -275,7 +278,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         ApplyTray();
         System.Windows.Automation.AutomationProperties.SetName(HideTray, TrayLabel.Text);
         foreach (var (control, label) in new (FrameworkElement, TextBlock)[] { (Startup, StartupLabel), (Pin, PinLabel),
-            (Remaining, RemainingLabel), (Manual, ManualLabel), (Alerts, AlertsLabel) })
+            (Remaining, RemainingLabel), (PositionChoice, ManualLabel), (Alerts, AlertsLabel) })
             System.Windows.Automation.AutomationProperties.SetName(control, label.Text);
         UpdateAccountViews();
         VersionText.Text = "v" + typeof(App).Assembly.GetName().Version?.ToString(3);
@@ -294,7 +297,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
             System.Windows.Automation.AutomationProperties.SetName(box, label.Text);
         Quit.Content = T("Quit", "Выйти");
         menu.Items[0].Text = Title;
-        menu.Items[1].Text = T("Settings", "Настройки");
+        menu.Items[1].Text = T("System", "Система");
         menu.Items[3].Text = T("Quit", "Выйти");
         Heading.Text = (string)new[] { HomeTab, UsageTab, AccountsTab, TaskbarTab, SettingsTab, AboutTab }
             .First(tab => tab.IsChecked == true).Content;
@@ -530,7 +533,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
             Screen = (ScreenChoice.SelectedItem as ComboBoxItem)?.Tag is string { Length: > 0 } screen ? screen : null,
             HideTray = HideTray.IsChecked == true,
             Remaining = Remaining.IsChecked == true,
-            Position = Manual.IsChecked == true ? (int)BarPosition.Value : null,
+            Position = PositionChoice.SelectedIndex == 2 ? options.Position ?? (options.AlignRight ? 100 : 0) : null,
+            AlignRight = PositionChoice.SelectedIndex == 1,
             Alerts = Alerts.IsChecked == true
         };
         Save();
@@ -583,9 +587,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
     private void PositionMeter()
     {
         if (disposed) return;
-        attached = options.Pin ? dock.Position(options.Position, options.Russian) : dock.Hide();
+        attached = options.Pin ? dock.Position(options.Position, options.Russian, options.AlignRight) : dock.Hide();
         MeterDetail.Text = !attached ? dock.Detail : options.Position.HasValue
             ? T("Manual position", "Положение выбрано вручную")
+            : options.AlignRight ? T("Next to the tray", "Рядом с треем")
             : T("Leftmost free space", "У левого края панели задач");
         MeterDetail.ToolTip = dock.Detail;
         var chosen = SelectedSlots();
@@ -755,6 +760,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
     {
         OpenUrl("https://github.com/s1mba121/AIUsageMonitor", "GitHub");
     }
+
+    private void CoffeeClick(object sender, RoutedEventArgs e) => OpenUrl("https://ko-fi.com/H0H62CXLEN", "Ko-fi");
 
     private void PrivacyClick(object sender, RoutedEventArgs e)
     {

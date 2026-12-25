@@ -176,11 +176,6 @@
             </DockPanel>
             <DockPanel DockPanel.Dock="Bottom"
                     Margin="24,6,22,12">
-                <ui:Button x:Name="Quit"
-                        DockPanel.Dock="Right"
-                        Appearance="Transparent"
-                        Click="QuitClick"
-                        Padding="10,5"/>
                 <TextBlock x:Name="Footer"
                         VerticalAlignment="Center"
                         Style="{StaticResource Muted}"/>
@@ -210,38 +205,10 @@
                     <StackPanel x:Name="Overview">
                         <Border Style="{StaticResource Card}"
                                 Margin="6,6,6,4"
-                                Padding="14">
-                            <DockPanel>
-                                <Border Width="194"
-                                        Height="94"
-                                        CornerRadius="6"
-                                        Margin="0,0,16,0">
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0,0"
-                                                EndPoint="1,1">
-                                            <GradientStop Color="#1B2A6B"
-                                                    Offset="0"/>
-                                            <GradientStop Color="#6B3FA0"
-                                                    Offset="0.6"/>
-                                            <GradientStop Color="#D9774F"
-                                                    Offset="1"/>
-                                        </LinearGradientBrush>
-                                    </Border.Background>
-                                    <StackPanel x:Name="BannerIcons"
-                                            Orientation="Horizontal"
-                                            HorizontalAlignment="Center"
-                                            VerticalAlignment="Center"/>
-                                </Border>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="AI Usage"
-                                            FontWeight="SemiBold"
-                                            FontSize="18"/>
-                                    <TextBlock x:Name="BannerText"
-                                            Style="{StaticResource Muted}"
-                                            TextWrapping="Wrap"
-                                            Margin="0,4,0,0"/>
-                                </StackPanel>
-                            </DockPanel>
+                                Padding="8">
+                            <Image Source="pack://application:,,,/Overview.png"
+                                    MaxHeight="280"
+                                    RenderOptions.BitmapScalingMode="HighQuality"/>
                         </Border>
                         <TextBlock x:Name="ControlsTitle"
                                 Style="{StaticResource SectionTitle}"
@@ -337,6 +304,21 @@
                                 </DockPanel>
                             </ui:Button>
                         </UniformGrid>
+                        <ui:Button x:Name="Coffee"
+                                Click="CoffeeClick"
+                                HorizontalAlignment="Left"
+                                Margin="6,6,6,12"
+                                Padding="14,8"/>
+                        <DockPanel Margin="6,0,6,8">
+                            <ui:Button x:Name="Star"
+                                    DockPanel.Dock="Right"
+                                    Click="GitHubClick"
+                                    Margin="12,0,0,0"/>
+                            <TextBlock x:Name="StarText"
+                                    Style="{StaticResource Muted}"
+                                    TextWrapping="Wrap"
+                                    VerticalAlignment="Center"/>
+                        </DockPanel>
                     </StackPanel>
                     <StackPanel x:Name="Usage"
                             Visibility="Collapsed">
@@ -356,6 +338,9 @@
                     <StackPanel x:Name="Preferences"
                             Visibility="Collapsed"
                             Margin="6,0">
+                        <TextBlock x:Name="LookTitle"
+                                Style="{StaticResource SectionTitle}"
+                                Margin="0,14,0,8"/>
                         <Border Style="{StaticResource Row}">
                             <DockPanel>
                                 <TextBlock Text="&#xF2B7;"
@@ -397,20 +382,26 @@
                                         Margin="0,0,12,0"/>
                             </DockPanel>
                         </Border>
+                        <TextBlock x:Name="StartTitle"
+                                Style="{StaticResource SectionTitle}"
+                                Margin="0,14,0,8"/>
                         <Border Style="{StaticResource Row}">
                             <DockPanel>
-                                <TextBlock Text="&#xE7F8;"
+                                <TextBlock Text="&#xE7E8;"
                                         Style="{StaticResource TileIcon}"
                                         FontSize="19"/>
-                                <ComboBox x:Name="ScreenChoice"
+                                <ui:ToggleSwitch x:Name="Startup"
                                         DockPanel.Dock="Right"
-                                        MinWidth="210"
-                                        VerticalAlignment="Center"
-                                        SelectionChanged="OptionsChanged"></ComboBox>
-                                <TextBlock x:Name="ScreenLabel"
-                                        VerticalAlignment="Center"
-                                        TextWrapping="Wrap"
-                                        Margin="0,0,12,0"/>
+                                        Click="ChangeStartup"
+                                        ToolTipService.ShowOnDisabled="True"/>
+                                <StackPanel VerticalAlignment="Center"
+                                        Margin="0,0,12,0">
+                                    <TextBlock x:Name="StartupLabel"
+                                            TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="StoreUpdates"
+                                            Style="{StaticResource Muted}"
+                                            Margin="0,2,0,0"/>
+                                </StackPanel>
                             </DockPanel>
                         </Border>
                         <Border Style="{StaticResource Row}">
@@ -427,6 +418,9 @@
                                         Margin="0,0,12,0"/>
                             </DockPanel>
                         </Border>
+                        <TextBlock x:Name="MonitorTitle"
+                                Style="{StaticResource SectionTitle}"
+                                Margin="0,14,0,8"/>
                         <Border Style="{StaticResource Row}">
                             <DockPanel>
                                 <TextBlock Text="&#xE72C;"
@@ -449,25 +443,6 @@
                         </Border>
                         <Border Style="{StaticResource Row}">
                             <DockPanel>
-                                <TextBlock Text="&#xE7E8;"
-                                        Style="{StaticResource TileIcon}"
-                                        FontSize="19"/>
-                                <ui:ToggleSwitch x:Name="Startup"
-                                        DockPanel.Dock="Right"
-                                        Click="ChangeStartup"
-                                        ToolTipService.ShowOnDisabled="True"/>
-                                <StackPanel VerticalAlignment="Center"
-                                        Margin="0,0,12,0">
-                                    <TextBlock x:Name="StartupLabel"
-                                            TextWrapping="Wrap"/>
-                                    <TextBlock x:Name="StoreUpdates"
-                                            Style="{StaticResource Muted}"
-                                            Margin="0,2,0,0"/>
-                                </StackPanel>
-                            </DockPanel>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <DockPanel>
                                 <TextBlock Text="&#xEA8F;"
                                         Style="{StaticResource TileIcon}"
                                         FontSize="19"/>
@@ -482,6 +457,23 @@
                                             Style="{StaticResource Muted}"
                                             Margin="0,2,0,0"/>
                                 </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <TextBlock x:Name="ExitTitle"
+                                Style="{StaticResource SectionTitle}"
+                                Margin="0,14,0,8"/>
+                        <Border Style="{StaticResource Row}">
+                            <DockPanel>
+                                <TextBlock Text="&#xE7E8;"
+                                        Style="{StaticResource TileIcon}"
+                                        FontSize="19"/>
+                                <ui:Button x:Name="Quit"
+                                        DockPanel.Dock="Right"
+                                        Click="QuitClick"
+                                        Padding="18,6"/>
+                                <TextBlock x:Name="QuitLabel"
+                                        VerticalAlignment="Center"
+                                        TextWrapping="Wrap"/>
                             </DockPanel>
                         </Border>
                     </StackPanel>
@@ -506,8 +498,10 @@
                                 </StackPanel>
                             </DockPanel>
                         </Border>
-                        <StackPanel x:Name="Placement"
-                                Margin="0,8,0,0">
+                        <StackPanel x:Name="Placement">
+                            <TextBlock x:Name="ValuesTitle"
+                                    Style="{StaticResource SectionTitle}"
+                                    Margin="0,14,0,8"/>
                             <StackPanel x:Name="SlotRows"/>
                             <Border Style="{StaticResource Row}">
                                 <DockPanel>
@@ -527,14 +521,39 @@
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
+                            <TextBlock x:Name="PlaceTitle"
+                                    Style="{StaticResource SectionTitle}"
+                                    Margin="0,14,0,8"/>
+                            <Border Style="{StaticResource Row}">
+                                <DockPanel>
+                                    <TextBlock Text="&#xE7F8;"
+                                            Style="{StaticResource TileIcon}"
+                                            FontSize="19"/>
+                                    <ComboBox x:Name="ScreenChoice"
+                                            DockPanel.Dock="Right"
+                                            MinWidth="210"
+                                            VerticalAlignment="Center"
+                                            SelectionChanged="OptionsChanged"></ComboBox>
+                                    <TextBlock x:Name="ScreenLabel"
+                                            VerticalAlignment="Center"
+                                            TextWrapping="Wrap"
+                                            Margin="0,0,12,0"/>
+                                </DockPanel>
+                            </Border>
                             <Border Style="{StaticResource Row}">
                                 <DockPanel>
                                     <TextBlock Text="&#xE7C2;"
                                             Style="{StaticResource TileIcon}"
                                             FontSize="19"/>
-                                    <ui:ToggleSwitch x:Name="Manual"
+                                    <ComboBox x:Name="PositionChoice"
                                             DockPanel.Dock="Right"
-                                            Click="OptionsChanged"/>
+                                            MinWidth="150"
+                                            VerticalAlignment="Center"
+                                            SelectionChanged="OptionsChanged">
+                                        <ComboBoxItem/>
+                                        <ComboBoxItem/>
+                                        <ComboBoxItem/>
+                                    </ComboBox>
                                     <StackPanel VerticalAlignment="Center"
                                             Margin="0,0,12,0">
                                         <TextBlock x:Name="ManualLabel"

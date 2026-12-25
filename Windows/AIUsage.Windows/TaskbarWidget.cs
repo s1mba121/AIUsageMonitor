@@ -55,7 +55,6 @@ internal sealed class TaskbarWidget(Action<string> open, Func<string, Geometry?>
         return new(frame, result);
     }
 
-    // UI Automation can block while Explorer rebuilds the taskbar. Never block the UI thread on it.
     private void Probe(nint handle, int left, int right)
     {
         var key = (handle, left, right);
@@ -86,7 +85,7 @@ internal sealed class TaskbarWidget(Action<string> open, Func<string, Geometry?>
         return primary;
     }
 
-    public bool Position(int? percent, bool ru)
+    public bool Position(int? percent, bool ru, bool alignRight = false)
     {
         string T(string en, string russian) => ru ? russian : en;
         if (artwork == null) return Hide();
@@ -117,7 +116,7 @@ internal sealed class TaskbarWidget(Action<string> open, Func<string, Geometry?>
         var tray = PInvoke.FindWindowEx(bar, default(HWND), "TrayNotifyWnd", null);
         int right = tray != default(HWND) && PInvoke.GetWindowRect(tray, out var area) && area.left > rect.left + width / 2
             ? Math.Min(width, area.left - rect.left) : width - (int)(250 * scale);
-        var x = TaskbarLayout.Place(width, w, (int)Math.Ceiling(5 * scale), layout.Buttons, percent, right);
+        var x = TaskbarLayout.Place(width, w, (int)Math.Ceiling(5 * scale), layout.Buttons, percent, right, alignRight);
         if (x == null) return Hide(T("Choose a position manually", "Выберите положение вручную") + $" · {info}");
 
         try
@@ -138,7 +137,6 @@ internal sealed class TaskbarWidget(Action<string> open, Func<string, Geometry?>
     private string? PlaceWindow(HWND bar, System.Drawing.Point origin, int x, int y, int w, int h, TaskbarArtwork art, bool ru, out string actual)
     {
         actual = "—";
-        // Explorer destroys its child windows when it restarts, so a lost handle means a new panel.
         if (panel != null && (panel.IsDisposed || !panel.IsHandleCreated)) Release();
         panel ??= new TaskbarSurface(open) { Size = new System.Drawing.Size(w, h) };
         panel.UpdateMeter(art);
@@ -151,7 +149,6 @@ internal sealed class TaskbarWidget(Action<string> open, Func<string, Geometry?>
             return error;
         }
 
-        // Child coordinates are relative to the taskbar. HWND_TOP keeps us above its XAML layer.
         int left = x - origin.X, above = y - origin.Y;
         var top = default(HWND);
         var flags = SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW;

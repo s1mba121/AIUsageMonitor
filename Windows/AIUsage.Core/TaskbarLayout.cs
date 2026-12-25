@@ -15,7 +15,7 @@ public static class TaskbarLayout
 
     // All coordinates are physical pixels relative to the primary taskbar.
     public static int? Place(int width, int required, int gap, IEnumerable<SpanX> occupied,
-        int? manualPercent = null, int? trayStart = null)
+        int? manualPercent = null, int? trayStart = null, bool fromRight = false)
     {
         int end = trayStart is > 0 && trayStart < width ? trayStart.Value : width;
         int last = end - gap - required;
@@ -26,6 +26,20 @@ public static class TaskbarLayout
         var rows = occupied.Where(x => x.End > 0 && x.Start < end && x.End > x.Start)
             .OrderBy(x => x.Start).ToArray();
         if (rows.Length == 0 && !trayStart.HasValue) return null;
+
+        if (fromRight)
+        {
+            // The free space closest to the tray.
+            int spot = last;
+            foreach (var item in rows.OrderByDescending(x => x.End))
+            {
+                if (item.Start - gap >= spot + required) continue;
+                if (item.End + gap <= spot) break;
+                spot = item.Start - gap - required;
+                if (spot < gap) return null;
+            }
+            return spot;
+        }
 
         int cursor = gap;
         foreach (var item in rows)
