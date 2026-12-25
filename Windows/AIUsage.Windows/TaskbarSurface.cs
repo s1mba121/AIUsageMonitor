@@ -34,9 +34,20 @@ internal sealed class TaskbarSurface : Forms.Form
         get
         {
             var parameters = base.CreateParams;
-            parameters.ExStyle |= 0x08000080; // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
+            parameters.ExStyle |= 0x08080080; // WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TOOLWINDOW
             return parameters;
         }
+    }
+
+    protected override void WndProc(ref Forms.Message m)
+    {
+        // UI Automation requests to a window inside Explorer's taskbar can stall it.
+        if (m.Msg == 0x003D) // WM_GETOBJECT
+        {
+            m.Result = 0;
+            return;
+        }
+        base.WndProc(ref m);
     }
 
     public void UpdateMeter(TaskbarArtwork next)
