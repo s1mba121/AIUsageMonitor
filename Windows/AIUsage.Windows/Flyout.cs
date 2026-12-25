@@ -1,0 +1,82 @@
+using System.Windows.Input;
+using System.Windows.Interop;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.UI.WindowsAndMessaging;
+using Forms = System.Windows.Forms;
+
+namespace AIUsage.Desktop;
+
+internal sealed record FlyoutRow(string Name, string Value, double? Used, string Reset);
+
+// Small panel above the taskbar meter, in the manner of a Windows 11 flyout.
+internal sealed class Flyout : Window
+{
+    public Flyout(IEnumerable<FlyoutRow> rows, string openText, Action open)
+    {
+        Title = "AI Usage";
+        WindowStyle = WindowStyle.None;
+        ResizeMode = ResizeMode.NoResize;
+        AllowsTransparency = true;
+        Background = System.Windows.Media.Brushes.Transparent;
+        ShowInTaskbar = false;
+        Topmost = true;
+        Width = 320;
+        SizeToContent = SizeToContent.Height;
+
+        var list = new StackPanel { Margin = new Thickness(16) };
+        foreach (var row in rows)
+        {
+            var head = new DockPanel();
+            var value = Text(row.Value, 14, "TextFillColorPrimaryBrush");
+            value.FontWeight = FontWeights.SemiBold;
+            DockPanel.SetDock(value, Dock.Right);
+            head.Children.Add(value);
+            head.Children.Add(Text(row.Name, 13, "TextFillColorPrimaryBrush"));
+            list.Children.Add(head);
+            list.Children.Add(new ProgressBar { Maximum = 100, Value = row.Used ?? 0, Height = 4, Margin = new Thickness(0, 6, 0, 4) });
+            var reset = Text(row.Reset, 11, "TextFillColorSecondaryBrush");
+            reset.Margin = new Thickness(0, 0, 0, 12);
+            list.Children.Add(reset);
+        }
+        var button = new Wpf.Ui.Controls.Button { Content = openText, HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch };
+        button.Click += (_, _) => { Close(); open(); };
+        list.Children.Add(button);
+
+        var frame = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Child = list };
+        frame.SetResourceReference(Border.BackgroundProperty, "ApplicationBackgroundBrush");
+        frame.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+        Content = frame;
+
+        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
+    }
+
+    private static TextBlock Text(string text, double size, string brush)
+    {
+        var block = new TextBlock { Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap };
+        block.SetResourceReference(TextBlock.ForegroundProperty, brush);
+        return block;
+    }
+
+    // Opens centred above the pointer, kept inside the work area. Coordinates are physical pixels.
+    public void ShowAtPointer()
+    {
+        var pointer = Forms.Cursor.Position;
+        var area = Forms.Screen.FromPoint(pointer).WorkingArea;
+        Show();
+        UpdateLayout();
+        var handle = new HWND(new WindowInteropHelper(this).Handle);
+        // Twice: moving to a monitor with another scale changes the window size.
+        for (int pass = 0; pass < 2; pass++)
+        {
+            if (!PInvoke.GetWindowRect(handle, out var rect)) break;
+            int width = rect.right - rect.left, height = rect.bottom - rect.top;
+            int x = Math.Max(area.Left + 8, Math.Min(pointer.X - width / 2, area.Right - width - 8));
+            int y = pointer.Y > area.Top + area.Height / 2 ? area.Bottom - height - 8 : area.Top + 8;
+            PInvoke.SetWindowPos(handle, default, x, y, 0, 0,
+                SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOZORDER);
+        }
+        Activate();
+        Deactivated += (_, _) => Dispatcher.InvokeAsync(Close);
+    }
+}

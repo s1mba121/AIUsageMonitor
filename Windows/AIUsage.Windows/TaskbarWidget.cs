@@ -72,12 +72,25 @@ internal sealed class TaskbarWidget(Action<string> open, Func<string, Geometry?>
     }
 
     public string Detail { get; private set; } = "";
+    public string? ScreenName { get; set; }
+
+    private HWND FindBar()
+    {
+        var primary = PInvoke.FindWindow("Shell_TrayWnd", null);
+        if (ScreenName == null || (primary != default(HWND) && Screen.FromHandle((nint)primary).DeviceName == ScreenName))
+            return primary;
+        // Other displays have their own taskbar window, if Windows is set to show one.
+        for (var bar = PInvoke.FindWindowEx(default(HWND), default(HWND), "Shell_SecondaryTrayWnd", null); bar != default(HWND);
+             bar = PInvoke.FindWindowEx(default(HWND), bar, "Shell_SecondaryTrayWnd", null))
+            if (Screen.FromHandle((nint)bar).DeviceName == ScreenName) return bar;
+        return primary;
+    }
 
     public bool Position(int? percent, bool ru)
     {
         string T(string en, string russian) => ru ? russian : en;
         if (artwork == null) return Hide();
-        var bar = PInvoke.FindWindow("Shell_TrayWnd", null);
+        var bar = FindBar();
         if (bar == default(HWND) || !PInvoke.IsWindowVisible(bar) || !PInvoke.GetWindowRect(bar, out var rect))
             return Hide(T("Taskbar not found", "Панель задач не найдена"));
         if (lastBar != bar)

@@ -1,0 +1,431 @@
+{
+  "project": "AI Usage (AIUsageMonitor)",
+  "version": "1.5.0",
+  "reviewed_at": "2026-12-25",
+  "branch": "windows-win11-design",
+  "commit": "7fdbae686647a80c7718952d91decd09bee27be1",
+  "working_tree_dirty": true,
+  "working_tree_notes": "На старте ревью дерево было чистым. В ходе ревью появились неотслеживаемые пустые файлы .github/prompts/code-review.md, .github/scripts/ai-review.py, .github/workflows/ai-code-review.yml; они не входят в commit 7fdbae6 и не создавались данным ревью. Исходный код не изменялся.",
+  "overall_score": 65.0,
+  "score_interpretation": "Needs Improvement",
+  "category_scores": {
+    "architecture": 7.0,
+    "code_quality": 6.5,
+    "security": 7.0,
+    "business_logic": 6.0,
+    "performance": 6.5,
+    "testing": 5.5,
+    "devops_infrastructure": 7.0,
+    "documentation": 5.5
+  },
+  "category_weights": {
+    "architecture": 0.15,
+    "code_quality": 0.15,
+    "security": 0.2,
+    "business_logic": 0.15,
+    "performance": 0.1,
+    "testing": 0.1,
+    "devops_infrastructure": 0.1,
+    "documentation": 0.05
+  },
+  "release_verdict": "RELEASE BLOCKED",
+  "findings_count": 12,
+  "severity_counts": {
+    "CRITICAL": 0,
+    "HIGH": 1,
+    "MEDIUM": 8,
+    "LOW": 3,
+    "INFO": 0
+  },
+  "findings": [
+    {
+      "id": "CR-001",
+      "title": "Windows Claude status line bridge fails under default Restricted PowerShell execution policy",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "status": "confirmed",
+      "category": "Business Logic",
+      "files": [
+        {"path": "Windows/AIUsage.Core/ClaudeStatusline.cs", "lines": "30, 156-204"},
+        {"path": "Windows/AIUsage.Tests/Program.cs", "lines": "596-603, 757-760"}
+      ],
+      "code_fragment": "public string CommandString => \"powershell -NoProfile -File \\\"\" + ScriptPath.Replace('\\\\', '/') + \"\\\"\"; // тест запускает powershell.exe с -ExecutionPolicy Bypass вместо CommandString",
+      "description": "Команда statusLine для Claude Code запускает PowerShell без -ExecutionPolicy Bypass. На Windows 11 по умолчанию действует политика Restricted, поэтому aiusage-statusline.ps1 не исполняется: кэш не обновляется, лимиты Claude не появляются, предыдущая команда строки состояния не вызывается. Тест RunBridge добавляет -ExecutionPolicy Bypass и маскирует дефект.",
+      "reproduction": "Windows 11 с Get-ExecutionPolicy = Restricted; включить мост строки состояния Claude в AI Usage; отправить запрос в Claude Code; проверить aiusage-statusline.json и вывод строки состояния.",
+      "impact": "Основная новая функция Claude Code на Windows не работает у пользователей со стандартной политикой PowerShell; ломается существующая строка состояния пользователя до отключения моста.",
+      "recommendation": "Добавить -ExecutionPolicy Bypass в CommandString; обновить тест так, чтобы он исполнял фактическую CommandString; проверить сценарий Restricted.",
+      "fix_example": "public string CommandString => \"powershell -NoProfile -ExecutionPolicy Bypass -File \\\"\" + ScriptPath.Replace('\\\\', '/') + \"\\\"\";",
+      "test": "Запуск сгенерированного скрипта с аргументами из CommandString; проверка записи cache и цепочки предыдущей команды; отдельная проверка наличия -ExecutionPolicy Bypass и исполнения при Restricted.",
+      "complexity": "S"
+    },
+    {
+      "id": "CR-002",
+      "title": "Политика конфиденциальности, README и Store-манифест не раскрывают Claude Code",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "status": "confirmed",
+      "category": "Documentation",
+      "files": [
+        {"path": "docs/privacy.md", "lines": "24-53, 76-99 (нет упоминаний Claude)"},
+        {"path": "README.md", "lines": "21, 43, 49, 58, 65"},
+        {"path": "README.ru.md", "lines": "21, 43, 49, 58, 65"},
+        {"path": "docs/macOS.md", "lines": "20-27"},
+        {"path": "Windows/README.md", "lines": "25-37, 53-60"},
+        {"path": "Windows/AIUsage.Windows/Package.appxmanifest", "lines": "18, 32-34"}
+      ],
+      "code_fragment": "docs/privacy.md: разделы Cursor/Codex есть, раздела Claude Code нет; Package.appxmanifest: Properties/Description упоминает Claude, uap:VisualElements/Description — только Cursor и Codex.",
+      "description": "Claude Code читает ~/.claude/projects/**/*.jsonl, ~/.claude.json (email), ~/.claude/settings.json и aiusage-statusline.json; по действию пользователя изменяет statusLine, создаёт скрипт и previous/cache файлы. Это не отражено в политике конфиденциальности и руководствах; Store-манифест содержит противоречивые описания.",
+      "reproduction": "grep -i claude docs/privacy.md не находит совпадений; README/Windows README не описывают Claude Code; в Package.appxmanifest два разных Description.",
+      "impact": "Некорректное информирование пользователей о доступе к локальным данным и изменении конфигурации стороннего ПО; риск замечаний при сертификации Microsoft Store; пользователи не знают, как настроить/отключить мост.",
+      "recommendation": "Добавить раздел Claude Code в docs/privacy.md (читаемые/изменяемые файлы, кэш, хранение, удаление); обновить README.md, README.ru.md, docs/macOS.md, docs/macOS.ru.md, Windows/README.md; синхронизировать оба Description в Package.appxmanifest.",
+      "fix_example": "### Claude Code\\n- Local transcripts: reads ~/.claude/projects/**/*.jsonl ...\\n- Optional status line bridge: updates statusLine in ~/.claude/settings.json, writes aiusage-statusline.sh/.ps1 and aiusage-statusline.json.",
+      "test": "Проверка наличия раздела Claude и упоминаний settings.json/aiusage-statusline.json в docs/privacy.md; проверка согласованности Description в манифесте; ручной чек-лист Store-листинга.",
+      "complexity": "S"
+    },
+    {
+      "id": "CR-003",
+      "title": "macOS Codex child process inherits CURSOR_USAGE_TOKEN environment variable",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "status": "confirmed",
+      "category": "Security",
+      "files": [
+        {"path": "Sources/Codex/CodexAppServerClient.swift", "lines": "143-156"},
+        {"path": "Windows/AIUsage.Core/CodexClient.cs", "lines": "59"}
+      ],
+      "code_fragment": "let proc = Process(); proc.executableURL = binary; proc.arguments = [\"app-server\", \"--listen\", \"stdio://\"]; // proc.environment не задаётся",
+      "description": "Process на macOS наследует окружение родителя, включая CURSOR_USAGE_TOKEN. Локальный процесс codex app-server получает bearer-токен Cursor, хотя Windows-версия явно удаляет эту переменную.",
+      "reproduction": "Запустить приложение с CURSOR_USAGE_TOKEN в окружении и обновить провайдер Codex; проверить окружение дочернего codex-процесса.",
+      "impact": "Избыточное раскрытие токена Cursor дочернему процессу Codex/CLI; при логировании или компрометации дочернего процесса токен может утечь.",
+      "recommendation": "Формировать proc.environment копией окружения без CURSOR_USAGE_TOKEN (и других секретов).",
+      "fix_example": "var env = ProcessInfo.processInfo.environment; env.removeValue(forKey: \"CURSOR_USAGE_TOKEN\"); proc.environment = env",
+      "test": "Фиктивный app-server возвращает наличие/отсутствие CURSOR_USAGE_TOKEN в окружении; тест с выставленной переменной проверяет, что дочерний процесс её не видит.",
+      "complexity": "S"
+    },
+    {
+      "id": "CR-004",
+      "title": "Windows notifications miss threshold crossings on first sample and after reset",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "status": "confirmed",
+      "category": "Business Logic",
+      "files": [
+        {"path": "Windows/AIUsage.Core/Usage.cs", "lines": "47-58"},
+        {"path": "Windows/AIUsage.Windows/MainWindow.xaml.cs", "lines": "582-589"},
+        {"path": "Windows/AIUsage.Tests/Program.cs", "lines": "34"}
+      ],
+      "code_fragment": "var previous = last; last = value; return previous is not null && previous.Reset == value.Reset && ((previous.Used < 80 && value.Used >= 80) || ...);",
+      "description": "Threshold.Crossed возвращает false при previous == null или при смене Reset, но обновляет last. Первый сэмпл >=80% (запуск приложения или новый период после сброса) не вызывает уведомление, и после этого оно уже не сработает на этот порог. Поведение расходится с macOS AlertHistory. Существующий тест явно ожидает false при смене Reset, поэтому намеренность спорна.",
+      "reproduction": "Включить уведомления; выставить used=95% с новым/изменённым Reset; обновить — уведомление не появляется. Либо запустить Windows-приложение при 85%.",
+      "impact": "Пользователь не получает предупреждение о 80/90/100% в новом периоде или при запуске приложения; несогласованность платформ.",
+      "recommendation": "При первом наблюдении и смене Reset считать baseline 0 и выбирать максимальный пересечённый порог; обновить тест и добавить сценарии первого сэмпла и нового окна.",
+      "fix_example": "double baseline = previous is not null && previous.Reset == value.Reset ? previous.Used : 0; return (baseline < 80 && value.Used >= 80) || (baseline < 90 && value.Used >= 90) || (baseline < 100 && value.Used >= 100);",
+      "test": "new Threshold().Crossed(new Limit(95, reset)) == true; после смены Reset с 100 -> true; повторное значение без пересечения -> false.",
+      "complexity": "S"
+    },
+    {
+      "id": "CR-005",
+      "title": "Unbounded pending line buffer in macOS Claude/Codex JSONL readers",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "status": "confirmed",
+      "category": "Performance",
+      "files": [
+        {"path": "Sources/Claude/ClaudeSessionReader.swift", "lines": "123-143"},
+        {"path": "Sources/Codex/CodexSessionReader.swift", "lines": "103-117"},
+        {"path": "Windows/AIUsage.Core/ClaudeSessions.cs", "lines": "263, 391-395"},
+        {"path": "Windows/AIUsage.Core/Sessions.cs", "lines": "90"}
+      ],
+      "code_fragment": "var buffer = state.pending; buffer.append(chunk); ... state.pending = lineStart < buffer.endIndex ? Data(buffer[lineStart...]) : Data()",
+      "description": "macOS-ридеры не ограничивают размер незавершённой строки и копируют весь pending + чанк при каждом чтении. Огромная строка JSONL без перевода строки приводит к неограниченному росту памяти и квадратичным затратам; Windows ограничивает строку 1 MiB.",
+      "reproduction": "Поместить в ~/.claude/projects/**/*.jsonl (или ~/.codex/sessions/**/*.jsonl) строку без перевода строки размером десятки/сотни МБ; дождаться обновления.",
+      "impact": "Рост памяти, зависание/замедление обновлений, возможное падение приложения.",
+      "recommendation": "Ввести maxLineBytes (~1 MiB) с пропуском строки до следующего \\n; избегать копирования всего буфера; добавить тесты на большую строку и восстановление после неё.",
+      "fix_example": "if state.pending.count + chunk.count > Self.maxLineBytes { state.pending.removeAll(keepingCapacity: true); state.discardLine = true }",
+      "test": "Строка > 2 MiB с переводом строки, затем валидная строка: первая игнорируется, вторая учитывается; тесты для Claude и Codex reader.",
+      "complexity": "M"
+    },
+    {
+      "id": "CR-006",
+      "title": "Full read and parse of ~/.claude.json on every refresh on both platforms",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "status": "confirmed",
+      "category": "Performance",
+      "files": [
+        {"path": "Sources/Claude/ClaudeSessionReader.swift", "lines": "118-120, 223-237"},
+        {"path": "Windows/AIUsage.Core/ClaudeSessions.cs", "lines": "334-336, 472-495"}
+      ],
+      "code_fragment": "guard let data = try? Data(contentsOf: url), let raw = try? JSONSerialization.jsonObject(with: data) as? [String: Any] ...; File.ReadAllBytes(path) + JsonDocument.Parse",
+      "description": "readEmail вызывается при каждом обновлении (по умолчанию каждые 30 секунд) и полностью читает/парсит ~/.claude.json, который может быть очень большим, только ради oauthAccount.emailAddress. На macOS также все записи транскриптов накапливаются в памяти без ограничения.",
+      "reproduction": "Работающее приложение с большим ~/.claude.json; каждый цикл обновления заново читает и парсит файл.",
+      "impact": "Лишние дисковые операции и CPU каждые 30 секунд, нагрев/энергопотребление, замедление обновлений; конкуренция за файл с Claude Code.",
+      "recommendation": "Кэшировать email по mtime/size; не парсить весь файл без изменений; рассмотреть ограничение/агрегацию записей истории.",
+      "fix_example": "private var cachedEmail: (mtime: Date, size: UInt64, value: String)? // читать JSON только при изменении mtime/size",
+      "test": "Повторный Read() без изменения ~/.claude.json не вызывает повторный JSON-парсинг; изменение файла обновляет email.",
+      "complexity": "S"
+    },
+    {
+      "id": "CR-007",
+      "title": "Unfinished Windows taskbar slot/meter API is dead code in HEAD",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "status": "confirmed",
+      "category": "Code Quality",
+      "files": [
+        {"path": "Windows/AIUsage.Windows/Preferences.cs", "lines": "17-18"},
+        {"path": "Windows/AIUsage.Windows/Provider.cs", "lines": "69-73"},
+        {"path": "Windows/AIUsage.Windows/CursorProvider.cs", "lines": "124-125"},
+        {"path": "Windows/AIUsage.Windows/ClaudeProvider.cs", "lines": "206-211"}
+      ],
+      "code_fragment": "public string[]? Slots { get; init; } // Taskbar slots as \"provider/kind\". Null until the user picks them.\\npublic virtual IEnumerable<(string Kind, string Name)> MeterKinds(bool russian) => ...",
+      "description": "Коммит 7fdbae6 добавляет Slots, MeterKinds и MeterLimit, но MainWindow их не использует, UI выбора слотов нет, валидации и тестов нет; Slots сохраняется в settings.json и игнорируется.",
+      "reproduction": "Поиск по Windows/AIUsage.Windows/*.cs и Windows/AIUsage.Tests/Program.cs показывает отсутствие использований Slots/MeterKinds/MeterLimit.",
+      "impact": "Мёртвый код и неопределённый контракт; риск несовместимости/непроверенной функциональности в релизной ветке.",
+      "recommendation": "Реализовать функцию полностью (UI, рендер слотов, валидация, миграция, тесты) либо удалить неиспользуемый API из релизной ветки.",
+      "fix_example": "Удалить Slots из Options и переопределения MeterKinds/MeterLimit, если не планируется в этом релизе.",
+      "test": "При реализации — тесты сериализации/валидации Slots, MeterKinds и MeterLimit(\"spend\"); при удалении — сборка без предупреждений и отсутствие упоминаний.",
+      "complexity": "S"
+    },
+    {
+      "id": "CR-008",
+      "title": "macOS Codex retains stale live limits indefinitely after app-server failures",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "status": "confirmed",
+      "category": "Business Logic",
+      "files": [
+        {"path": "Sources/Codex/CodexUsageStore.swift", "lines": "88-93, 130-150, 208"},
+        {"path": "Sources/Codex/CodexModels.swift", "lines": "151-158"}
+      ],
+      "code_fragment": "if let live = liveLimits, let liveAt = liveLimitsAt { ... return (live, true) } // нет проверки возраста liveLimitsAt",
+      "description": "Для liveUsage есть срок свежести 6 часов, для liveLimits проверки возраста нет: после одного успешного запроса лимиты остаются live до истечения resetsAt, даже если fetchLive затем долго падает. Windows скрывает лимиты старше часа.",
+      "reproduction": "Успешно получить live-лимиты Codex с resetAt через несколько дней, затем отключить сеть/Codex на часы; меню-бар и поповер продолжают показывать старые проценты как live.",
+      "impact": "Пользователь видит устаревшие проценты лимитов; расхождение поведения платформ.",
+      "recommendation": "Учитывать возраст liveLimitsAt (< 1 час) в chooseLimits; после истечения не помечать лимиты как live; добавить тест.",
+      "fix_example": "if let live = liveLimits, let liveAt = liveLimitsAt, now.timeIntervalSince(liveAt) < 3600 { ... }",
+      "test": "При liveLimitsAt = now - 2h chooseLimits не возвращает live-лимиты; UI/снимок не содержит устаревших процентов.",
+      "complexity": "S"
+    },
+    {
+      "id": "CR-009",
+      "title": "macOS CI runs only on version tags; no pull-request checks",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "status": "confirmed",
+      "category": "DevOps & Infrastructure",
+      "files": [
+        {"path": ".github/workflows/apple-silicon.yml", "lines": "3-5"},
+        {"path": ".github/workflows/release.yml", "lines": "3-5"},
+        {"path": ".github/workflows/windows.yml", "lines": "3-12"}
+      ],
+      "code_fragment": "on:\\n  push:\\n    tags: ['v*']",
+      "description": "macOS-workflow запускается только на теги v*, Windows PR-workflow — только на пути Windows/**. Изменения в Sources/, Widget/, Resources/, Tests/ не проверяются автоматически на PR/push.",
+      "reproduction": "Создать PR с изменением только в Sources/ — ни один workflow не запускается.",
+      "impact": "Регрессии macOS-кода (включая отсутствующие в ветке исправления origin/main) могут попасть в релиз без проверки.",
+      "recommendation": "Добавить pull_request/push workflow для macOS с build.sh, Tests/previews.sh --headless, Tests/codex.sh, Tests/appcast.sh, Tests/release.py; закрепить actions на commit SHA.",
+      "fix_example": "on:\\n  pull_request:\\n  push:\\n    branches: [main]\\n    tags: ['v*']",
+      "test": "PR с изменением Sources/AppSettings.swift запускает macOS-job и блокирует merge при падении.",
+      "complexity": "S"
+    },
+    {
+      "id": "CR-010",
+      "title": "Critical macOS logic lacks automated tests",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "status": "confirmed",
+      "category": "Testing",
+      "files": [
+        {"path": "Tests/previews.sh", "lines": "9-11"},
+        {"path": "Tests/Previews.swift", "lines": "235-285"}
+      ],
+      "code_fragment": "swiftc -D PREVIEWS ... Tests/WidgetTests.swift Tests/AlertTests.swift Tests/InstallerCleanupTests.swift Tests/Previews.swift -o build/previews",
+      "description": "На macOS нет тестов для ClaudeSessionReader, ClaudeStatuslineController, CursorAPIClient/CursorTokenProvider, CodexSessionReader/CodexUsageStore, WidgetPublisher; существующие проверки покрывают только переводы, виджет, алерты, installer cleanup и форматирование. Аналогичные тесты есть на Windows, но не запускаются в данном окружении и не покрывают Swift-реализацию.",
+      "reproduction": "Изменить логику ClaudeSessionReader/ClaudeStatuslineController/CursorAPIClient — Tests/previews.sh не обнаружит регрессию.",
+      "impact": "Высокий риск регрессий критической функциональности (новый Claude-провайдер, мост, API-клиенты) перед релизом.",
+      "recommendation": "Добавить macOS-тесты (harness или XCTest) по аналогии с Windows: partial/huge/dedup/truncate/deleted транскриптов, enable/disable/restore/invalid settings моста, парсинг/401/refresh Cursor, fresh/stale Codex, WidgetPublisher.",
+      "fix_example": "# Tests/core.sh\\nswiftc ... Sources/Claude/Claude{Models,SessionReader,Statusline}.swift Sources/Codex/Codex{Models,SessionReader}.swift Tests/CoreTests.swift -o \"$work/check\"",
+      "test": "Новый набор тестов выполняется в macOS CI и покрывает перечисленные сценарии.",
+      "complexity": "M"
+    },
+    {
+      "id": "CR-011",
+      "title": "Over-broad IsOurCommand matching can overwrite unrelated user status line commands",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "status": "confirmed",
+      "category": "Business Logic",
+      "files": [
+        {"path": "Windows/AIUsage.Core/ClaudeStatusline.cs", "lines": "408-411"},
+        {"path": "Sources/Claude/ClaudeStatusline.swift", "lines": "307-311"}
+      ],
+      "code_fragment": "command.Contains(Path.GetFileName(ScriptPath), StringComparison.OrdinalIgnoreCase) // и command.contains(scriptURL.lastPathComponent) на macOS",
+      "description": "Любая команда, содержащая имя файла aiusage-statusline.sh/.ps1 в любом месте строки, считается управляемой AI Usage. Пользовательская команда с похожим именем другого скрипта не сохраняется в previous при enable и может быть удалена/неверно восстановлена при disable.",
+      "reproduction": "Указать statusLine.command = \"/usr/local/bin/my-aiusage-statusline.sh\" или другую команду с подстрокой имени; включить/отключить мост.",
+      "impact": "Потеря пользовательской команды строки состояния и некорректное восстановление settings.json.",
+      "recommendation": "Сравнивать точную CommandString или полный путь скрипта с корректной границей/кавычками; не использовать lastPathComponent как самостоятельный признак; на Windows убрать необязательный OrdinalIgnoreCase.",
+      "fix_example": "command.Trim() == CommandString || command.Replace('\\\\', '/').Contains(\"\\\"\" + ScriptPath.Replace('\\\\', '/') + \"\\\"\", StringComparison.OrdinalIgnoreCase)",
+      "test": "Команды \"echo /tmp/aiusage-statusline.sh\" и \"custom-aiusage-statusline.sh\" не считаются управляемыми; enable сохраняет их в previous; disable не удаляет пользовательский statusLine.",
+      "complexity": "S"
+    },
+    {
+      "id": "CR-012",
+      "title": "Release hygiene: post-v1.5.0 changes without version/changelog bump, branch behind origin/main, dirty tree",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "status": "confirmed",
+      "category": "DevOps & Infrastructure",
+      "files": [
+        {"path": "Info.plist", "lines": "21-24"},
+        {"path": "Windows/Directory.Build.props", "lines": "6"},
+        {"path": "Windows/AIUsage.Windows/Package.appxmanifest", "lines": "12"},
+        {"path": "CHANGELOG.md", "lines": "3"}
+      ],
+      "code_fragment": "Info.plist: 1.5.0 (build 16); Directory.Build.props: <Version>1.5.0</Version>; Package.appxmanifest: Version=\"1.5.0.0\"; CHANGELOG: ## 1.5.0; tag v1.5.0 -> d6a7368; HEAD -> 7fdbae6 (3 commits ahead); origin/main has 3cbb966, 603a3c4 not in HEAD; git status: ?? .github/prompts/, ?? .github/scripts/, ?? .github/workflows/ai-code-review.yml",
+      "description": "HEAD содержит пользовательские изменения после уже выпущенного тега v1.5.0, но версии и CHANGELOG не обновлены; тег v1.5.0 уже указывает на другой commit; ветка не содержит исправлений Claude из origin/main (PR #6); рабочая директория содержит неотслеживаемые файлы, включая пустой workflow.",
+      "reproduction": "git tag --points-at v1.5.0; git log --oneline v1.5.0..HEAD; git merge-base --is-ancestor origin/main HEAD (exit 1); git status --porcelain.",
+      "impact": "Изменения HEAD не попадут в релиз или релиз будет собран не из ожидаемого коммита; отсутствие исправлений main может вернуть регрессию; неотслеживаемые файлы могут случайно попасть в коммит или сломать CI.",
+      "recommendation": "Синхронизировать ветку с origin/main (rebase/merge), выбрать новую версию, обновить Info.plist/Directory.Build.props/Package.appxmanifest/CHANGELOG, разобрать неотслеживаемые файлы, не тегировать HEAD как v1.5.0.",
+      "fix_example": "git rebase origin/main; обновить версию до 1.5.1; добавить ## 1.5.1 в CHANGELOG; Scripts/check-version.sh v1.5.1; git status --porcelain пуст.",
+      "test": "git tag --list <new-version> пуст; git merge-base --is-ancestor origin/main HEAD успешно; Scripts/check-version.sh v<new-version> проходит; чистый git status.",
+      "complexity": "S"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "H-001",
+      "title": "macOS Codex reader may ignore legacy token_count records",
+      "severity": "LOW",
+      "confidence": "LOW",
+      "status": "hypothesis",
+      "category": "Business Logic",
+      "files": [
+        {"path": "Sources/Codex/CodexSessionReader.swift", "lines": "119-165"},
+        {"path": "Windows/AIUsage.Core/Sessions.cs", "lines": "104-130"}
+      ],
+      "description": "Windows reader supports both token_usage_record and legacy event_msg token_count; macOS reader only handles token_usage_record for usage. If actual macOS Codex sessions contain only legacy token_count, token history will be empty. Requires verification on real logs.",
+      "verification": "Сравнить реальные ~/.codex/sessions/**/*.jsonl на macOS и Windows, прогнать оба ридера."
+    },
+    {
+      "id": "H-002",
+      "title": "macOS Cursor refresh token rotation is not persisted",
+      "severity": "LOW",
+      "confidence": "LOW",
+      "status": "hypothesis",
+      "category": "Security",
+      "files": [
+        {"path": "Sources/Cursor/CursorTokenProvider.swift", "lines": "79-119"}
+      ],
+      "description": "refreshAccessToken does not persist a rotated refresh_token from /oauth/token (by design it does not write back to Cursor DB). If Cursor rotates refresh tokens, a later restart may fail to refresh. Requires verifying Cursor OAuth behavior.",
+      "verification": "Проверить ответ /oauth/token на новый refresh_token и сценарий нескольких перезапусков после истечения access token."
+    }
+  ],
+  "checks": [
+    {
+      "command": "./build.sh",
+      "status": "PASS",
+      "result": "build/AI Usage.app собран; Sparkle checksum OK; widget bundle/App Group проверены; Built: build/AI Usage.app"
+    },
+    {
+      "command": "./Tests/previews.sh --headless",
+      "status": "PASS",
+      "result": "Checked 165 translations and placeholders; Passed installer cleanup checks; Passed usage alert checks; Passed widget snapshot checks; Passed checks for en/ru"
+    },
+    {
+      "command": "./Tests/codex.sh",
+      "status": "PASS",
+      "result": "Passed Desktop discovery, signature rejection, stdio, CLI fallback and quota checks"
+    },
+    {
+      "command": "./Tests/appcast.sh",
+      "status": "PASS",
+      "result": "Validated Sparkle feed and signing key checks"
+    },
+    {
+      "command": "python3 Tests/release.py",
+      "status": "PASS",
+      "result": "Verified combined release, feed, missing and corrupt artifacts"
+    },
+    {
+      "command": "./Tests/packages.sh",
+      "status": "PASS",
+      "result": "Universal build, local DMG/ZIP, SHA256SUMS, hdiutil verify, unzip -t и проверка Finder metadata прошли"
+    },
+    {
+      "command": "Scripts/check-version.sh v1.5.0",
+      "status": "PASS",
+      "result": "Версия и раздел CHANGELOG 1.5.0 соответствуют; однако тег v1.5.0 уже указывает на d6a7368 (см. CR-012)"
+    },
+    {
+      "command": "bash -n build.sh Scripts/*.sh Tests/*.sh",
+      "status": "PASS",
+      "result": "Синтаксис shell-скриптов корректен"
+    },
+    {
+      "command": "python3 -m py_compile Scripts/assemble-release.py Scripts/installer.py Tests/release.py Tests/installer.py Tests/widget_bundle.py",
+      "status": "PASS",
+      "result": "Синтаксис Python-скриптов корректен; __pycache__ удалены"
+    },
+    {
+      "command": "Проверка локализации en/ru (ключи и %@)",
+      "status": "PASS",
+      "result": "165/165 ключей, пропусков и несовпадений плейсхолдеров нет; все использованные в коде ключи найдены в en"
+    },
+    {
+      "command": "Статическая проверка XAML/XML (Python ElementTree) и x:Name/handlers",
+      "status": "PASS",
+      "result": "XML корректен, дублей x:Name нет, все XAML-обработчики найдены в C# (не заменяет WPF-компиляцию)"
+    },
+    {
+      "command": "dotnet build Windows/AIUsage.slnx -c Release",
+      "status": "SKIPPED",
+      "result": "Причина: dotnet отсутствует в окружении ревью. Не считается пройденной."
+    },
+    {
+      "command": "dotnet run --project Windows/AIUsage.Tests -c Release",
+      "status": "SKIPPED",
+      "result": "Причина: отсутствует .NET SDK. Не считается пройденной."
+    },
+    {
+      "command": "dotnet run --project Windows/AIUsage.Windows -c Release -- --smoke-test",
+      "status": "SKIPPED",
+      "result": "Причина: отсутствует .NET SDK и Windows. Не считается пройденной."
+    },
+    {
+      "command": "Windows/Package.ps1 / Windows/Package.Msix.ps1",
+      "status": "SKIPPED",
+      "result": "Причина: отсутствуют .NET SDK, Windows и Windows SDK. Не выполнялось."
+    },
+    {
+      "command": "Dependency audit (dotnet list package --vulnerable)",
+      "status": "SKIPPED",
+      "result": "Причина: отсутствует .NET SDK/NuGet-доступ. Не выполнялось."
+    },
+    {
+      "command": "./Tests/previews.sh (без --headless)",
+      "status": "SKIPPED",
+      "result": "Причина: требует GUI/дисплей; headless-вариант выполнен."
+    },
+    {
+      "command": "Интерактивная проверка Windows 11 taskbar и реальных аккаунтов",
+      "status": "SKIPPED",
+      "result": "Причина: отсутствует Windows 11 и доступ к аккаунтам. Не проверялось."
+    }
+  ],
+  "release_blockers": [
+    "CR-001 (HIGH): Windows Claude status line bridge command lacks -ExecutionPolicy Bypass and fails under default Windows 11 Restricted policy; test masks it.",
+    "CR-002 (MEDIUM): privacy policy/docs/Store manifest do not disclose Claude Code data access and settings modification.",
+    "CR-012 (MEDIUM): HEAD has post-v1.5.0 changes without a new version/changelog, is behind origin/main, and working tree is dirty.",
+    "CR-009/CR-010 (MEDIUM): no macOS pull-request CI and no automated tests for critical macOS provider/bridge/API logic.",
+    "Не выполнены Windows build/tests/smoke/package на Windows из-за отсутствия .NET SDK в окружении ревью; перед релизом обязателен прогон на Windows."
+  ],
+  "limitations": [
+    "Windows build, tests, smoke-test и packaging не выполнялись: dotnet отсутствует в окружении ревью.",
+    "Не проверялась интерактивная работа на Windows 11: attach дочернего окна к taskbar, UI Automation, DPI, полноэкранные приложения, Store-пакет.",
+    "Не проверялись реальные аккаунты Cursor/OpenAI/Claude и сетевые API.",
+    "Dependency audit не выполнялся (нет .NET/NuGet доступа).",
+    "Не запускались не-headless визуальные превью macOS.",
+    "Ветка windows-win11-design отстаёт от origin/main; исправления PR #6 в HEAD не входят и отдельно не ревьюились.",
+    "Неотслеживаемые пустые файлы .github/prompts/code-review.md, .github/scripts/ai-review.py, .github/workflows/ai-code-review.yml появились в рабочей директории в ходе ревью, не создавались ревью и не входят в commit 7fdbae6."
+  ]
+}

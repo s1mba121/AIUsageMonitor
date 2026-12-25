@@ -39,7 +39,6 @@ public partial class App : Application
                 return;
             }
         }
-        ApplyTheme();
         main = new MainWindow(demo, smoke);
         MainWindow = main;
         if (activate != null)
@@ -58,10 +57,11 @@ public partial class App : Application
         }
     }
 
-    private static void ApplyTheme()
+    internal static void ApplyTheme(string? theme)
     {
         var light = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
             "AppsUseLightTheme", 1);
+        if (theme != null) light = theme == "dark" ? 0 : 1;
         ApplicationThemeManager.Apply(light is 0 ? ApplicationTheme.Dark : ApplicationTheme.Light);
     }
 
@@ -70,7 +70,6 @@ public partial class App : Application
         if (e.Category != UserPreferenceCategory.General) return;
         Dispatcher.InvokeAsync(() =>
         {
-            ApplyTheme();
             main?.ThemeChanged();
         });
     }

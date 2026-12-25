@@ -8,6 +8,7 @@ internal sealed class TaskbarSurface : Forms.Form
     private readonly Forms.ToolTip tip = new();
     private Gdi.Bitmap? image;
     private TaskbarArtwork? artwork;
+    private bool hover, pressed;
     internal bool Painted { get; private set; }
 
     public TaskbarSurface(Action<string> open)
@@ -20,8 +21,12 @@ internal sealed class TaskbarSurface : Forms.Form
         DoubleBuffered = true;
         ResizeRedraw = true;
         Cursor = Forms.Cursors.Hand;
+        MouseEnter += (_, _) => SetState(true, false);
+        MouseLeave += (_, _) => SetState(false, false);
+        MouseDown += (_, e) => { if (e.Button == Forms.MouseButtons.Left) SetState(true, true); };
         MouseUp += (_, e) =>
         {
+            SetState(hover, false);
             if (e.Button != Forms.MouseButtons.Left || artwork == null || ClientSize.Width <= 0) return;
             if (artwork.ProviderAt((double)e.X / ClientSize.Width) is string providerId) open(providerId);
         };
@@ -59,6 +64,14 @@ internal sealed class TaskbarSurface : Forms.Form
         Rebuild();
     }
 
+    private void SetState(bool over, bool down)
+    {
+        if (hover == over && pressed == down) return;
+        hover = over;
+        pressed = down;
+        Rebuild();
+    }
+
     protected override void OnClientSizeChanged(EventArgs e)
     {
         base.OnClientSizeChanged(e);
@@ -68,7 +81,7 @@ internal sealed class TaskbarSurface : Forms.Form
     private void Rebuild()
     {
         if (artwork == null || ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
-        var next = artwork.Rasterize(ClientSize.Width, ClientSize.Height);
+        var next = artwork.Rasterize(ClientSize.Width, ClientSize.Height, hover, pressed);
         image?.Dispose();
         image = next;
         Painted = false;

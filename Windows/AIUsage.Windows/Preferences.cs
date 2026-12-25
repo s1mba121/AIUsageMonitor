@@ -16,6 +16,11 @@ internal sealed record Options(bool Russian, int Seconds, int Days, bool Pin, bo
     public bool Remaining { get; init; }
     // Taskbar slots as "provider/kind". Null until the user picks them.
     public string[]? Slots { get; init; }
+    // "light", "dark" or null to follow Windows.
+    public string? Theme { get; init; }
+    // Display device whose taskbar holds the meter. Null is the primary one.
+    public string? Screen { get; init; }
+    public bool HideTray { get; init; }
     public int? Position { get; init; }
 
     public bool ShowsProvider(string id) => !HiddenProviderIds.Contains(id, StringComparer.OrdinalIgnoreCase);
