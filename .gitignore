@@ -13,3 +13,5 @@ Windows/**/bin/
 Windows/**/obj/
 Windows/.vs/
 Windows/artifacts/
+
+docs/reviews
