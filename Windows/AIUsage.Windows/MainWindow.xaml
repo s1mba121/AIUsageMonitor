@@ -143,7 +143,7 @@
                         Style="{StaticResource RailItem}"
                         Click="Navigate"/>
                 <RadioButton x:Name="TaskbarTab"
-                        Tag="&#xE7F4;"
+                        Tag="&#xE90E;"
                         Style="{StaticResource RailItem}"
                         Click="Navigate"/>
                 <RadioButton x:Name="SettingsTab"
@@ -205,10 +205,27 @@
                     <StackPanel x:Name="Overview">
                         <Border Style="{StaticResource Card}"
                                 Margin="6,6,6,4"
-                                Padding="8">
-                            <Image Source="pack://application:,,,/Overview.png"
-                                    MaxHeight="280"
-                                    RenderOptions.BitmapScalingMode="HighQuality"/>
+                                Padding="14">
+                            <DockPanel>
+                                <Border Width="194"
+                                        Height="94"
+                                        CornerRadius="6"
+                                        Margin="0,0,16,0">
+                                    <Border.Background>
+                                        <ImageBrush ImageSource="pack://application:,,,/Overview.png"
+                                                Stretch="UniformToFill"/>
+                                    </Border.Background>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="AI Usage"
+                                            FontWeight="SemiBold"
+                                            FontSize="18"/>
+                                    <TextBlock x:Name="BannerText"
+                                            Style="{StaticResource Muted}"
+                                            TextWrapping="Wrap"
+                                            Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
                         </Border>
                         <TextBlock x:Name="ControlsTitle"
                                 Style="{StaticResource SectionTitle}"
@@ -241,7 +258,7 @@
                                     HorizontalAlignment="Stretch"
                                     HorizontalContentAlignment="Stretch">
                                 <DockPanel>
-                                    <TextBlock Text="&#xE7F4;"
+                                    <TextBlock Text="&#xE90E;"
                                             Style="{StaticResource TileIcon}"/>
                                     <TextBlock Text="&#xE76C;"
                                             Style="{StaticResource TileIcon}"
@@ -482,7 +499,7 @@
                             Margin="6,0">
                         <Border Style="{StaticResource Row}">
                             <DockPanel>
-                                <TextBlock Text="&#xE7F4;"
+                                <TextBlock Text="&#xE90E;"
                                         Style="{StaticResource TileIcon}"
                                         FontSize="19"/>
                                 <ui:ToggleSwitch x:Name="Pin"

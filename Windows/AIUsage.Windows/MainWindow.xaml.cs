@@ -165,13 +165,27 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
 
     private void ToggleMenu(object sender, RoutedEventArgs e)
     {
-        Rail.Width = Rail.Width > 56 ? 56 : 166;
+        SetRail(!railOpen);
+    }
+
+    private bool railOpen;
+
+    private void SetRail(bool open)
+    {
+        railOpen = open;
+        // Starts from the current width, so a second click reverses smoothly.
+        Rail.BeginAnimation(WidthProperty, new System.Windows.Media.Animation.DoubleAnimation(
+            open ? 166 : 56, TimeSpan.FromMilliseconds(220))
+        {
+            EasingFunction = new System.Windows.Media.Animation.CubicEase
+            { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
+        });
     }
 
     private void LayoutChanged(object sender, SizeChangedEventArgs e)
     {
         if (!e.WidthChanged) return;
-        if (ActualWidth < 610 && Rail.Width > 56) Rail.Width = 56;
+        if (ActualWidth < 610 && railOpen) SetRail(false);
         ExpandMenu.IsEnabled = ActualWidth >= 610;
         int columns = e.NewSize.Width >= 724 ? 2 : 1;
         Providers.Columns = Shortcuts.Columns = Accounts.Columns = columns;
@@ -267,6 +281,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         AlertsLabel.Text = T("Notify at 80%, 90% and 100%", "Уведомлять при 80%, 90% и 100%");
         Alerts.IsChecked = options.Alerts;
         UsageTab.Content = T("Limits", "Лимиты");
+        BannerText.Text = T("Cursor, Codex and Claude Code limits on your taskbar", "Лимиты Cursor, Codex и Claude Code на панели задач");
         ThemeLabel.Text = T("App theme", "Тема приложения");
         ScreenLabel.Text = T("Taskbar meter screen", "Экран с индикатором");
         TrayLabel.Text = T("Hide tray icon", "Скрыть значок в трее");
