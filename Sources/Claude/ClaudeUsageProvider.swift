@@ -6,7 +6,7 @@ extension ClaudeUsageStore: UsageProvider {
     var descriptor: ProviderDescriptor {
         ProviderDescriptor(
             id: "claude",
-            title: "Claude Code",
+            title: "Claude",
             dashboard: URL(string: "https://claude.ai/settings/usage")!,
             dashboardTitle: localized("menu.claude"),
             iconName: "claude",

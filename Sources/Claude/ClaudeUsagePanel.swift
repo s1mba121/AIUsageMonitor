@@ -116,12 +116,8 @@ private struct ClaudeStatuslineSetupBox: View {
                         .controlSize(.small)
                 }
             }
-            Text(localized("claude.statuslineDetail"))
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if statusline.isInstalled, statusline.hasPreviousCommand {
-                Text(localized("claude.statuslineChain"))
+            if !statusline.isInstalled {
+                Text(localized("claude.statuslineDetail"))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -130,6 +126,9 @@ private struct ClaudeStatuslineSetupBox: View {
                 ErrorBanner(text: localized(error.messageKey))
             }
         }
+        .help(localized(statusline.isInstalled && statusline.hasPreviousCommand
+                        ? "claude.statuslineChain"
+                        : "claude.statuslineDetail"))
         .padding(10)
         .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }

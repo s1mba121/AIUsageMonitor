@@ -6,6 +6,7 @@ struct RootPopover: View {
     @ObservedObject var registry: ProviderRegistry
 
     private let initialProviderID: String
+    private let onHeightChange: ((CGFloat) -> Void)?
     @State private var selectedProviderID: String
     @State private var contentHeight: CGFloat = 240
     @State private var maxHeight: CGFloat = 620
@@ -13,13 +14,20 @@ struct RootPopover: View {
     init(
         initialProviderID: String,
         settings: AppSettings,
-        registry: ProviderRegistry
+        registry: ProviderRegistry,
+        onHeightChange: ((CGFloat) -> Void)? = nil
     ) {
         self.initialProviderID = initialProviderID
         _selectedProviderID = State(initialValue: initialProviderID)
         self.settings = settings
         self.registry = registry
+        self.onHeightChange = onHeightChange
     }
+
+    private var scrollHeight: CGFloat { min(contentHeight, maxHeight) }
+
+    // Top bar (48) + divider (1) + footer (36).
+    private var totalHeight: CGFloat { scrollHeight + 85 }
 
     private var selectedProvider: (any UsageProvider)? {
         registry.provider(selectedProviderID) ?? registry.providers.first
@@ -41,16 +49,20 @@ struct RootPopover: View {
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(height: min(contentHeight, maxHeight))
+            .frame(minHeight: 0, idealHeight: scrollHeight, maxHeight: scrollHeight)
             .id(selectedProviderID)
             footer
         }
         .environment(\.locale, settings.language.locale)
         .frame(width: 360)
         .background(.regularMaterial)
+        .onChange(of: totalHeight, initial: true) { _, height in
+            onHeightChange?(height)
+        }
         .onAppear {
             let frame = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }?.visibleFrame
-            maxHeight = min(660, max(180, (frame?.height ?? 760) - 128))
+            // Header and footer add ~85 pt; MenuBarController caps the popover at 700.
+            maxHeight = min(580, max(180, (frame?.height ?? 760) - 128))
             if registry.provider(selectedProviderID) == nil {
                 selectedProviderID = registry.initialProviderID
             }
@@ -77,43 +89,31 @@ struct RootPopover: View {
 
     private var topBar: some View {
         HStack(spacing: 2) {
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 3) {
-                        ForEach(registry.providers.indices, id: \.self) { index in
-                            let provider = registry.providers[index]
-                            let selected = selectedProviderID == provider.id
-                            Button { selectedProviderID = provider.id } label: {
-                                HStack(spacing: 4) {
-                                    ProviderIcons.appIcon(for: provider.descriptor, size: 20)
-                                        .accessibilityHidden(true)
-                                    Text(provider.descriptor.title)
-                                        .fontWeight(selected ? .semibold : .regular)
-                                        .lineLimit(1)
-                                }
-                                .padding(.leading, 4)
-                                .padding(.trailing, 8)
-                                .frame(height: 32)
-                                .contentShape(Rectangle())
-                                .background(.primary.opacity(selected ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 6))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                            .modifier(ProviderTabShortcut(index: index))
-                            .id(provider.id)
+            HStack(spacing: 3) {
+                ForEach(registry.providers.indices, id: \.self) { index in
+                    let provider = registry.providers[index]
+                    let selected = selectedProviderID == provider.id
+                    Button { selectedProviderID = provider.id } label: {
+                        HStack(spacing: 4) {
+                            ProviderIcons.appIcon(for: provider.descriptor, size: 20)
+                                .accessibilityHidden(true)
+                            Text(provider.descriptor.title)
+                                .fontWeight(selected ? .semibold : .regular)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                         }
+                        .padding(.leading, 4)
+                        .padding(.trailing, 8)
+                        .frame(height: 32)
+                        .contentShape(Rectangle())
+                        .background(.primary.opacity(selected ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 6))
                     }
-                }
-                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-                .onAppear {
-                    proxy.scrollTo(selectedProviderID, anchor: .center)
-                }
-                .onChange(of: selectedProviderID) { _, id in
-                    withAnimation(.easeOut(duration: 0.15)) {
-                        proxy.scrollTo(id, anchor: .center)
-                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .modifier(ProviderTabShortcut(index: index))
                 }
             }
+            Spacer(minLength: 0)
             refreshButton
             settingsMenu.id(settings.language)
         }
