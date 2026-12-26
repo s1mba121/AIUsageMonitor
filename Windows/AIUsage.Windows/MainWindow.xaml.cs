@@ -541,6 +541,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
             choices.Length != 4 || choices.Any(box => box.SelectedItem == null) ||
             switches.Length != 8 || switches.Any(toggle => toggle.IsChecked == null))
             throw new InvalidOperationException("Notification settings");
+        for (int cycle = 0; cycle < 2; cycle++)
+        {
+            ScheduleReminder("smoke", Geometry.Empty, "sample", DateTimeOffset.Now.AddHours(1));
+            if (soonTimer?.IsEnabled != true) throw new InvalidOperationException("Reminder timer stopped");
+            ScheduleReminder("smoke", Geometry.Empty, "sample", DateTimeOffset.Now.AddMinutes(-1));
+            if (soonTimer.IsEnabled || full.Count != 0) throw new InvalidOperationException("Reminder not cleared");
+        }
         SelectPage(TaskbarTab);
         UpdateLayout();
         if (!TaskbarPage.IsVisible || SlotRows.Children.Count != slotBoxes.Length ||

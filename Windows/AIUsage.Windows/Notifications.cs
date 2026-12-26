@@ -88,16 +88,20 @@ public partial class MainWindow
             limit.Used < 50 && history.Once(key + "/unused", reset))
             Send(T("Resets soon, still available: ", "Скоро сброс, ещё доступно ") + $"{100 - limit.Used:0}%");
         if (limit.Used >= 100 && !options.SkipSoon)
+            ScheduleReminder(key, provider.Icon, alert.Name, reset);
+    }
+
+    private void ScheduleReminder(string key, Geometry icon, string name, DateTimeOffset reset)
+    {
+        if (disposed) return;
+        full[key] = (icon, name, reset);
+        if (soonTimer == null)
         {
-            full[key] = (provider.Icon, alert.Name, reset);
-            if (soonTimer == null)
-            {
-                soonTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
-                soonTimer.Tick += (_, _) => RemindSoon();
-            }
-            soonTimer.Start();
-            RemindSoon();
+            soonTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+            soonTimer.Tick += (_, _) => RemindSoon();
         }
+        soonTimer.Start();
+        RemindSoon();
     }
 
     private void RemindSoon()
@@ -107,7 +111,7 @@ public partial class MainWindow
         foreach (var (key, item) in full.ToArray())
         {
             var time = item.Reset - now;
-            if (time > TimeSpan.FromMinutes(5)) continue;
+            if (time > NotificationHistory.ReminderLead) continue;
             full.Remove(key);
             if (options.Alerts && !options.SkipSoon && history.RemindSoon(key, item.Reset, now))
                 Notify(new ToastMessage(item.Icon, item.Name,

@@ -88,8 +88,9 @@ internal sealed class ClaudeProvider : UsageProvider
         days = Math.Max(1, days);
         var startLocal = observed.LocalDateTime.Date.AddDays(1 - days);
         var from = new DateTimeOffset(startLocal, TimeZoneInfo.Local.GetUtcOffset(startLocal));
-        var period = ClaudeUsageMath.Aggregate(data.Records, from, observed);
-        var daily = ClaudeUsageMath.Daily(data.Records, observed, days);
+        var recent = data.Since(from);
+        var period = ClaudeUsageMath.Aggregate(recent, from, observed);
+        var daily = ClaudeUsageMath.Daily(recent, observed, days);
         breakdown = period.Breakdown;
         local = data;
         Totals? periodTotals = period.Breakdown.Requests > 0

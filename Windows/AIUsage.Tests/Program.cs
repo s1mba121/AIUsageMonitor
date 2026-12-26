@@ -47,6 +47,7 @@ Check(!alert.Crossed(new(70, now)) && alert.Crossed(new(80, now)) && !alert.Cros
     alert.Crossed(new(90, now)) && !alert.Crossed(new(95, now)) && alert.Crossed(new(100, now)) && alert.Crossed(new(100, now.AddDays(1))), "Threshold crossings per window");
 var high = new Threshold();
 Check(high.Crossed(new(95, now)) && !high.Crossed(new(95, now)) &&
+    !high.Crossed(new(95, now.AddSeconds(1))) && !high.Crossed(new(89, now)) && !high.Crossed(new(95, now)) &&
     high.Crossed(new(85, now.AddDays(1))) && !high.Crossed(new(85, now.AddDays(1))),
     "Already above threshold at first observation and reset");
 Check(!high.Crossed(new(10, now.AddDays(2)), [80], out var limitRestored) && limitRestored &&
@@ -537,6 +538,10 @@ try
         firstClaude.Records[3] == new ClaudeUsageRecord("r:req_fallback", t2, "unknown", 1, 0, 0, 2, "session-1") &&
         firstClaude.Statusline is null && firstClaude.Email == "",
         "Claude transcript reader filters rows, resumes large lines and keeps partials pending");
+    Check(firstClaude.Since(t2).SequenceEqual(firstClaude.Records.Where(record => record.Timestamp >= t2)) &&
+        !firstClaude.Since(t3.AddDays(1)).Any(), "Claude window includes tied timestamps and excludes old records");
+    firstClaude.Records[0] = firstClaude.Records[1];
+    Check(ReadClaude().Records[0].Key == "m:msg_1", "Claude cache is isolated from callers");
     File.AppendAllText(transcript, partialRow[(partialRow.Length / 2)..] + "\n");
     var resumedClaude = ReadClaude();
     Check(resumedClaude.Records.Length == 5 &&

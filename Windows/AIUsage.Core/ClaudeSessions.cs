@@ -64,6 +64,19 @@ public sealed record ClaudeReadResult(
     string Email)
 {
     public static readonly ClaudeReadResult Empty = new([], null, "");
+
+    // Session reads are ordered by timestamp, including ties at the window boundary.
+    public IEnumerable<ClaudeUsageRecord> Since(DateTimeOffset from)
+    {
+        int start = 0, end = Records.Length;
+        while (start < end)
+        {
+            int middle = start + (end - start) / 2;
+            if (Records[middle].Timestamp < from) start = middle + 1;
+            else end = middle;
+        }
+        return Records.Skip(start);
+    }
 }
 
 public static class ClaudeUsageMath
@@ -263,6 +276,7 @@ public sealed class ClaudeSessions
     private const int MaxLineBytes = 1024 * 1024;
     private readonly string configDirectory;
     private readonly string homeDirectory;
+    private ClaudeUsageRecord[]? sortedRecords;
     private readonly Dictionary<string, FileState> files = new(StringComparer.Ordinal);
 
     public ClaudeSessions()
@@ -316,8 +330,18 @@ public sealed class ClaudeSessions
         {
             files[removed].Pending.Dispose();
             files.Remove(removed);
+            sortedRecords = null;
         }
 
+        sortedRecords ??= MergeRecords();
+        // Keep the public result independently mutable without rebuilding the index.
+        var cache = Path.Combine(configDirectory, "aiusage-statusline.json");
+        return new ClaudeReadResult((ClaudeUsageRecord[])sortedRecords.Clone(), ClaudeStatuslineCache.Read(cache),
+            ReadEmail(homeDirectory, configDirectory));
+    }
+
+    private ClaudeUsageRecord[] MergeRecords()
+    {
         var merged = new Dictionary<string, ClaudeUsageRecord>(StringComparer.Ordinal);
         foreach (var state in files.Values)
         {
@@ -327,13 +351,10 @@ public sealed class ClaudeSessions
                     merged[record.Key] = record;
             }
         }
-        var records = merged.Values
+        return merged.Values
             .OrderBy(record => record.Timestamp)
             .ThenBy(record => record.Key, StringComparer.Ordinal)
             .ToArray();
-        var cache = Path.Combine(configDirectory, "aiusage-statusline.json");
-        return new ClaudeReadResult(records, ClaudeStatuslineCache.Read(cache),
-            ReadEmail(homeDirectory, configDirectory));
     }
 
     private void ReadFile(FileInfo file, CancellationToken cancel)
@@ -348,6 +369,7 @@ public sealed class ClaudeSessions
             (file.Length == state.Size && file.LastWriteTimeUtc != state.Modified) ||
             file.CreationTimeUtc != state.Created))
         {
+            sortedRecords = null;
             state.Pending.Dispose();
             state = new FileState();
             files[path] = state;
@@ -355,6 +377,7 @@ public sealed class ClaudeSessions
 
         if (file.Length > state.Offset)
         {
+            sortedRecords = null;
             using var stream = file.Open(FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             stream.Position = state.Offset;
             byte[] buffer = new byte[65536];

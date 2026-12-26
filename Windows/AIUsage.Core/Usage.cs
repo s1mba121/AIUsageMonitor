@@ -47,6 +47,7 @@ public record Usage(Limits Limits, Totals? Totals, Status Status, DateTimeOffset
 public sealed class Threshold
 {
     private Limit? last;
+    private double peak;
     public bool Crossed(Limit? value) => Crossed(value, [80, 90, 100], out _);
 
     public bool Crossed(Limit? value, double[] levels, out bool restored)
@@ -55,10 +56,13 @@ public sealed class Threshold
         if (value is null) return false;
         var previous = last;
         last = value;
-        bool sameWindow = previous != null && previous.Reset == value.Reset;
-        restored = !sameWindow && previous?.Used >= 80 && value.Used < 80;
-        double baseline = sameWindow ? previous!.Used : 0;
-        return levels.Any(level => baseline < level && value.Used >= level);
+        bool newWindow = previous?.Reset is { } oldEnd && value.Reset is { } newEnd
+            && (oldEnd - newEnd).Duration() > TimeSpan.FromMinutes(1);
+        restored = newWindow && previous?.Used >= 80 && value.Used < 80;
+        if (newWindow || (value.Reset == null && value.Used < 80)) peak = 0;
+        bool crossed = levels.Any(level => peak < level && value.Used >= level);
+        peak = Math.Max(peak, value.Used);
+        return crossed;
     }
 }
 
@@ -73,8 +77,10 @@ public sealed class NotificationHistory
         return true;
     }
 
+    public static readonly TimeSpan ReminderLead = TimeSpan.FromMinutes(5);
+
     public bool RemindSoon(string key, DateTimeOffset reset, DateTimeOffset now) =>
-        reset > now && reset - now <= TimeSpan.FromMinutes(5) && Once(key + "/soon", reset);
+        reset > now && reset - now <= ReminderLead && Once(key + "/soon", reset);
 }
 
 public sealed class Forecast
