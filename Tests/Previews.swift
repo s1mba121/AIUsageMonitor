@@ -45,7 +45,7 @@ final class PreviewCursorProvider: UsageProvider, ObservableObject {
         guard let snapshot,
               let limit = WidgetSnapshot.Limit(snapshot.effectivePercent(now: Date()),
                                                 reset: snapshot.resetAt, observed: snapshot.updatedAt) else { return nil }
-        return WidgetSnapshot.Provider(id: "cursor", title: "Cursor", icon: "cursor",
+        return WidgetSnapshot.Provider(id: "cursor", title: snapshot.isGrokPool ? "Cursor · Grok" : "Cursor", icon: "cursor",
                                        symbol: descriptor.systemSymbol,
                                        gauges: [.init(id: "quota", title: snapshot.limitTitle, limit: limit)])
     }
@@ -208,23 +208,18 @@ struct Previews {
     @MainActor static func checkWindows() throws {
         let bundle = Bundle(url: URL(fileURLWithPath: "build/Preview.app"))!
         let windows = AppWindows(bundle: bundle)
-        let notifications = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
-        notifications.isReleasedWhenClosed = false
+        let window = windows.preferences
         for language in AppLanguage.allCases {
             AppSettings.shared.language = language
-            let host = NSHostingView(rootView: SettingsView(pane: .notifications).environment(\.locale, language.locale))
-            notifications.contentView = host
-            notifications.setContentSize(host.fittingSize)
-            notifications.title = localized("menu.settings")
-            for (window, name, key) in [(windows.preferences, "settings", "menu.settings"),
-                                        (notifications, "notifications", "menu.settings"),
-                                        (windows.about, "about", "menu.about")] {
+            for pane in SettingsPane.allCases {
+                windows.navigation.pane = pane
+                let name = pane == .general ? "settings" : pane.rawValue
                 let view = window.contentView!
                 for (theme, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
                     window.appearance = NSAppearance(named: appearance)
                     RunLoop.main.run(until: Date().addingTimeInterval(0.35))
                     view.layoutSubtreeIfNeeded()
-                    precondition(window.title == localized(key))
+                    precondition(window.title == localized("menu.settings"))
                     precondition(view.bounds.width > 0 && view.bounds.height > 0)
                     let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
                     view.cacheDisplay(in: view.bounds, to: bitmap)
@@ -233,12 +228,9 @@ struct Previews {
                 }
             }
         }
-        let settingsWindow = windows.preferences
-        let aboutWindow = windows.about
-        settingsWindow.close()
-        aboutWindow.close()
-        precondition(windows.preferences === settingsWindow && windows.about === aboutWindow)
-        precondition(!settingsWindow.isReleasedWhenClosed && !aboutWindow.isReleasedWhenClosed)
+        window.close()
+        precondition(windows.preferences === window && !window.isReleasedWhenClosed)
+        precondition(windows.navigation.pane == .about && window.styleMask.contains(.resizable))
     }
 
     static func checkFormatting(_ language: AppLanguage) {
@@ -333,6 +325,7 @@ struct Previews {
         )
 
         codex.snapshot = sample(date.addingTimeInterval(8000), percent: 84)
+        WidgetTests.checkSelection(registry: .shared, language: language, now: date)
         try renderMenuSettings(language)
         codex.snapshot = sample(date.addingTimeInterval(8000))
         let labels = MenuBarPreview(items: ProviderRegistry.shared.menuBarLayout(settings: .shared).items)

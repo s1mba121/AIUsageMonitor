@@ -6,19 +6,26 @@ enum ProviderIcons {
     private static var artwork: [String: NSImage] = [:]
     private static var marks: [String: NSImage] = [:]
 
-    private static func installedArtwork(for descriptor: ProviderDescriptor) -> NSImage? {
-        if let cached = artwork[descriptor.id] { return cached }
+    static func installedApp(for descriptor: ProviderDescriptor) -> Bundle? {
         guard let appName = descriptor.appName else { return nil }
-        let paths = [NSHomeDirectory() + "/Applications", "/Applications"]
-        for root in paths {
-            guard let bundle = Bundle(path: root + "/\(appName).app"),
-                  let name = bundle.object(forInfoDictionaryKey: "CFBundleIconFile") as? String,
-                  let url = bundle.url(forResource: (name as NSString).deletingPathExtension, withExtension: "icns"),
-                  let image = NSImage(contentsOf: url), image.isValid else { continue }
-            artwork[descriptor.id] = image
-            return image
+        if descriptor.id == "codex",
+           let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.openai.codex"),
+           let bundle = Bundle(url: url) { return bundle }
+        let folders = FileManager.default.urls(for: .applicationDirectory, in: [.userDomainMask, .localDomainMask])
+        for folder in folders {
+            if let bundle = Bundle(url: folder.appendingPathComponent(appName + ".app")) { return bundle }
         }
         return nil
+    }
+
+    private static func installedArtwork(for descriptor: ProviderDescriptor) -> NSImage? {
+        if let cached = artwork[descriptor.id] { return cached }
+        guard let bundle = installedApp(for: descriptor),
+              let name = bundle.object(forInfoDictionaryKey: "CFBundleIconFile") as? String,
+              let url = bundle.url(forResource: (name as NSString).deletingPathExtension, withExtension: "icns"),
+              let image = NSImage(contentsOf: url), image.isValid else { return nil }
+        artwork[descriptor.id] = image
+        return image
     }
 
     private static func svg(_ name: String) -> NSImage? {

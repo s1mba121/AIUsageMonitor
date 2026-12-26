@@ -44,13 +44,23 @@ AI Usage checks the user and system Applications folders and apps registered wit
 
 Launch the installed app once. On macOS 14 or later, right-click the desktop, choose **Edit Widgets**, search for **AI Usage** and drag the small or medium widget onto the desktop. You can also add it to Notification Center. Click it to open usage details.
 
-The small widget shows Cursor and the five-hour and weekly Codex limits. The medium widget adds reset times. Keep AI Usage running in the menu bar. macOS schedules widget updates, so the numbers may lag behind the app. A dash means the limit is missing, has reset or is over an hour old.
+In **Widgets**, select readings and drag them into order or use the arrows. The small widget shows the first three available readings and the medium one shows the first five. Both previews use the same order as all installed widgets. AI Usage skips readings after their reset or one hour after observation. Keep AI Usage running. macOS schedules desktop widget refreshes.
 
 ## Settings and shortcuts
 
 Choose **Settings…** from the gear menu or press **⌘,** while the panel is open. Under **Language**, select **English** or **Русский**. The change takes effect immediately and persists across launches. On first launch the app follows the first supported language in macOS preferences, with English as the fallback.
 
-In **Settings → General**, choose the refresh interval (30 seconds, 1 minute or 5 minutes), launch at login, automatic updates and notifications. Changes apply immediately. Select **About AI Usage** from the gear menu to see the installed version, build number and GitHub link.
+The resizable Settings window has seven sections.
+
+| Section | Available controls |
+| --- | --- |
+| General | Language, system, light or dark appearance, launch at login, data refresh interval, automatic updates and manual update checks |
+| Services | Account, plan and last refresh. Open Cursor or Codex to sign in, set up Claude Code limits, refresh data and expand diagnostics |
+| Menu Bar | Display mode, limits and icon order |
+| Notifications | Thresholds, forecasts and reminders |
+| Widgets | Reading selection, order and previews of both sizes |
+| Privacy | Hide email addresses, turn off widget sharing and clear notification history |
+| About | Version, build number, licenses and GitHub link |
 
 | Shortcut | With the panel open |
 | --- | --- |
@@ -98,6 +108,8 @@ Notifications are off on first launch. Upgrades keep your previous notification 
 ## Data access
 
 AI Usage has no separate backend or analytics service. Preferences are stored in macOS user defaults.
+
+In **Privacy**, you can clear the record of previous alerts and reset forecasts. Alerts may repeat on the next refresh. This preserves accounts, preferences, session logs and notifications already delivered to Notification Center. Turning off widget sharing clears the local snapshot. Previously rendered readings disappear when macOS refreshes the widget.
 
 - **Widget** reads percentages, reset times, observation times and the selected language from a shared local file. It has no network access and receives no tokens or email addresses.
 - **Cursor** reads the signed-in email and credentials from `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` in read-only mode. It uses Keychain for encrypted credentials and contacts `api2.cursor.sh` for usage and token refresh. AI Usage does not write credentials back to Cursor.

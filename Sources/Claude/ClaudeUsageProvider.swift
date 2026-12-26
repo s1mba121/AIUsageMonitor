@@ -17,6 +17,7 @@ extension ClaudeUsageStore: UsageProvider {
     }
 
     var account: (plan: String, email: String)? { snapshot.map { ($0.planName, $0.email) } }
+    var hasUsageData: Bool { snapshot?.hasLocalData == true || snapshot?.rateLimits != nil }
     var hasContent: Bool { snapshot != nil }
     var updatedAt: Date? { snapshot?.updatedAt }
     var errorIcon: String { "exclamationmark.triangle" }

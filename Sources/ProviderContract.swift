@@ -26,6 +26,7 @@ protocol UsageProvider: ObservableObject where ObjectWillChangePublisher == Obse
 
     var isLoading: Bool { get }
     var hasContent: Bool { get }
+    var hasUsageData: Bool { get }
     var updatedAt: Date? { get }
     var warningMessage: String? { get }
     var errorMessage: String? { get }
@@ -45,6 +46,7 @@ protocol UsageProvider: ObservableObject where ObjectWillChangePublisher == Obse
 
 extension UsageProvider {
     var id: String { descriptor.id }
+    var hasUsageData: Bool { hasContent }
     var statusNote: String? { nil }
     var connectionControls: AnyView? { nil }
 }

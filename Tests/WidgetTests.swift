@@ -82,6 +82,20 @@ enum WidgetTests {
         print("Passed widget snapshot checks")
     }
 
+    @MainActor static func checkSelection(registry: ProviderRegistry, language: AppLanguage, now: Date) {
+        let options = WidgetOptions(order: ["claude/secondary", "codex/primary", "claude/spend"],
+                                    hidden: ["cursor/quota", "claude/primary", "codex/secondary"])
+        let fields = WidgetField.fields(in: registry, order: options.order)
+        precondition(fields.count == 6 && fields.prefix(3).map(\.id) == options.order)
+        let data = registry.widgetSnapshot(language: language, options: options)
+        precondition(data.readings(at: now).map(\.id) == options.order)
+        precondition(data.providers.count == 2 && data.hasReadings)
+        let off = registry.widgetSnapshot(language: language, options: WidgetOptions(sharing: false))
+        precondition(off.providers.isEmpty && off.order.isEmpty)
+        let initial = registry.widgetSnapshot(language: language, options: WidgetOptions())
+        precondition(initial.readings(at: now).count == 5)
+    }
+
     @MainActor static func render() throws {
         let now = Date()
         for language in AppLanguage.allCases {

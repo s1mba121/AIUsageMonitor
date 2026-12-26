@@ -70,20 +70,26 @@ func renderMenuSettings(_ language: AppLanguage) throws {
     let settings = AppSettings.shared
     let original = settings.menuBar
     defer { settings.menuBar = original }
-    let host = NSHostingView(rootView: SettingsView(pane: .menuBar).environment(\.locale, language.locale))
-    let window = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
+    let navigation = SettingsNavigation(.menuBar)
+    let bundle = Bundle(url: URL(fileURLWithPath: "build/Preview.app"))!
+    let view = SettingsView(navigation: navigation, bundle: bundle).environment(\.locale, language.locale)
+    let host = NSHostingView(rootView: view)
+    let window = NSWindow(contentRect: .zero, styleMask: [.titled, .resizable], backing: .buffered, defer: false)
     window.contentView = host
-    window.setContentSize(host.fittingSize)
+    window.setContentSize(NSSize(width: 808, height: 590))
     for (theme, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
         window.appearance = NSAppearance(named: appearance)
         settings.menuBar = MenuBarOptions(mode: theme == "light" ? .standard : .single,
                                           order: ["codex", "claude", "cursor"], singleID: "codex",
                                           rings: true, colors: true)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.35))
-        host.layoutSubtreeIfNeeded()
-        let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
-        host.cacheDisplay(in: host.bounds, to: bitmap)
-        let file = "build/\(language.rawValue)-menu-settings-\(theme).png"
-        try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: file))
+        for (pane, name) in [(SettingsPane.menuBar, "menu-settings"), (.services, "services-demo"), (.widgets, "widgets-demo")] {
+            navigation.pane = pane
+            RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+            host.layoutSubtreeIfNeeded()
+            let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let file = "build/\(language.rawValue)-\(name)-\(theme).png"
+            try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: file))
+        }
     }
 }

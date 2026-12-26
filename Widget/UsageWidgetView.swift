@@ -72,19 +72,20 @@ struct UsageWidgetView: View {
                     Spacer(minLength: 5)
                     ring(first.gauge.limit, label: first.label)
                     Spacer(minLength: 5)
-                    resetLabel(first.gauge.limit)
+                    HStack(spacing: 4) {
+                        resetLabel(first.gauge.limit)
+                        if items.count > rest.count + 1 {
+                            Text("+\(items.count - rest.count - 1)")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
                 }
                 .frame(width: 100)
                 Divider()
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(rest.enumerated()), id: \.element.id) { index, item in
-                        if index > 0 { Spacer(minLength: 6) }
-                        row(item.label, provider: item.provider, limit: item.gauge.limit)
-                    }
-                    if items.count > rest.count + 1 {
-                        Text("+\(items.count - rest.count - 1)")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                        if index > 0 { Spacer(minLength: 2) }
+                        row(item.label, provider: item.provider, limit: item.gauge.limit, dense: rest.count >= 3)
                     }
                 }
             }
@@ -138,8 +139,9 @@ struct UsageWidgetView: View {
         .accessibilityValue(percent(limit))
     }
 
-    private func row(_ title: String, provider: WidgetSnapshot.Provider, limit: WidgetSnapshot.Limit) -> some View {
-        VStack(spacing: compact ? 5 : 4) {
+    private func row(_ title: String, provider: WidgetSnapshot.Provider, limit: WidgetSnapshot.Limit,
+                     dense: Bool = false) -> some View {
+        VStack(spacing: dense ? 1 : (compact ? 5 : 4)) {
             HStack(spacing: 4) {
                 if compact {
                     heading(title, provider: provider)
@@ -149,16 +151,19 @@ struct UsageWidgetView: View {
                 Spacer(minLength: 0)
                 percent(limit).font(.callout.weight(.semibold)).fixedSize()
             }
-            GeometryReader { proxy in
-                Capsule().fill(.primary.opacity(0.1))
-                    .overlay(alignment: .leading) {
-                        Capsule().fill(color(limit))
-                            .frame(width: proxy.size.width * CGFloat(limit.percent) / 100)
-                            .widgetAccentable()
-                    }
+            HStack(spacing: 6) {
+                GeometryReader { proxy in
+                    Capsule().fill(.primary.opacity(0.1))
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(color(limit))
+                                .frame(width: proxy.size.width * CGFloat(limit.percent) / 100)
+                                .widgetAccentable()
+                        }
+                }
+                .frame(height: dense ? 4 : 5)
+                if dense { resetLabel(limit).fixedSize() }
             }
-            .frame(height: 5)
-            if !compact { resetLabel(limit).frame(maxWidth: .infinity, alignment: .leading) }
+            if !compact && !dense { resetLabel(limit).frame(maxWidth: .infinity, alignment: .leading) }
         }
         .accessibilityElement(children: .combine)
     }

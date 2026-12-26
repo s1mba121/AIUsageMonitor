@@ -8,25 +8,26 @@ final class WidgetPublisher {
     private var subscription: AnyCancellable?
     private var lastWrite = Date.distantPast
     private var lastReload = Date.distantPast
-    private var lastOptions: WidgetOptions?
+    private var configuration: AnyCancellable?
     private var delayedReload: Task<Void, Never>?
 
     func start() {
         guard subscription == nil, let url = WidgetSnapshot.location else { return }
         let registry = ProviderRegistry.shared
         let settings = AppSettings.shared
-        subscription = Publishers.Merge3(
+        subscription = Publishers.Merge(
             registry.objectWillChange.map { _ in () },
-            settings.$language.map { _ in () },
-            settings.$widgets.map { _ in () }
+            settings.$language.map { _ in () }
         )
         .debounce(for: .seconds(1), scheduler: RunLoop.main)
         .sink { [weak self] in
-            guard let self else { return }
-            let changed = lastOptions != nil && lastOptions != settings.widgets
-            publish(registry.widgetSnapshot(language: settings.language, options: settings.widgets), to: url,
-                    layoutChanged: changed)
-            lastOptions = settings.widgets
+            self?.publish(registry.widgetSnapshot(language: settings.language, options: settings.widgets),
+                          to: url, layoutChanged: false)
+        }
+        // A privacy change should reach the shared file even if the user immediately quits.
+        configuration = settings.$widgets.removeDuplicates().dropFirst().sink { [weak self] options in
+            self?.publish(registry.widgetSnapshot(language: settings.language, options: options),
+                          to: url, layoutChanged: true)
         }
     }
 
