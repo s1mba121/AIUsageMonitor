@@ -19,6 +19,7 @@ struct CodexTests {
         try fm.createDirectory(at: helper.deletingLastPathComponent(), withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: root) }
         try await testSessions(root: root)
+        try await testProviders(root: root)
         for file in [helper, cli, broken] {
             try fm.copyItem(at: URL(fileURLWithPath: CommandLine.arguments[0]), to: file)
         }
@@ -39,6 +40,12 @@ struct CodexTests {
         let first = try await client.fetchLive()
         precondition(first.rateLimits.primary == nil && first.rateLimits.secondary?.usedPercent == 32)
         precondition(first.usage == nil, "Optional RPC failure must preserve real limits")
+        let fetched = Date()
+        for age in [3599.0, 3600.0] {
+            let choice = CodexLocalData.empty.chooseLimits(liveLimits: first.rateLimits, liveLimitsAt: fetched,
+                                                           now: fetched.addingTimeInterval(age))
+            precondition(choice.live == (age < 3600) && (choice.limits != nil) == choice.live)
+        }
         let second = try await client.fetchLive()
         precondition(second.rateLimits.primary?.usedPercent == 0 && second.rateLimits.secondary?.windowMinutes == 10080)
         do {

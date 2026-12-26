@@ -50,8 +50,10 @@ actor CursorTokenProvider {
     private var cachedAccessToken: String?
     private var cachedEmail: String?
 
-    init() {
-        let home = FileManager.default.homeDirectoryForCurrentUser
+    private let session: URLSession
+
+    init(home: URL = FileManager.default.homeDirectoryForCurrentUser, session: URLSession = .shared) {
+        self.session = session
         dbPath = home
             .appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")
             .path
@@ -93,7 +95,7 @@ actor CursorTokenProvider {
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw CursorTokenError.noResponse
         }

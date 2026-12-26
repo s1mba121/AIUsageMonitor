@@ -24,6 +24,7 @@ enum CursorAPIError: LocalizedError {
 
 struct CursorAPIClient {
     let token: String
+    var session: URLSession = .shared
     private let baseURL = URL(string: "https://api2.cursor.sh/aiserver.v1.DashboardService/")!
 
     func postJSON(_ method: String, body: [String: Any] = [:]) async throws -> [String: Any] {
@@ -35,7 +36,7 @@ struct CursorAPIClient {
         request.setValue("1", forHTTPHeaderField: "Connect-Protocol-Version")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw CursorAPIError.badResponse
         }

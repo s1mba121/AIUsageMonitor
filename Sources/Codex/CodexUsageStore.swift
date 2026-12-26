@@ -127,20 +127,8 @@ final class CodexUsageStore: ObservableObject {
         }
     }
 
-    private func chooseLimits(local: CodexLocalData, now: Date) -> (limits: CodexRateLimits?, live: Bool) {
-        if let live = liveLimits, let liveAt = liveLimitsAt, now.timeIntervalSince(liveAt) < 3600 {
-            if let localAt = local.latestRateLimitsAt,
-               let localLimits = local.latestRateLimits,
-               localAt > liveAt {
-                return (localLimits, false)
-            }
-            return (live, true)
-        }
-        return (local.latestRateLimits, false)
-    }
-
     private func buildSnapshot(local: CodexLocalData, email: String, now: Date) -> CodexSnapshot? {
-        let chosen = chooseLimits(local: local, now: now)
+        let chosen = local.chooseLimits(liveLimits: liveLimits, liveLimitsAt: liveLimitsAt, now: now)
         let limits = chosen.limits
 
         let usageIsFresh: Bool = {

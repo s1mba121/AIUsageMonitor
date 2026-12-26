@@ -37,17 +37,18 @@ final class AppSettings: ObservableObject {
 
     private init() {
         let defaults = UserDefaults.standard
-        if let stored = defaults.stringArray(forKey: Keys.hiddenProviders) {
-            hiddenProviderIDs = Set(stored)
-        } else {
-            switch defaults.string(forKey: Keys.legacyMenuBarMode) {
-            case "cursor": hiddenProviderIDs = ["codex"]
-            case "codex": hiddenProviderIDs = ["cursor"]
-            default: hiddenProviderIDs = []
-            }
-        }
+        hiddenProviderIDs = Self.hiddenProviders(in: defaults)
         let saved = defaults.double(forKey: Keys.refreshInterval)
         refreshInterval = saved > 0 ? saved : 30
+    }
+
+    static func hiddenProviders(in defaults: UserDefaults) -> Set<String> {
+        if let stored = defaults.stringArray(forKey: Keys.hiddenProviders) { return Set(stored) }
+        switch defaults.string(forKey: Keys.legacyMenuBarMode) {
+        case "cursor": return ["codex"]
+        case "codex": return ["cursor"]
+        default: return []
+        }
     }
 
     func showsProvider(_ id: String) -> Bool {
