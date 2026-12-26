@@ -36,17 +36,8 @@ extension CursorUsageStore: UsageProvider {
         return AnyView(CursorUsagePanel(snapshot: snapshot, preferences: preferences))
     }
 
-    func menuBar(remaining: Bool) -> ProviderMenuBar {
-        let now = Date()
-        let usage = menuBarPercent(snapshot?.effectivePercent(now: now), remaining: remaining)
-            .map(Format.percent) ?? "—"
-        let help: String
-        if let snapshot {
-            help = localized(remaining ? "menu.remaining" : "menu.usage", snapshot.limitTitle, usage)
-        } else {
-            help = "Cursor / Grok"
-        }
-        return ProviderMenuBar(text: usage, help: help)
+    func menuBarLimits(at now: Date) -> [MenuBarLimit] {
+        MenuBarLimit.cursor(snapshot, at: now)
     }
 
     func widgetContribution() -> WidgetSnapshot.Provider? {

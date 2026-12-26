@@ -63,26 +63,8 @@ extension ClaudeUsageStore: UsageProvider {
         return AnyView(ClaudeUsagePanel(snapshot: snapshot, preferences: preferences, statusline: statusline))
     }
 
-    func menuBar(remaining: Bool) -> ProviderMenuBar {
-        guard let limits = snapshot?.rateLimits else {
-            return ProviderMenuBar(text: "—", help: "Claude Code")
-        }
-        let now = Date()
-        let primary = menuBarPercent(ClaudeUsageMath.effectivePercent(limits.fiveHour, now: now), remaining: remaining)
-        let secondary = menuBarPercent(ClaudeUsageMath.effectivePercent(limits.sevenDay, now: now), remaining: remaining)
-        let text: String
-        switch (primary.map(Format.percentShort), secondary.map(Format.percentShort)) {
-        case let (p?, s?): text = "\(p) · \(s)"
-        case let (p?, nil): text = p
-        case let (nil, s?): text = localized("menu.week", s)
-        case (nil, nil): text = "—"
-        }
-        let help = localized(
-            remaining ? "menu.claudeRemaining" : "menu.claudeHelp",
-            primary.map(Format.percent) ?? "—",
-            secondary.map(Format.percent) ?? "—"
-        )
-        return ProviderMenuBar(text: text, help: help)
+    func menuBarLimits(at now: Date) -> [MenuBarLimit] {
+        MenuBarLimit.claude(snapshot, at: now)
     }
 
     func widgetContribution() -> WidgetSnapshot.Provider? {

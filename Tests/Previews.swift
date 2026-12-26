@@ -36,12 +36,8 @@ final class PreviewCursorProvider: UsageProvider, ObservableObject {
         return AnyView(CursorUsagePanel(snapshot: snapshot, preferences: preferences))
     }
 
-    func menuBar(remaining: Bool) -> ProviderMenuBar {
-        let usage = menuBarPercent(snapshot?.effectivePercent(now: Date()), remaining: remaining)
-            .map(Format.percent) ?? "—"
-        let help = snapshot.map { localized(remaining ? "menu.remaining" : "menu.usage", $0.limitTitle, usage) }
-            ?? "Cursor / Grok"
-        return ProviderMenuBar(text: usage, help: help)
+    func menuBarLimits(at now: Date) -> [MenuBarLimit] {
+        MenuBarLimit.cursor(snapshot, at: now)
     }
 
     func widgetContribution() -> WidgetSnapshot.Provider? {
@@ -90,21 +86,8 @@ final class PreviewCodexProvider: UsageProvider, ObservableObject {
         return AnyView(CodexUsagePanel(snapshot: snapshot, preferences: preferences))
     }
 
-    func menuBar(remaining: Bool) -> ProviderMenuBar {
-        guard let limits = snapshot?.rateLimits else { return ProviderMenuBar(text: "—", help: "ChatGPT Codex") }
-        let now = Date()
-        let primary = menuBarPercent(CodexUsageMath.effectivePercent(limits.primary, now: now), remaining: remaining)
-        let secondary = menuBarPercent(CodexUsageMath.effectivePercent(limits.secondary, now: now), remaining: remaining)
-        let text: String
-        switch (primary.map(Format.percentShort), secondary.map(Format.percentShort)) {
-        case let (p?, s?): text = "\(p) · \(s)"
-        case let (p?, nil): text = p
-        case let (nil, s?): text = localized("menu.week", s)
-        default: text = "—"
-        }
-        return ProviderMenuBar(text: text, help: localized(remaining ? "menu.codexRemaining" : "menu.codexHelp",
-                                                          primary.map(Format.percent) ?? "—",
-                                                          secondary.map(Format.percent) ?? "—"))
+    func menuBarLimits(at now: Date) -> [MenuBarLimit] {
+        MenuBarLimit.codex(snapshot, at: now)
     }
 
     func widgetContribution() -> WidgetSnapshot.Provider? {
@@ -167,21 +150,8 @@ final class PreviewClaudeProvider: UsageProvider, ObservableObject {
         return AnyView(ClaudeUsagePanel(snapshot: snapshot, preferences: preferences, statusline: statusline))
     }
 
-    func menuBar(remaining: Bool) -> ProviderMenuBar {
-        guard let limits = snapshot?.rateLimits else { return ProviderMenuBar(text: "—", help: "Claude Code") }
-        let now = Date()
-        let primary = menuBarPercent(ClaudeUsageMath.effectivePercent(limits.fiveHour, now: now), remaining: remaining)
-        let secondary = menuBarPercent(ClaudeUsageMath.effectivePercent(limits.sevenDay, now: now), remaining: remaining)
-        let text: String
-        switch (primary.map(Format.percentShort), secondary.map(Format.percentShort)) {
-        case let (p?, s?): text = "\(p) · \(s)"
-        case let (p?, nil): text = p
-        case let (nil, s?): text = localized("menu.week", s)
-        default: text = "—"
-        }
-        return ProviderMenuBar(text: text, help: localized(remaining ? "menu.claudeRemaining" : "menu.claudeHelp",
-                                                          primary.map(Format.percent) ?? "—",
-                                                          secondary.map(Format.percent) ?? "—"))
+    func menuBarLimits(at now: Date) -> [MenuBarLimit] {
+        MenuBarLimit.claude(snapshot, at: now)
     }
 
     func widgetContribution() -> WidgetSnapshot.Provider? {
@@ -237,6 +207,7 @@ struct Previews {
             AppSettings.shared.language = language
             precondition(AppLanguage.current == language)
             checkFormatting(language)
+            checkMenuBar()
             if !headless { try renderExamples(language) }
             print("Passed checks for \(language.rawValue)")
         }
@@ -362,11 +333,7 @@ struct Previews {
             updatedAt: date, hasLocalData: true, sessionsCount: 12, ratesObservedAt: date
         )
 
-        let labels = HStack(spacing: 16) {
-            ProviderMenuBarLabel(provider: cursor)
-            ProviderMenuBarLabel(provider: codex)
-            ProviderMenuBarLabel(provider: claude)
-        }
+        let labels = MenuBarPreview(items: ProviderRegistry.shared.menuBarLayout(settings: .shared).items)
         let menu = ImageRenderer(content: labels.padding(8).foregroundStyle(.black).background(.white))
         menu.scale = 2
         let png = NSBitmapImageRep(cgImage: menu.cgImage!).representation(using: .png, properties: [:])!

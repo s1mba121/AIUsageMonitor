@@ -13,11 +13,6 @@ struct ProviderDescriptor: Identifiable {
     let colorIconName: String?
 }
 
-struct ProviderMenuBar {
-    let text: String
-    let help: String
-}
-
 @MainActor
 protocol UsageProvider: ObservableObject where ObjectWillChangePublisher == ObservableObjectPublisher {
     var descriptor: ProviderDescriptor { get }
@@ -42,7 +37,7 @@ protocol UsageProvider: ObservableObject where ObjectWillChangePublisher == Obse
     var alertLimits: [UsageLimit] { get }
 
     func makeContent() -> AnyView
-    func menuBar(remaining: Bool) -> ProviderMenuBar
+    func menuBarLimits(at now: Date) -> [MenuBarLimit]
     func widgetContribution() -> WidgetSnapshot.Provider?
 }
 

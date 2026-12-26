@@ -32,6 +32,15 @@ func testProviders(root: URL) async throws {
     defaults.set(["claude"], forKey: "menuBarHiddenProviders")
     precondition(AppSettings.hiddenProviders(in: defaults) == ["claude"])
 
+    precondition(MenuBarOptions.load(from: defaults) == MenuBarOptions())
+    let options = MenuBarOptions(mode: .single, order: ["codex", "cursor"], singleID: "cursor",
+                                 limits: ["codex": [.week]], rings: true, colors: true)
+    options.save(to: defaults)
+    precondition(MenuBarOptions.load(from: defaults) == options)
+    precondition(AppSettings.hiddenProviders(in: defaults) == ["claude"])
+    defaults.set(Data("broken".utf8), forKey: "menuBarOptions")
+    precondition(MenuBarOptions.load(from: defaults) == MenuBarOptions())
+
     let config = URLSessionConfiguration.ephemeral
     config.protocolClasses = [CursorFixture.self]
     let session = URLSession(configuration: config)

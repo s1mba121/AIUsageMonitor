@@ -45,24 +45,8 @@ extension CodexUsageStore: UsageProvider {
         return AnyView(CodexUsagePanel(snapshot: snapshot, preferences: preferences))
     }
 
-    func menuBar(remaining: Bool) -> ProviderMenuBar {
-        guard let limits = snapshot?.rateLimits else {
-            return ProviderMenuBar(text: "—", help: "ChatGPT Codex")
-        }
-        let now = Date()
-        let primary = menuBarPercent(CodexUsageMath.effectivePercent(limits.primary, now: now), remaining: remaining)
-        let secondary = menuBarPercent(CodexUsageMath.effectivePercent(limits.secondary, now: now), remaining: remaining)
-        let text: String
-        switch (primary.map(Format.percentShort), secondary.map(Format.percentShort)) {
-        case let (p?, s?): text = "\(p) · \(s)"
-        case let (p?, nil): text = p
-        case let (nil, s?): text = localized("menu.week", s)
-        case (nil, nil): text = "—"
-        }
-        let help = localized(remaining ? "menu.codexRemaining" : "menu.codexHelp",
-                             primary.map(Format.percent) ?? "—",
-                             secondary.map(Format.percent) ?? "—")
-        return ProviderMenuBar(text: text, help: help)
+    func menuBarLimits(at now: Date) -> [MenuBarLimit] {
+        MenuBarLimit.codex(snapshot, at: now)
     }
 
     func widgetContribution() -> WidgetSnapshot.Provider? {

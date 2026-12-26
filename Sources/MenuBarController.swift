@@ -6,7 +6,7 @@ import Combine
 final class MenuBarController: NSObject {
     private let settings: AppSettings
     private let registry: ProviderRegistry
-    private var statusItems: [String: NSStatusItem] = [:]
+    private var statusItems: [NSStatusItem] = []
     private var cancellables = Set<AnyCancellable>()
     private var popover: NSPopover?
     private var activeProviderID: String?
@@ -29,41 +29,41 @@ final class MenuBarController: NSObject {
     }
 
     private func sync() {
-        let visible = registry.providers.filter { settings.showsProvider($0.id) }
-        let visibleIDs = Set(visible.map(\.id))
-
-        for (id, item) in statusItems where !visibleIDs.contains(id) {
+        let models = registry.menuBarLayout(settings: settings).items
+        // Reuse status bar slots when the order or the most-used service changes.
+        while statusItems.count > models.count {
+            let item = statusItems.removeLast()
+            closePopoverIfAnchored(to: item.button)
             NSStatusBar.system.removeStatusItem(item)
-            statusItems[id] = nil
-            if activeProviderID == id {
-                popover?.close()
-                popover = nil
-                activeProviderID = nil
-            }
         }
-
-        for provider in visible {
-            let item: NSStatusItem
-            if let existing = statusItems[provider.id] {
-                item = existing
-            } else {
-                item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-                item.button?.target = self
-                item.button?.action = #selector(togglePopover(_:))
-                item.button?.imagePosition = .imageLeading
-                item.button?.imageHugsTitle = true
-                statusItems[provider.id] = item
-            }
+        while statusItems.count < models.count {
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            item.button?.target = self
+            item.button?.action = #selector(togglePopover(_:))
+            item.button?.imageHugsTitle = true
+            item.button?.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+            statusItems.append(item)
+        }
+        for (item, model) in zip(statusItems.reversed(), models) {
             guard let button = item.button else { continue }
-            let model = provider.menuBar(remaining: settings.showRemaining)
-            button.identifier = NSUserInterfaceItemIdentifier(provider.id)
-            button.image = ProviderIcons.menuNSImage(for: provider.descriptor)
-            button.image?.isTemplate = true
+            if button.identifier?.rawValue != model.id {
+                closePopoverIfAnchored(to: button)
+                button.identifier = NSUserInterfaceItemIdentifier(model.id)
+            }
+            button.imagePosition = model.text.isEmpty ? .imageOnly : .imageLeading
+            button.image = model.image
+            button.contentTintColor = model.tint
             button.title = model.text
-            button.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
             button.toolTip = model.help
             button.setAccessibilityLabel(model.help)
         }
+    }
+
+    private func closePopoverIfAnchored(to button: NSStatusBarButton?) {
+        guard let activeProviderID, activeProviderID == button?.identifier?.rawValue else { return }
+        popover?.close()
+        popover = nil
+        self.activeProviderID = nil
     }
 
     @objc private func togglePopover(_ sender: NSStatusBarButton) {

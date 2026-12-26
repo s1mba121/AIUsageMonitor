@@ -22,7 +22,7 @@ final class AppWindows {
     )
 
     private static func initialProviderID() -> String {
-        ProviderRegistry.shared.providers.first { AppSettings.shared.showsProvider($0.id) }?.id
+        ProviderRegistry.shared.menuBarLayout(settings: .shared).items.first?.id
             ?? ProviderRegistry.shared.initialProviderID
     }
 
