@@ -16,6 +16,7 @@ extension CodexUsageStore: UsageProvider {
         )
     }
 
+    var account: (plan: String, email: String)? { snapshot.map { ($0.planName, $0.email) } }
     var hasContent: Bool { snapshot != nil }
     var updatedAt: Date? { snapshot?.updatedAt }
     var errorIcon: String { "exclamationmark.triangle" }

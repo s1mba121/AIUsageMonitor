@@ -30,6 +30,7 @@ extension AlertEvent {
 final class UsageAlerts: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
     static let shared = UsageAlerts()
     private let history = AlertHistory(defaults: .standard)
+    private var historyGeneration = 0
     private var pending = Set<String>()
     private var reminder: Timer?
     private var started = false
@@ -75,6 +76,11 @@ final class UsageAlerts: NSObject, ObservableObject, UNUserNotificationCenterDel
         guard !requesting else { return }
         guard value else { enabled = false; return }
         requestAccess(test: false)
+    }
+
+    func clearHistory() {
+        historyGeneration += 1
+        history.clear()
     }
 
     func sendTest() { requestAccess(test: true) }
@@ -132,6 +138,7 @@ final class UsageAlerts: NSObject, ObservableObject, UNUserNotificationCenterDel
         for limit in limits {
             let key = limit.key
             let rules = options
+            let generation = historyGeneration
             guard !pending.contains(key), let event = history.next(limit, now: now, options: rules) else { continue }
             pending.insert(key)
             Task {
@@ -142,7 +149,7 @@ final class UsageAlerts: NSObject, ObservableObject, UNUserNotificationCenterDel
                     return
                 }
                 let delivery = Date()
-                guard enabled, options == rules, (limit.reset ?? .distantFuture) > delivery,
+                guard enabled, generation == historyGeneration, options == rules, (limit.reset ?? .distantFuture) > delivery,
                       ProviderRegistry.shared.allAlertLimits.contains(where: {
                           $0.key == key && $0.reset == limit.reset && $0.used == limit.used
                       }) else { return }
@@ -150,6 +157,7 @@ final class UsageAlerts: NSObject, ObservableObject, UNUserNotificationCenterDel
                                            providerID: limit.providerID, sound: rules.sound)
                 do {
                     try await center.add(UNNotificationRequest(identifier: key, content: content, trigger: nil))
+                    guard generation == historyGeneration else { return }
                     history.record(event, for: limit, now: delivery)
                 } catch {
                     NSLog("AI Usage could not schedule a usage notification")

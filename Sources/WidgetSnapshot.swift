@@ -40,6 +40,26 @@ struct WidgetSnapshot: Codable, Equatable {
     var version: Int
     var language: String
     var providers: [Provider]
+    var order: [String] = []
+
+    struct Reading: Identifiable {
+        let provider: Provider
+        let gauge: Gauge
+        var id: String { provider.id + "/" + gauge.id }
+        var label: String {
+            gauge.id == "quota" ? provider.title : "\(provider.title) · \(gauge.title)"
+        }
+    }
+
+    func readings(at date: Date) -> [Reading] {
+        let values = currentProviders(at: date).flatMap { provider in
+            provider.gauges.map { Reading(provider: provider, gauge: $0) }
+        }
+        guard !order.isEmpty else { return values }
+        return values.sorted {
+            (order.firstIndex(of: $0.id) ?? order.count) < (order.firstIndex(of: $1.id) ?? order.count)
+        }
+    }
 
     init(language: String, providers: [Provider] = []) {
         version = Self.currentVersion
@@ -48,13 +68,14 @@ struct WidgetSnapshot: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, language, providers
+        case version, language, providers, order
         case cursor, fiveHours, week
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         language = try container.decode(String.self, forKey: .language)
+        order = try container.decodeIfPresent([String].self, forKey: .order) ?? []
         if let stored = try container.decodeIfPresent([Provider].self, forKey: .providers) {
             version = try container.decodeIfPresent(Int.self, forKey: .version) ?? Self.currentVersion
             providers = stored
@@ -69,6 +90,7 @@ struct WidgetSnapshot: Codable, Equatable {
         try container.encode(Self.currentVersion, forKey: .version)
         try container.encode(language, forKey: .language)
         try container.encode(providers, forKey: .providers)
+        if !order.isEmpty { try container.encode(order, forKey: .order) }
     }
 
     private static func migrateLegacy(_ container: KeyedDecodingContainer<CodingKeys>, language: String) -> [Provider] {
@@ -132,7 +154,7 @@ struct WidgetSnapshot: Codable, Equatable {
     }
 
     func needsReload(comparedTo old: Self, now: Date) -> Bool {
-        guard language == old.language, providers.count == old.providers.count else { return true }
+        guard order == old.order, language == old.language, providers.count == old.providers.count else { return true }
         for (new, prior) in zip(providers, old.providers) {
             guard new.id == prior.id, new.title == prior.title, new.icon == prior.icon,
                   new.symbol == prior.symbol, new.gauges.count == prior.gauges.count else { return true }

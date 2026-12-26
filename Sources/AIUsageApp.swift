@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let registry = ProviderRegistry.shared
         let settings = AppSettings.shared
+        NSApp.appearance = settings.theme.appearance
         registry.configure(settings: settings)
         if ProcessInfo.processInfo.environment["AI_USAGE_DEBUG_WINDOW"] == nil {
             WidgetPublisher.shared.start()

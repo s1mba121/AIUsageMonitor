@@ -82,7 +82,7 @@ struct ClaudeUsagePanel: View {
     }
 }
 
-private struct ClaudeStatuslineSetupBox: View {
+struct ClaudeStatuslineSetupBox: View {
     @ObservedObject var statusline: ClaudeStatuslineController
 
     var body: some View {

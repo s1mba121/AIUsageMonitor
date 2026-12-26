@@ -16,6 +16,8 @@ struct ProviderDescriptor: Identifiable {
 @MainActor
 protocol UsageProvider: ObservableObject where ObjectWillChangePublisher == ObservableObjectPublisher {
     var descriptor: ProviderDescriptor { get }
+    var account: (plan: String, email: String)? { get }
+    var connectionControls: AnyView? { get }
     var refreshInterval: TimeInterval { get set }
 
     func start()
@@ -44,6 +46,7 @@ protocol UsageProvider: ObservableObject where ObjectWillChangePublisher == Obse
 extension UsageProvider {
     var id: String { descriptor.id }
     var statusNote: String? { nil }
+    var connectionControls: AnyView? { nil }
 }
 
 func menuBarPercent(_ used: Double?, remaining: Bool) -> Double? {
@@ -97,10 +100,36 @@ final class ProviderRegistry: ObservableObject {
             .store(in: &cancellables)
     }
 
-    func widgetSnapshot(language: AppLanguage) -> WidgetSnapshot {
-        WidgetSnapshot(
-            language: language.rawValue,
-            providers: providers.compactMap { $0.widgetContribution() }
-        )
+    func widgetSnapshot(language: AppLanguage, options: WidgetOptions) -> WidgetSnapshot {
+        var snapshot = WidgetSnapshot(language: language.rawValue)
+        guard options.sharing else { return snapshot }
+        snapshot.order = options.order
+        snapshot.providers = providers.compactMap { provider in
+            guard var contribution = provider.widgetContribution() else { return nil }
+            contribution.gauges.removeAll { options.hidden.contains(provider.id + "/" + $0.id) }
+            return contribution.gauges.isEmpty ? nil : contribution
+        }
+        return snapshot
+    }
+}
+
+extension ClaudeSnapshot {
+    func widgetContribution(for descriptor: ProviderDescriptor, now: Date = Date()) -> WidgetSnapshot.Provider? {
+        guard let rates = rateLimits, let observed = ratesObservedAt else { return nil }
+        var gauges: [WidgetSnapshot.Gauge] = []
+        func append(_ id: String, _ title: String, _ used: Double?, _ reset: Date?) {
+            if let limit = WidgetSnapshot.Limit(used, reset: reset, observed: observed) {
+                gauges.append(.init(id: id, title: title, limit: limit))
+            }
+        }
+        append("primary", localized("period.hours5"), ClaudeUsageMath.effectivePercent(rates.fiveHour, now: now),
+               rates.fiveHour?.resetsAt)
+        append("secondary", localized("limit.week"), ClaudeUsageMath.effectivePercent(rates.sevenDay, now: now),
+               rates.sevenDay?.resetsAt)
+        append("spend", localized("menuBar.spend"), ClaudeUsageMath.effectivePercent(rates.spend, now: now),
+               rates.spend?.resetsAt)
+        guard !gauges.isEmpty else { return nil }
+        return .init(id: descriptor.id, title: descriptor.title, icon: descriptor.iconName,
+                     symbol: descriptor.systemSymbol, gauges: gauges)
     }
 }

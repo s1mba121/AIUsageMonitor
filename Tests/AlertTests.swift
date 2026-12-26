@@ -124,5 +124,9 @@ func checkUsageAlerts() {
     precondition(content.sound != nil && content.userInfo["providerID"] as? String == "codex")
     precondition(content.userInfo.count == 1 && !body.contains("@example.invalid"))
     precondition(UsageAlerts.content(title: "", body: "", providerID: nil, sound: false).sound == nil)
+    history.clear()
+    precondition(defaults.dictionary(forKey: legacy.key) == nil)
+    precondition(AlertOptions.load(from: defaults) == options)
+    precondition(history.next(legacy, now: now, options: AlertOptions()) == .threshold(90))
     print("Passed usage alert checks")
 }

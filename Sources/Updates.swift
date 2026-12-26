@@ -32,6 +32,12 @@ final class Updates: NSObject, ObservableObject {
         #endif
     }
 
+    func checkNow() {
+        #if !PREVIEWS
+        controller.checkForUpdates(nil)
+        #endif
+    }
+
     func setAutomatic(_ enabled: Bool) {
         #if !PREVIEWS
         controller.updater.automaticallyChecksForUpdates = enabled

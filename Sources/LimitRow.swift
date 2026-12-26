@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct AccountLine: View {
+    @ObservedObject private var settings = AppSettings.shared
     let plan: String
     let email: String
 
@@ -8,7 +9,9 @@ struct AccountLine: View {
         HStack(spacing: 8) {
             Text(plan).fontWeight(.medium).layoutPriority(1)
             Spacer(minLength: 0)
-            Text(email).foregroundStyle(.secondary).truncationMode(.middle).help(email)
+            if !settings.hideEmail {
+                Text(email).foregroundStyle(.secondary).truncationMode(.middle).help(email)
+            }
         }
         .font(.callout)
         .lineLimit(1)

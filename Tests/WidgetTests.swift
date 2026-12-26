@@ -41,6 +41,21 @@ enum WidgetTests {
         try data.write(to: url)
         precondition(WidgetSnapshot.read(from: url) == data)
 
+        var reordered = data
+        reordered.order = ["codex/secondary", "cursor/quota", "codex/primary"]
+        try reordered.write(to: url)
+        precondition(WidgetSnapshot.read(from: url)?.readings(at: now).map(\.id) == reordered.order)
+        precondition(reordered.needsReload(comparedTo: data, now: now))
+        precondition(reordered.readings(at: reset).map(\.id) == ["codex/secondary"])
+
+        let suite = "aiusage.widget-tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        precondition(WidgetOptions.load(from: defaults) == WidgetOptions())
+        let options = WidgetOptions(order: reordered.order, hidden: [], sharing: false)
+        options.save(to: defaults)
+        precondition(WidgetOptions.load(from: defaults) == options)
+
         var changed = data
         changed.providers[1].gauges[1].limit = .init(45, reset: nil, observed: now.addingTimeInterval(60))!
         precondition(!changed.needsReload(comparedTo: data, now: now))

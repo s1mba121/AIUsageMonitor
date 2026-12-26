@@ -90,6 +90,13 @@ final class AlertHistory {
 
     init(defaults: UserDefaults) { self.defaults = defaults }
 
+    func clear() {
+        pace.removeAll()
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("usageAlert.") {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
     func next(_ limit: UsageLimit, now: Date, options: AlertOptions) -> AlertEvent? {
         guard !options.mutedProviders.contains(limit.providerID),
               let used = limit.used, used.isFinite, used >= 0,

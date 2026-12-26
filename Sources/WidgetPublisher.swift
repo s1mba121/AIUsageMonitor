@@ -8,23 +8,29 @@ final class WidgetPublisher {
     private var subscription: AnyCancellable?
     private var lastWrite = Date.distantPast
     private var lastReload = Date.distantPast
+    private var lastOptions: WidgetOptions?
     private var delayedReload: Task<Void, Never>?
 
     func start() {
         guard subscription == nil, let url = WidgetSnapshot.location else { return }
         let registry = ProviderRegistry.shared
         let settings = AppSettings.shared
-        subscription = Publishers.Merge(
+        subscription = Publishers.Merge3(
             registry.objectWillChange.map { _ in () },
-            settings.$language.map { _ in () }
+            settings.$language.map { _ in () },
+            settings.$widgets.map { _ in () }
         )
         .debounce(for: .seconds(1), scheduler: RunLoop.main)
         .sink { [weak self] in
-            self?.publish(registry.widgetSnapshot(language: settings.language), to: url)
+            guard let self else { return }
+            let changed = lastOptions != nil && lastOptions != settings.widgets
+            publish(registry.widgetSnapshot(language: settings.language, options: settings.widgets), to: url,
+                    layoutChanged: changed)
+            lastOptions = settings.widgets
         }
     }
 
-    private func publish(_ snapshot: WidgetSnapshot, to url: URL) {
+    private func publish(_ snapshot: WidgetSnapshot, to url: URL, layoutChanged: Bool) {
         let now = Date()
         let old = WidgetSnapshot.read(from: url)
         let changed = old.map { snapshot.needsReload(comparedTo: $0, now: now) } ?? true
@@ -39,7 +45,7 @@ final class WidgetPublisher {
         guard changed else { return }
         let delay = 300 - now.timeIntervalSince(lastReload)
         let firstReading = !(old?.hasReadings ?? false) && snapshot.hasReadings
-        if delay <= 0 || firstReading || old?.language != snapshot.language {
+        if delay <= 0 || firstReading || old?.language != snapshot.language || layoutChanged {
             reload()
         } else if delayedReload == nil {
             delayedReload = Task {

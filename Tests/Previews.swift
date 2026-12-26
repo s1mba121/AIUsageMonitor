@@ -16,6 +16,7 @@ final class PreviewCursorProvider: UsageProvider, ObservableObject {
                            dashboardTitle: localized("menu.cursor"), iconName: "cursor",
                            systemSymbol: "cursorarrow.rays", appName: "Cursor", colorIconName: nil)
     }
+    var account: (plan: String, email: String)? { snapshot.map { ($0.planName, $0.email) } }
     var hasContent: Bool { snapshot != nil }
     var updatedAt: Date? { snapshot?.updatedAt }
     var warningMessage: String? { snapshot == nil ? nil : failureMessage }
@@ -65,6 +66,7 @@ final class PreviewCodexProvider: UsageProvider, ObservableObject {
                            systemSymbol: "chevron.left.forwardslash.chevron.right", appName: "Codex",
                            colorIconName: "codex-color")
     }
+    var account: (plan: String, email: String)? { snapshot.map { ($0.planName, $0.email) } }
     var hasContent: Bool { snapshot != nil }
     var updatedAt: Date? { snapshot?.updatedAt }
     var warningMessage: String? { snapshot == nil ? nil : failureMessage }
@@ -129,6 +131,7 @@ final class PreviewClaudeProvider: UsageProvider, ObservableObject {
                            dashboardTitle: localized("menu.claude"), iconName: "claude",
                            systemSymbol: "sparkles", appName: nil, colorIconName: "claude-color")
     }
+    var account: (plan: String, email: String)? { snapshot.map { ($0.planName, $0.email) } }
     var hasContent: Bool { snapshot != nil }
     var updatedAt: Date? { snapshot?.updatedAt }
     var warningMessage: String? { snapshot == nil ? nil : failureMessage }
@@ -154,21 +157,10 @@ final class PreviewClaudeProvider: UsageProvider, ObservableObject {
         MenuBarLimit.claude(snapshot, at: now)
     }
 
+    var connectionControls: AnyView? { AnyView(ClaudeStatuslineSetupBox(statusline: statusline)) }
+
     func widgetContribution() -> WidgetSnapshot.Provider? {
-        guard let snapshot else { return nil }
-        let now = Date()
-        var gauges: [WidgetSnapshot.Gauge] = []
-        func append(_ id: String, _ title: String, _ window: ClaudeRateWindow?) {
-            guard let window,
-                  let used = ClaudeUsageMath.effectivePercent(window, now: now),
-                  let limit = WidgetSnapshot.Limit(used, reset: window.resetsAt, observed: snapshot.updatedAt) else { return }
-            gauges.append(.init(id: id, title: title, limit: limit))
-        }
-        append("primary", localized("period.hours5"), snapshot.rateLimits?.fiveHour)
-        append("secondary", localized("limit.week"), snapshot.rateLimits?.sevenDay)
-        guard !gauges.isEmpty else { return nil }
-        return WidgetSnapshot.Provider(id: "claude", title: "Claude Code", icon: "claude",
-                                       symbol: descriptor.systemSymbol, gauges: gauges)
+        snapshot?.widgetContribution(for: descriptor)
     }
 }
 

@@ -6,17 +6,6 @@ struct UsageWidgetView: View {
     let date: Date
     let compact: Bool
 
-    private struct DisplayGauge: Identifiable {
-        let provider: WidgetSnapshot.Provider
-        let gauge: WidgetSnapshot.Gauge
-        let providerGaugeCount: Int
-
-        var id: String { provider.id + "/" + gauge.id }
-        var label: String {
-            providerGaugeCount == 1 ? provider.title : "\(provider.title) · \(gauge.title)"
-        }
-    }
-
     private var language: AppLanguage {
         AppLanguage(rawValue: snapshot.language) ?? .systemDefault
     }
@@ -25,16 +14,8 @@ struct UsageWidgetView: View {
         language.bundle.localizedString(forKey: key, value: nil, table: nil)
     }
 
-    private var gauges: [DisplayGauge] {
-        snapshot.currentProviders(at: date).flatMap { provider in
-            provider.gauges.map {
-                DisplayGauge(provider: provider, gauge: $0, providerGaugeCount: provider.gauges.count)
-            }
-        }
-    }
-
     var body: some View {
-        let items = gauges
+        let items = snapshot.readings(at: date)
         Group {
             if items.isEmpty {
                 empty
@@ -58,7 +39,7 @@ struct UsageWidgetView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func compactView(_ items: [DisplayGauge]) -> some View {
+    private func compactView(_ items: [WidgetSnapshot.Reading]) -> some View {
         let visible = Array(items.prefix(3))
         return VStack(spacing: 0) {
             ForEach(Array(visible.enumerated()), id: \.element.id) { index, item in
@@ -74,7 +55,7 @@ struct UsageWidgetView: View {
     }
 
     @ViewBuilder
-    private func regularView(_ items: [DisplayGauge]) -> some View {
+    private func regularView(_ items: [WidgetSnapshot.Reading]) -> some View {
         let first = items[0]
         let rest = Array(items.dropFirst().prefix(4))
         if rest.isEmpty {

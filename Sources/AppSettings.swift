@@ -31,9 +31,56 @@ struct MenuBarOptions: Codable, Equatable {
     }
 }
 
+enum AppTheme: String, CaseIterable {
+    case system, light, dark
+
+    var appearance: NSAppearance? {
+        switch self {
+        case .system: return nil
+        case .light: return NSAppearance(named: .aqua)
+        case .dark: return NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
+struct WidgetOptions: Equatable {
+    var order: [String] = []
+    var hidden: Set<String> = ["claude/spend"]
+    var sharing = true
+
+    static func load(from defaults: UserDefaults) -> Self {
+        var value = Self()
+        value.order = defaults.stringArray(forKey: "widgetOrder") ?? []
+        if let hidden = defaults.stringArray(forKey: "widgetHidden") { value.hidden = Set(hidden) }
+        value.sharing = !defaults.bool(forKey: "widgetSharingDisabled")
+        return value
+    }
+
+    func save(to defaults: UserDefaults) {
+        defaults.set(order, forKey: "widgetOrder")
+        defaults.set(hidden.sorted(), forKey: "widgetHidden")
+        defaults.set(!sharing, forKey: "widgetSharingDisabled")
+    }
+}
+
 @MainActor
 final class AppSettings: ObservableObject {
     static let shared = AppSettings()
+
+    @Published var theme = AppTheme(rawValue: UserDefaults.standard.string(forKey: "appTheme") ?? "") ?? .system {
+        didSet {
+            UserDefaults.standard.set(theme.rawValue, forKey: "appTheme")
+            NSApp?.appearance = theme.appearance
+        }
+    }
+
+    @Published var hideEmail = UserDefaults.standard.bool(forKey: "hideEmail") {
+        didSet { UserDefaults.standard.set(hideEmail, forKey: "hideEmail") }
+    }
+
+    @Published var widgets = WidgetOptions.load(from: .standard) {
+        didSet { if widgets != oldValue { widgets.save(to: .standard) } }
+    }
 
     @Published var language = AppLanguage.current {
         didSet { UserDefaults.standard.set(language.rawValue, forKey: AppLanguage.preferenceKey) }
