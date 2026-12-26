@@ -118,6 +118,7 @@ internal sealed class TaskbarSurface : Forms.Form
         {
             new[] { cursor },
             new[] { codex },
+            new[] { new TaskbarEntry("codex", "44% · 7%", "Codex 5h 44% / week 7%", 44) },
             new[] { cursor, codex },
             new[] { cursor, codex, third }
         };
@@ -133,6 +134,7 @@ internal sealed class TaskbarSurface : Forms.Form
             foreach (var light in new[] { false, true })
             {
                 var art = new TaskbarArtwork(readout, light, IconFor);
+                VerifyBackground(art);
                 sample.ClientSize = new Gdi.Size(art.Width, TaskbarArtwork.Height);
                 sample.UpdateMeter(art);
                 using var pixels = new Gdi.Bitmap(art.Width, TaskbarArtwork.Height);
@@ -142,6 +144,23 @@ internal sealed class TaskbarSurface : Forms.Form
                 if (art.ProviderAt(.05) != entries[0].ProviderId || art.ProviderAt(.95) != entries[^1].ProviderId)
                     throw new InvalidOperationException("Incorrect provider hit targets");
             }
+        }
+    }
+
+    private static void VerifyBackground(TaskbarArtwork art)
+    {
+        foreach (double scale in new[] { 1.0, 1.25, 1.5, 2.0 })
+        {
+            int w = (int)Math.Ceiling(art.Width * scale), h = (int)(TaskbarArtwork.Height * scale);
+            int x = (int)(3 * scale), y = h / 2;
+            using var idle = art.Rasterize(w, h);
+            using var hover = art.Rasterize(w, h, 1);
+            using var down = art.Rasterize(w, h, 1, true);
+            // Empty space should let the taskbar show through while still accepting mouse input.
+            if (idle.GetPixel(0, 0).A != 1 || idle.GetPixel(x, y).A != 1)
+                throw new InvalidOperationException("Taskbar meter has an opaque or click-through background");
+            if (hover.GetPixel(x, y).A <= down.GetPixel(x, y).A || down.GetPixel(x, y).A <= 1)
+                throw new InvalidOperationException("Missing taskbar hover or pressed highlight");
         }
     }
 
