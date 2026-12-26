@@ -13,22 +13,24 @@ using Forms = System.Windows.Forms;
 
 namespace AIUsage.Desktop;
 
-internal sealed record ToastMessage(Geometry Icon, string Title, string Text, double Used, string Detail);
+internal sealed record ToastMessage(Geometry Icon, string Title, string Text, double? Used, string Detail,
+    string? Action = null, Action? Run = null);
 
 internal sealed class Toast : Window
 {
     private static readonly List<Toast> open = new();
-    private readonly DispatcherTimer life = new() { Interval = TimeSpan.FromSeconds(6) };
+    private readonly DispatcherTimer life = new();
     private readonly TranslateTransform shift = new();
     private readonly Border frame;
     private readonly Forms.Screen screen;
-    private readonly int place, slot; // place: 0-2 top, 3-5 bottom; left, centre, right
+    private readonly int place, slot;
     private bool leaving;
 
-    private Toast(ToastMessage message, Forms.Screen screen, int place, Action clicked)
+    private Toast(ToastMessage message, Forms.Screen screen, int place, int seconds, Action clicked)
     {
         this.screen = screen;
         this.place = place;
+        life.Interval = TimeSpan.FromSeconds(message.Run != null ? Math.Max(seconds, 20) : seconds);
         var taken = open.Where(t => t.screen.DeviceName == screen.DeviceName && t.place == place).Select(t => t.slot).ToHashSet();
         while (taken.Contains(slot)) slot++;
         Title = "AI Usage";
@@ -40,7 +42,7 @@ internal sealed class Toast : Window
         ShowActivated = false;
         Topmost = true;
         Width = 340;
-        Height = 112;
+        Height = message.Action != null ? 140 : 112;
 
         var icon = new System.Windows.Shapes.Path
         {
@@ -55,8 +57,20 @@ internal sealed class Toast : Window
         var lines = new StackPanel();
         lines.Children.Add(Line(message.Title, 14, "TextFillColorPrimaryBrush", FontWeights.SemiBold));
         lines.Children.Add(Line(message.Text, 13, "TextFillColorPrimaryBrush", FontWeights.Normal));
-        lines.Children.Add(new ProgressBar { Maximum = 100, Value = message.Used, Height = 4, Margin = new Thickness(0, 8, 0, 6) });
+        if (message.Used is { } used)
+            lines.Children.Add(new ProgressBar { Maximum = 100, Value = used, Height = 4, Margin = new Thickness(0, 8, 0, 6) });
         lines.Children.Add(Line(message.Detail, 11, "TextFillColorSecondaryBrush", FontWeights.Normal));
+        if (message.Action != null)
+        {
+            var button = new Wpf.Ui.Controls.Button
+            {
+                Content = message.Action,
+                Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
+                Margin = new Thickness(0, 8, 0, 0)
+            };
+            button.Click += (_, _) => { message.Run?.Invoke(); Leave(); };
+            lines.Children.Add(button);
+        }
         var content = new DockPanel();
         DockPanel.SetDock(icon, Dock.Left);
         content.Children.Add(icon);
@@ -95,13 +109,13 @@ internal sealed class Toast : Window
         return block;
     }
 
-    public static void Show(ToastMessage message, string? target, int place, Action clicked)
+    public static void Show(ToastMessage message, string? target, int place, int seconds, Action clicked)
     {
         var screens = target == "*" ? Forms.Screen.AllScreens
             : new[] { Forms.Screen.AllScreens.FirstOrDefault(s => s.DeviceName == target) ?? Forms.Screen.PrimaryScreen! };
         foreach (var screen in screens)
         {
-            var toast = new Toast(message, screen, place, clicked);
+            var toast = new Toast(message, screen, place, seconds, clicked);
             open.Add(toast);
             toast.Enter();
         }
@@ -119,7 +133,7 @@ internal sealed class Toast : Window
         {
             int width = rect.right - rect.left, height = rect.bottom - rect.top;
             int x = place % 3 == 0 ? area.Left + 12 : place % 3 == 1 ? area.Left + (area.Width - width) / 2 : area.Right - width - 12;
-            int step = 12 + slot * (height + 8);
+            int step = 12 + slot * ((int)(height / Height * 140) + 8);
             int y = place < 3 ? area.Top + step : area.Bottom - step - height;
             PInvoke.SetWindowPos(handle, default, x, y, 0, 0, flags | SET_WINDOW_POS_FLAGS.SWP_NOSIZE);
         }

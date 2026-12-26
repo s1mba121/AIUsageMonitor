@@ -198,6 +198,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         Providers.Columns = Shortcuts.Columns = Accounts.Columns = columns;
     }
 
+    private void OpenNotifications(object sender, RoutedEventArgs e) => SelectPage(NotifyTab);
+
     private void OpenAccounts(object sender, RoutedEventArgs e) => SelectPage(AccountsTab);
 
     private void OpenTaskbar(object sender, RoutedEventArgs e) => SelectPage(TaskbarTab);
@@ -356,7 +358,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         var meters = Meters().ToArray();
         var chosen = (options.Slots ?? []).Where(key => meters.Any(meter => meter.Key == key)).Distinct().Take(3).ToArray();
         if (chosen.Length > 0) return chosen;
-        // Before the first choice: the main limit of every service that was visible.
         return registry.Providers.Where(provider => options.ShowsProvider(provider.Id))
             .Select(provider => provider.Id + "/" + provider.MeterKinds(options.Russian).First().Kind).Take(3).ToArray();
     }
@@ -397,7 +398,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
                 .Where(key => !string.IsNullOrEmpty(key)).Select(key => key!).ToArray()
         };
         Save();
-        // Rebuild the lists after WPF has finished handling this selection.
         Dispatcher.InvokeAsync(() =>
         {
             UpdateSlots();
@@ -406,7 +406,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         });
     }
 
-    // One taskbar segment per service, with its values in slot order.
     private TaskbarEntry[] SlotEntries(DateTimeOffset now)
     {
         var meters = Meters().ToArray();
@@ -713,18 +712,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
                 string key = provider.Id + "/" + alert.Key;
                 if (!thresholds.TryGetValue(key, out var threshold))
                     thresholds[key] = threshold = new Threshold();
-                bool crossed = threshold.Crossed(alert.Value, Levels(), out bool restored);
-                if ((crossed || restored && !options.SkipRestored) && options.Alerts && !demo)
-                {
-                    var limit = alert.Value!;
-                    var reset = limit.Reset is { } at
-                        ? T("Resets ", "Сброс ") + at.ToLocalTime().ToString("g",
-                            System.Globalization.CultureInfo.GetCultureInfo(options.Russian ? "ru-RU" : "en-US"))
-                        : "";
-                    Notify(new ToastMessage(provider.Icon, alert.Name,
-                        restored ? T("Limit restored", "Лимит восстановился") : T("Used ", "Израсходовано ") + limit.Percent,
-                        limit.Used, reset));
-                }
+                CheckLimit(provider, alert, threshold, now);
             }
         }
         var storageError = registry.Providers.Select(provider => provider.StorageFailureMessage(options.Russian))
@@ -783,11 +771,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
     private void ShowTrayMenu()
     {
         if (disposed) return;
-        // As for any tray menu, a window of this app must be in the foreground before it opens,
-        // otherwise it closes at once or ignores outside clicks. A hidden window is enough.
         var owner = new System.Windows.Interop.WindowInteropHelper(this).EnsureHandle();
         Windows.Win32.PInvoke.SetForegroundWindow(new Windows.Win32.Foundation.HWND(owner));
-        // Open after the tray click has been fully processed.
         Dispatcher.BeginInvoke(() =>
         {
             menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;

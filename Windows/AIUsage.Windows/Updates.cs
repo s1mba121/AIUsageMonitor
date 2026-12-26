@@ -14,7 +14,6 @@ public partial class MainWindow
     private bool checking, installing;
     private bool? checkSucceeded;
 
-    // Only the installed build can update itself; other builds open the releases page.
     private async void CheckClick(object sender, RoutedEventArgs e)
     {
         if (updates == null)
@@ -56,12 +55,10 @@ public partial class MainWindow
             var arch = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64";
             var release = await WindowsRelease.CheckAsync(service, current, arch, lifetime.Token);
             if (disposed || installing) return;
-            bool notify = release != null && release.Version != available?.Version;
             available = release;
             checkSucceeded = true;
             LocalizeUpdate();
-            if (notify && !IsVisible)
-                tray.ShowBalloonTip(5000, "AI Usage", UpdateLabel.Text, System.Windows.Forms.ToolTipIcon.Info);
+            if (release != null) NotifyUpdate($"{release.Version}");
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or
             System.Text.Json.JsonException or InvalidDataException or IOException)
