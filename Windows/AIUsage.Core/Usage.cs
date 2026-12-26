@@ -47,14 +47,22 @@ public record Usage(Limits Limits, Totals? Totals, Status Status, DateTimeOffset
 public sealed class Threshold
 {
     private Limit? last;
-    public bool Crossed(Limit? value)
+    public bool Crossed(Limit? value) => Crossed(value, [80, 90, 100], out _);
+
+    // restored: a nearly used limit started a new window.
+    public bool Crossed(Limit? value, double[] levels, out bool restored)
     {
+        restored = false;
         if (value is null) return false;
         var previous = last;
         last = value;
-        return previous is not null && previous.Reset == value.Reset &&
-               ((previous.Used < 80 && value.Used >= 80) ||
-                (previous.Used < 90 && value.Used >= 90) || (previous.Used < 100 && value.Used >= 100));
+        if (previous is null) return false;
+        if (previous.Reset != value.Reset)
+        {
+            restored = previous.Used >= 80 && value.Used < 80;
+            return false;
+        }
+        return levels.Any(level => previous.Used < level && value.Used >= level);
     }
 }
 
