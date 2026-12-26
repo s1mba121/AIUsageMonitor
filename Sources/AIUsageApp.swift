@@ -14,13 +14,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var debugWindow: NSWindow?
     private var menuBarController: MenuBarController?
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        if ProcessInfo.processInfo.environment["AI_USAGE_DEBUG_WINDOW"] == nil {
+            UsageAlerts.shared.start()
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let registry = ProviderRegistry.shared
         let settings = AppSettings.shared
         registry.configure(settings: settings)
         if ProcessInfo.processInfo.environment["AI_USAGE_DEBUG_WINDOW"] == nil {
             WidgetPublisher.shared.start()
-            UsageAlerts.shared.start()
             Updates.shared.start()
         }
         registry.start()

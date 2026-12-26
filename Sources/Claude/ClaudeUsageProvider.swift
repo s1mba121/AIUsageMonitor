@@ -34,7 +34,7 @@ extension ClaudeUsageStore: UsageProvider {
                 account: snapshot.email,
                 title: "Claude Code · " + localized("period.hours5"),
                 used: window.usedPercent,
-                reset: window.resetsAt
+                reset: window.resetsAt, observedAt: snapshot.ratesObservedAt
             ))
         }
         if let window = snapshot.rateLimits?.sevenDay {
@@ -43,7 +43,7 @@ extension ClaudeUsageStore: UsageProvider {
                 account: snapshot.email,
                 title: "Claude Code · " + localized("limit.week"),
                 used: window.usedPercent,
-                reset: window.resetsAt
+                reset: window.resetsAt, observedAt: snapshot.ratesObservedAt, weekly: true
             ))
         }
         if let spend = snapshot.rateLimits?.spend {
@@ -52,7 +52,7 @@ extension ClaudeUsageStore: UsageProvider {
                 account: snapshot.email,
                 title: "Claude Code · " + claudeSpendTitle(spend.period),
                 used: spend.usedPercent,
-                reset: spend.resetsAt
+                reset: spend.resetsAt, observedAt: snapshot.ratesObservedAt, weekly: spend.period?.lowercased() == "weekly"
             ))
         }
         return limits

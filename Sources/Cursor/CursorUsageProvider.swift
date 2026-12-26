@@ -28,7 +28,8 @@ extension CursorUsageStore: UsageProvider {
         guard let snapshot else { return [] }
         let title = snapshot.isGrokPool ? "Cursor · " + snapshot.limitTitle : snapshot.limitTitle
         return [UsageLimit(source: snapshot.isGrokPool ? "grok" : "cursor", account: snapshot.email,
-                           title: title, used: snapshot.percent, reset: snapshot.resetAt)]
+                           title: title, used: snapshot.percent, reset: snapshot.resetAt,
+                           observedAt: snapshot.updatedAt, weekly: snapshot.isGrokPool)]
     }
 
     func makeContent() -> AnyView {

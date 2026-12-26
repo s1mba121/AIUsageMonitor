@@ -36,7 +36,8 @@ extension CodexUsageStore: UsageProvider {
                 guard let window else { return nil }
                 return UsageLimit(source: "codex." + source, account: snapshot.email,
                                   title: "Codex · " + localized(title),
-                                  used: window.usedPercent, reset: window.resetsAt)
+                                  used: window.usedPercent, reset: window.resetsAt,
+                                  observedAt: snapshot.limitsObservedAt, weekly: window.windowMinutes == 7 * 24 * 60)
             }
     }
 

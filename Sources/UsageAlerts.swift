@@ -1,41 +1,28 @@
 import AppKit
-import CryptoKit
 import UserNotifications
 
-struct UsageLimit {
-    let source: String
-    let account: String
-    let title: String
-    let used: Double?
-    let reset: Date?
-
-    var key: String {
-        let digest = SHA256.hash(data: Data(account.lowercased().utf8))
-        return "usageAlert.\(source).\(Data(digest).base64EncodedString())"
-    }
-}
-
-struct AlertHistory {
-    let defaults: UserDefaults
-
-    func next(_ limit: UsageLimit, now: Date) -> Int? {
-        guard let used = limit.used, used.isFinite, used >= 0, (limit.reset ?? .distantFuture) > now else { return nil }
-        let previous = defaults.dictionary(forKey: limit.key)
-        let end = previous?["end"] as? Date
-        let newWindow = end.flatMap { old in limit.reset.map { abs(old.timeIntervalSince($0)) > 60 } } ?? false
-        if newWindow || (end ?? .distantFuture) <= now {
-            defaults.removeObject(forKey: limit.key)
-        } else if end == nil && used < 80 && previous != nil {
-            defaults.removeObject(forKey: limit.key)
+extension AlertEvent {
+    func body(for limit: UsageLimit, now: Date) -> String {
+        let used = limit.used ?? 0
+        var message: String
+        switch self {
+        case .threshold:
+            message = used >= 100 ? localized("limit.exhausted") : localized("limit.used", Format.displayPercent(used))
+        case .restored:
+            return localized("alerts.restoredBody", Format.displayPercent(100 - used))
+        case .beforeReset:
+            // Don't truncate the few milliseconds spent handing the reminder to AppKit.
+            if let reset = limit.reset, reset.timeIntervalSince(now) >= 60 {
+                return localized("reset.minutes", String(Int(ceil(reset.timeIntervalSince(now) / 60))))
+            }
+            return localized("reset.soon")
+        case .unusedWeekly:
+            message = localized("alerts.weeklyBody", Format.displayPercent(100 - used))
+        case .forecast(let minutes):
+            message = localized("alerts.forecastBody", String(minutes))
         }
-        let sent = defaults.dictionary(forKey: limit.key)?["threshold"] as? Int ?? 0
-        return [100, 90, 80].first { Double($0) <= used && $0 > sent }
-    }
-
-    func record(_ threshold: Int, for limit: UsageLimit) {
-        var entry: [String: Any] = ["threshold": threshold]
-        entry["end"] = limit.reset
-        defaults.set(entry, forKey: limit.key)
+        if let reset = limit.reset { message += " · " + Format.resetLabel(reset, now: now) }
+        return message
     }
 }
 
@@ -44,29 +31,63 @@ final class UsageAlerts: NSObject, ObservableObject, UNUserNotificationCenterDel
     static let shared = UsageAlerts()
     private let history = AlertHistory(defaults: .standard)
     private var pending = Set<String>()
+    private var reminder: Timer?
+    private var started = false
     @Published private(set) var enabled = UserDefaults.standard.bool(forKey: "usageNotifications") {
-        didSet { UserDefaults.standard.set(enabled, forKey: "usageNotifications") }
+        didSet {
+            UserDefaults.standard.set(enabled, forKey: "usageNotifications")
+            if !enabled { reminder?.invalidate(); reminder = nil }
+        }
+    }
+    @Published var options = AlertOptions.load(from: .standard) {
+        didSet {
+            guard options != oldValue else { return }
+            options.save(to: .standard)
+            if enabled && started { evaluate(ProviderRegistry.shared.allAlertLimits) }
+        }
     }
     @Published private(set) var requesting = false
+    @Published private(set) var testResult: String?
 
     func start() {
         UNUserNotificationCenter.current().delegate = self
+        started = true
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
         willPresent notification: UNNotification, withCompletionHandler completion: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completion([.banner, .list])
+        var presentation: UNNotificationPresentationOptions = [.banner, .list]
+        if notification.request.content.sound != nil { presentation.insert(.sound) }
+        completion(presentation)
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse, withCompletionHandler completion: @escaping () -> Void) {
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { completion(); return }
+        let id = response.notification.request.content.userInfo["providerID"] as? String
+        Task { @MainActor in
+            AppWindows.shared.showUsage(providerID: id)
+            completion()
+        }
     }
 
     func setEnabled(_ value: Bool) {
         guard !requesting else { return }
         guard value else { enabled = false; return }
+        requestAccess(test: false)
+    }
+
+    func sendTest() { requestAccess(test: true) }
+
+    private func requestAccess(test: Bool) {
+        guard !requesting else { return }
         requesting = true
+        testResult = nil
         Task {
             defer { requesting = false }
             let center = UNUserNotificationCenter.current()
-            enabled = (try? await center.requestAuthorization(options: [.alert])) == true
-            guard enabled else {
+            guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else {
+                enabled = false
                 let alert = NSAlert()
                 alert.messageText = localized("alerts.denied")
                 alert.informativeText = localized("alerts.permission")
@@ -78,36 +99,77 @@ final class UsageAlerts: NSObject, ObservableObject, UNUserNotificationCenterDel
                 }
                 return
             }
-            evaluate(ProviderRegistry.shared.allAlertLimits)
+            if test {
+                let provider = ProviderRegistry.shared.providers.first { !options.mutedProviders.contains($0.id) }
+                let content = Self.content(title: localized("alerts.testTitle"), body: localized("alerts.testBody"),
+                                           providerID: provider?.id, sound: options.sound)
+                do {
+                    try await center.add(UNNotificationRequest(identifier: "usageTest", content: content, trigger: nil))
+                    testResult = "alerts.testSent"
+                } catch {
+                    testResult = "alerts.testFailed"
+                }
+            } else {
+                enabled = true
+                evaluate(ProviderRegistry.shared.allAlertLimits)
+            }
         }
     }
 
+    static func content(title: String, body: String, providerID: String?, sound: Bool) -> UNNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        if let providerID { content.userInfo = ["providerID": providerID] }
+        if sound { content.sound = .default }
+        return content
+    }
+
     func evaluate(_ limits: [UsageLimit]) {
-        guard enabled else { return }
+        guard enabled, started else { return }
+        let now = Date()
+        scheduleReminder(now: now)
         for limit in limits {
-            guard let threshold = history.next(limit, now: Date()), let used = limit.used,
-                  pending.insert(limit.key).inserted else { continue }
-            let content = UNMutableNotificationContent()
-            content.title = limit.title
-            content.body = threshold == 100 ? localized("limit.exhausted") : localized("limit.used", Format.displayPercent(used))
-            if let reset = limit.reset { content.body += " · " + Format.resetLabel(reset, now: Date()) }
-            let request = UNNotificationRequest(identifier: limit.key, content: content, trigger: nil)
+            let key = limit.key
+            let rules = options
+            guard !pending.contains(key), let event = history.next(limit, now: now, options: rules) else { continue }
+            pending.insert(key)
             Task {
-                defer { pending.remove(limit.key) }
-                guard enabled else { return }
+                defer { pending.remove(key) }
                 let center = UNUserNotificationCenter.current()
                 if await center.notificationSettings().authorizationStatus == .denied {
                     enabled = false
                     return
                 }
-                guard enabled, (limit.reset ?? .distantFuture) > Date() else { return }
+                let delivery = Date()
+                guard enabled, options == rules, (limit.reset ?? .distantFuture) > delivery,
+                      ProviderRegistry.shared.allAlertLimits.contains(where: {
+                          $0.key == key && $0.reset == limit.reset && $0.used == limit.used
+                      }) else { return }
+                let content = Self.content(title: limit.title, body: event.body(for: limit, now: delivery),
+                                           providerID: limit.providerID, sound: rules.sound)
                 do {
-                    try await center.add(request)
-                    history.record(threshold, for: limit)
+                    try await center.add(UNNotificationRequest(identifier: key, content: content, trigger: nil))
+                    history.record(event, for: limit, now: delivery)
                 } catch {
                     NSLog("AI Usage could not schedule a usage notification")
                 }
             }
         }
+    }
+
+    // One wake-up for all services, independent of the regular 30 s to 5 min refresh interval.
+    private func scheduleReminder(now: Date) {
+        let next = ProviderRegistry.shared.allAlertLimits.compactMap { options.reminderDate(for: $0) }
+            .filter { $0 > now }.min()
+        guard next != reminder?.fireDate else { return }
+        reminder?.invalidate()
+        reminder = nil
+        guard let next else { return }
+        let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in
+            Task { @MainActor in self?.evaluate(ProviderRegistry.shared.allAlertLimits) }
+        }
+        reminder = timer
+        RunLoop.main.add(timer, forMode: .common)
     }
 }

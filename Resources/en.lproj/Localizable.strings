@@ -186,3 +186,10 @@
 "menuBar.thresholds" = "Orange at 80%, red at 90%";
 "menuBar.compactHint" = "Shows the first available selected limit for each service.";
 "menuBar.criticalHint" = "Shows only the limit with the highest percentage used.";
+"alerts.restoredBody" = "Limit restored · %@ available";
+"alerts.weeklyBody" = "Weekly limit resets within a day · %@ available";
+"alerts.forecastBody" = "At this pace, you’ll reach the limit in about %@ min";
+"alerts.testTitle" = "AI Usage test notification";
+"alerts.testBody" = "Notifications are working. This is a test. Your limits haven’t changed.";
+"alerts.testSent" = "Sent to Notification Center";
+"alerts.testFailed" = "Couldn’t send the notification";

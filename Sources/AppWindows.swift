@@ -15,9 +15,10 @@ final class AppWindows {
     private(set) lazy var preferences = makeWindow(SettingsView(), title: "menu.settings")
     private(set) lazy var about = makeWindow(AboutView(bundle: bundle), title: "menu.about")
 
+    private lazy var usageSelection = ProviderSelection(Self.initialProviderID())
     private lazy var usage = makeWindow(
-        RootPopover(initialProviderID: Self.initialProviderID(),
-                    settings: .shared, registry: .shared),
+        RootPopover(initialProviderID: usageSelection.id,
+                    settings: .shared, registry: .shared, selection: usageSelection),
         title: "AI Usage"
     )
 
@@ -26,7 +27,12 @@ final class AppWindows {
             ?? ProviderRegistry.shared.initialProviderID
     }
 
-    func showUsage() { present(usage) }
+    func showUsage(providerID: String? = nil) {
+        if let providerID, ProviderRegistry.shared.provider(providerID) != nil {
+            usageSelection.id = providerID
+        }
+        present(usage)
+    }
     func showSettings() { present(preferences) }
     func showAbout() { present(about) }
 

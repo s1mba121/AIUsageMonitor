@@ -1,13 +1,17 @@
 import SwiftUI
 import AppKit
 
+final class ProviderSelection: ObservableObject {
+    @Published var id: String
+    init(_ id: String) { self.id = id }
+}
+
 struct RootPopover: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var registry: ProviderRegistry
 
-    private let initialProviderID: String
     private let onHeightChange: ((CGFloat) -> Void)?
-    @State private var selectedProviderID: String
+    @ObservedObject private var selection: ProviderSelection
     @State private var contentHeight: CGFloat = 240
     @State private var maxHeight: CGFloat = 620
 
@@ -15,10 +19,10 @@ struct RootPopover: View {
         initialProviderID: String,
         settings: AppSettings,
         registry: ProviderRegistry,
+        selection: ProviderSelection? = nil,
         onHeightChange: ((CGFloat) -> Void)? = nil
     ) {
-        self.initialProviderID = initialProviderID
-        _selectedProviderID = State(initialValue: initialProviderID)
+        self.selection = selection ?? ProviderSelection(initialProviderID)
         self.settings = settings
         self.registry = registry
         self.onHeightChange = onHeightChange
@@ -30,7 +34,7 @@ struct RootPopover: View {
     private var totalHeight: CGFloat { scrollHeight + 85 }
 
     private var selectedProvider: (any UsageProvider)? {
-        registry.provider(selectedProviderID) ?? registry.providers.first
+        registry.provider(selection.id) ?? registry.providers.first
     }
 
     var body: some View {
@@ -50,7 +54,7 @@ struct RootPopover: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(minHeight: 0, idealHeight: scrollHeight, maxHeight: scrollHeight)
-            .id(selectedProviderID)
+            .id(selection.id)
             footer
         }
         .environment(\.locale, settings.language.locale)
@@ -63,8 +67,8 @@ struct RootPopover: View {
             let frame = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }?.visibleFrame
             // Header and footer add ~85 pt; MenuBarController caps the popover at 700.
             maxHeight = min(580, max(180, (frame?.height ?? 760) - 128))
-            if registry.provider(selectedProviderID) == nil {
-                selectedProviderID = registry.initialProviderID
+            if registry.provider(selection.id) == nil {
+                selection.id = registry.initialProviderID
             }
             registry.start()
         }
@@ -92,8 +96,8 @@ struct RootPopover: View {
             HStack(spacing: 3) {
                 ForEach(registry.providers.indices, id: \.self) { index in
                     let provider = registry.providers[index]
-                    let selected = selectedProviderID == provider.id
-                    Button { selectedProviderID = provider.id } label: {
+                    let selected = selection.id == provider.id
+                    Button { selection.id = provider.id } label: {
                         HStack(spacing: 4) {
                             ProviderIcons.appIcon(for: provider.descriptor, size: 20)
                                 .accessibilityHidden(true)
