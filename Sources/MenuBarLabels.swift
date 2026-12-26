@@ -78,14 +78,16 @@ struct MenuBarLayout {
             MenuBarItem(descriptor: service.descriptor, selected: service.selected(in: options),
                         options: options, remaining: remaining)
         }
+        let item: MenuBarItem?
         switch options.mode {
         case .single:
-            return [candidates.first { $0.id == options.singleID } ?? candidates.first].compactMap { $0 }
+            item = candidates.first { $0.id == options.singleID } ?? candidates.first
         case .critical:
-            return [candidates.max { ($0.usage ?? -1) < ($1.usage ?? -1) }].compactMap { $0 }
+            item = candidates.max { ($0.usage ?? -1) < ($1.usage ?? -1) }
         default:
             return candidates
         }
+        return item.map { [$0] } ?? []
     }
 }
 

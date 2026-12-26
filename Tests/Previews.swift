@@ -333,6 +333,9 @@ struct Previews {
             updatedAt: date, hasLocalData: true, sessionsCount: 12, ratesObservedAt: date
         )
 
+        codex.snapshot = sample(date.addingTimeInterval(8000), percent: 84)
+        try renderMenuSettings(language)
+        codex.snapshot = sample(date.addingTimeInterval(8000))
         let labels = MenuBarPreview(items: ProviderRegistry.shared.menuBarLayout(settings: .shared).items)
         let menu = ImageRenderer(content: labels.padding(8).foregroundStyle(.black).background(.white))
         menu.scale = 2

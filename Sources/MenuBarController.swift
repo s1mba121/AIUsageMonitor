@@ -50,12 +50,19 @@ final class MenuBarController: NSObject {
                 closePopoverIfAnchored(to: button)
                 button.identifier = NSUserInterfaceItemIdentifier(model.id)
             }
-            button.imagePosition = model.text.isEmpty ? .imageOnly : .imageLeading
+            let text = model.text
+            let help = model.help
             button.image = model.image
             button.contentTintColor = model.tint
-            button.title = model.text
-            button.toolTip = model.help
-            button.setAccessibilityLabel(model.help)
+            if let tint = model.tint {
+                button.attributedTitle = NSAttributedString(string: text, attributes: [.foregroundColor: tint])
+            } else {
+                button.title = text
+            }
+            // AppKit may reset the image position when the title becomes empty.
+            button.imagePosition = text.isEmpty ? .imageOnly : .imageLeading
+            button.toolTip = help
+            button.setAccessibilityLabel(help)
         }
     }
 

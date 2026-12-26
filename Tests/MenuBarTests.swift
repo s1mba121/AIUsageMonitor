@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import SwiftUI
 
 @MainActor
 func checkMenuBar() {
@@ -62,4 +63,27 @@ func checkMenuBar() {
     precondition(layout().items[0].tint == nil)
     services = []
     precondition(layout().items.isEmpty)
+}
+
+@MainActor
+func renderMenuSettings(_ language: AppLanguage) throws {
+    let settings = AppSettings.shared
+    let original = settings.menuBar
+    defer { settings.menuBar = original }
+    let host = NSHostingView(rootView: SettingsView(pane: .menuBar).environment(\.locale, language.locale))
+    let window = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
+    window.contentView = host
+    window.setContentSize(host.fittingSize)
+    for (theme, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        window.appearance = NSAppearance(named: appearance)
+        settings.menuBar = MenuBarOptions(mode: theme == "light" ? .standard : .single,
+                                          order: ["codex", "claude", "cursor"], singleID: "codex",
+                                          rings: true, colors: true)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+        host.layoutSubtreeIfNeeded()
+        let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let file = "build/\(language.rawValue)-menu-settings-\(theme).png"
+        try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: file))
+    }
 }

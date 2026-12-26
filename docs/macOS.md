@@ -24,7 +24,7 @@ To install, quit AI Usage and move the built app to `~/Applications` or `/Applic
 | Cursor | Sign in to the Cursor desktop app. macOS may ask for access to **Cursor Safe Storage** in Keychain. | Weekly Grok pool when available, otherwise the Cursor plan limit. Token counts, requests, estimated cost and model shares for the current cycle or the last 30 days. |
 | Codex | Sign in to Codex Desktop and refresh AI Usage. A separate CLI is optional. Local session history also works offline. | Five-hour and weekly limits, available credits, local token counts by model and 14 days of activity. |
 
-Either tab works independently. Both providers refresh in the background, even if you hide one menu bar icon.
+Tabs work independently. All services refresh in the background, even when their menu bar icons are hidden.
 
 AI Usage checks the user and system Applications folders and apps registered with macOS. It verifies the Codex Desktop signature before launching the bundled helper. If the helper is missing or fails to start, AI Usage tries the standalone CLI. An executable path set in `CODEX_USAGE_CODEX_BIN` takes priority.
 
@@ -50,7 +50,7 @@ The small widget shows Cursor and the five-hour and weekly Codex limits. The med
 
 Choose **Settings…** from the gear menu or press **⌘,** while the panel is open. Under **Language**, select **English** or **Русский**. The change takes effect immediately and persists across launches. On first launch the app follows the first supported language in macOS preferences, with English as the fallback.
 
-In Settings, choose the menu bar icons, refresh interval (30 seconds, 1 minute or 5 minutes), launch at login, automatic updates and notifications. Changes apply immediately. Select **About AI Usage** from the gear menu to see the installed version, build number and GitHub link.
+In **Settings → General**, choose the refresh interval (30 seconds, 1 minute or 5 minutes), launch at login, automatic updates and notifications. Changes apply immediately. Select **About AI Usage** from the gear menu to see the installed version, build number and GitHub link.
 
 | Shortcut | With the panel open |
 | --- | --- |
@@ -58,6 +58,22 @@ In Settings, choose the menu bar icons, refresh interval (30 seconds, 1 minute o
 | ⌘2 | Show Codex |
 | ⌘R | Refresh the selected tab |
 | ⌘, | Open Settings |
+
+### Menu bar
+
+Open **Settings → Menu Bar**. Drag a service by its name or use the arrows to reorder it. The top row corresponds to the leftmost icon. The preview updates immediately.
+
+| Mode | What you see |
+| --- | --- |
+| Standard | Each enabled service and its selected limits |
+| Compact | One percentage per service, using the first available selected limit from left to right |
+| Single service | The icon and selected limits of one service you choose |
+| Icons only | Icons without numbers. Hover over an icon for percentages |
+| Highest usage | The limit with the highest percentage used. Ties follow the service order |
+
+For Codex and Claude, select the five-hour limit, the weekly limit or both. Claude also has an optional dollar spending limit marked **$**. A weekly figure shown on its own starts with **wk**. A dash means no current value is available for the selected limits.
+
+Rings and colors reflect the highest usage among the displayed limits for each service, even when the numbers show remaining quota. Icons only uses all selected limits. With highlighting enabled, icons turn orange at 80% usage and red at 90%. These settings leave notifications unchanged.
 
 ### Updates and alerts
 
@@ -79,7 +95,7 @@ AI Usage has no separate backend or analytics service. Preferences are stored in
 | --- | --- |
 | Cursor asks for access or shows an error | Open Cursor, confirm you’re signed in, then click **Retry**. Only grant Keychain access to a build you trust. |
 | Codex shows local data only | Open Codex Desktop, sign in and retry. If necessary, move Codex.app to Applications and restart AI Usage. To select a standalone CLI explicitly, quit AI Usage and run the command below from the repository. |
-| An indicator is missing | Check **Settings → Show in Menu Bar**. If the entire app is missing, open the built app from Finder. |
+| An indicator is missing | Check the mode and enabled services under **Settings → Menu Bar**. If the entire app is missing, open the built app from Finder. |
 
 ```sh
 CODEX_USAGE_CODEX_BIN="$(command -v codex)" "./build/AI Usage.app/Contents/MacOS/AIUsage"

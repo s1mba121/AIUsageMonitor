@@ -90,42 +90,42 @@ struct SettingsView: View {
     @State private var launchAtLogin = LoginItem.isEnabled
     @State private var loginError: String?
 
+    enum Pane { case general, menuBar }
+    @State private var pane: Pane
+
+    init(pane: Pane = .general) {
+        _pane = State(initialValue: pane)
+    }
+
     var body: some View {
-        Form {
-            Section(localized("settings.general")) {
-                Picker(localized("language"), selection: $settings.language) {
-                    ForEach(AppLanguage.allCases, id: \.self) { language in
-                        Text(language.name).tag(language)
-                    }
-                }
-                Toggle(localized("menu.launch"), isOn: launchBinding)
-                Toggle(localized("updates.auto"), isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic))
+        let layout = registry.menuBarLayout(settings: settings)
+        VStack(spacing: 0) {
+            Picker(localized("menu.settings"), selection: $pane) {
+                Text(localized("settings.general")).tag(Pane.general)
+                Text(localized("settings.menuBar")).tag(Pane.menuBar)
             }
-            Section(localized("settings.usage")) {
-                ForEach(registry.providers.indices, id: \.self) { index in
-                    let provider = registry.providers[index]
-                    Toggle(isOn: providerBinding(provider.id)) {
-                        Label { Text(provider.descriptor.title) } icon: {
-                            ProviderIcons.menuIcon(for: provider.descriptor)
-                        }
-                    }
-                    .disabled(settings.showsProvider(provider.id) && visibleProviderCount == 1)
-                }
-                Toggle(localized("menu.showRemaining"), isOn: $settings.showRemaining)
-                Picker(localized("menu.interval"), selection: $settings.refreshInterval) {
-                    Text(localized("menu.seconds30")).tag(TimeInterval(30))
-                    Text(localized("menu.minute")).tag(TimeInterval(60))
-                    Text(localized("menu.minutes5")).tag(TimeInterval(300))
-                }
-            }
-            Section(localized("settings.notifications")) {
-                Toggle(localized("alerts.toggle"), isOn: Binding(get: { alerts.enabled }, set: alerts.setEnabled))
-                    .disabled(alerts.requesting)
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .frame(width: 280)
+            .padding(.vertical, 16)
+
+            MenuBarPreview(items: layout.items)
+                .fixedSize()
+                .frame(maxWidth: .infinity)
+                .frame(height: 40)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
+                .padding(.horizontal, 20)
+                .accessibilityLabel(localized("menuBar.preview"))
+                .padding(.bottom, 10)
+
+            switch pane {
+            case .general: general
+            case .menuBar: MenuBarSettings(settings: settings, layout: layout)
             }
         }
-        .formStyle(.grouped)
-        .toggleStyle(.switch)
-        .frame(width: 472, height: 454)
+        .frame(width: 532, height: 542)
+        .background(Color(nsColor: .windowBackgroundColor))
         .id(settings.language)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             launchAtLogin = LoginItem.isEnabled
@@ -139,15 +139,31 @@ struct SettingsView: View {
         }
     }
 
-    private var visibleProviderCount: Int {
-        registry.providers.filter { settings.showsProvider($0.id) }.count
-    }
-
-    private func providerBinding(_ id: String) -> Binding<Bool> {
-        Binding(
-            get: { settings.showsProvider(id) },
-            set: { settings.setShowsProvider(id, $0) }
-        )
+    private var general: some View {
+        Form {
+            Section(localized("settings.general")) {
+                Picker(localized("language"), selection: $settings.language) {
+                    ForEach(AppLanguage.allCases, id: \.self) { language in
+                        Text(language.name).tag(language)
+                    }
+                }
+                Toggle(localized("menu.launch"), isOn: launchBinding)
+                Toggle(localized("updates.auto"), isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic))
+            }
+            Section(localized("settings.usage")) {
+                Picker(localized("menu.interval"), selection: $settings.refreshInterval) {
+                    Text(localized("menu.seconds30")).tag(TimeInterval(30))
+                    Text(localized("menu.minute")).tag(TimeInterval(60))
+                    Text(localized("menu.minutes5")).tag(TimeInterval(300))
+                }
+            }
+            Section(localized("settings.notifications")) {
+                Toggle(localized("alerts.toggle"), isOn: Binding(get: { alerts.enabled }, set: alerts.setEnabled))
+                    .disabled(alerts.requesting)
+            }
+        }
+        .formStyle(.grouped)
+        .toggleStyle(.switch)
     }
 
     private var launchBinding: Binding<Bool> {
