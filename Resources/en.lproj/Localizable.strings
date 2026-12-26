@@ -137,7 +137,7 @@
 "installer.failed" = "Couldn’t finish installer cleanup";
 "installer.retry" = "AI Usage is installed. You can finish cleanup in Finder.\n\n%@";
 
-"alerts.toggle" = "Usage alerts at 80%, 90% and 100%";
+"alerts.toggle" = "Usage notifications";
 "alerts.denied" = "Allow notifications for AI Usage";
 "alerts.permission" = "Turn on notifications for AI Usage in System Settings, then enable usage alerts again.";
 "alerts.settings" = "Open System Settings";
@@ -193,3 +193,18 @@
 "alerts.testBody" = "Notifications are working. This is a test. Your limits haven’t changed.";
 "alerts.testSent" = "Sent to Notification Center";
 "alerts.testFailed" = "Couldn’t send the notification";
+"alerts.sound" = "Notification sound";
+"alerts.test" = "Send test notification";
+"alerts.services" = "Services";
+"alerts.thresholds" = "Usage thresholds";
+"alerts.restored" = "When a limit is restored";
+"alerts.reminders" = "Forecast and reminders";
+"alerts.forecast" = "Before a limit runs out";
+"alerts.forecastHint" = "Based on the last 10–45 minutes of usage.";
+"alerts.lead.0" = "Off";
+"alerts.lead.30" = "30 minutes ahead";
+"alerts.lead.60" = "1 hour ahead";
+"alerts.lead.120" = "2 hours ahead";
+"alerts.beforeReset" = "5 minutes before an exhausted limit resets";
+"alerts.weekly" = "Unused weekly quota";
+"alerts.weeklyHint" = "More than half left with 24 hours or less until reset";

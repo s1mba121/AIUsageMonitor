@@ -216,9 +216,16 @@ struct Previews {
     @MainActor static func checkWindows() throws {
         let bundle = Bundle(url: URL(fileURLWithPath: "build/Preview.app"))!
         let windows = AppWindows(bundle: bundle)
+        let notifications = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
+        notifications.isReleasedWhenClosed = false
         for language in AppLanguage.allCases {
             AppSettings.shared.language = language
+            let host = NSHostingView(rootView: SettingsView(pane: .notifications).environment(\.locale, language.locale))
+            notifications.contentView = host
+            notifications.setContentSize(host.fittingSize)
+            notifications.title = localized("menu.settings")
             for (window, name, key) in [(windows.preferences, "settings", "menu.settings"),
+                                        (notifications, "notifications", "menu.settings"),
                                         (windows.about, "about", "menu.about")] {
                 let view = window.contentView!
                 for (theme, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
@@ -377,7 +384,8 @@ struct Previews {
     }
 
     @MainActor static func render(_ providerID: String, theme: ColorScheme, name: String) throws {
-        let root = RootPopover(initialProviderID: providerID, settings: .shared, registry: .shared)
+        let selection = ProviderSelection(providerID)
+        let root = RootPopover(selection: selection, settings: .shared, registry: .shared)
         let host = NSHostingView(rootView: root.environment(\.colorScheme, theme))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 600),
                               styleMask: [.borderless], backing: .buffered, defer: false)
@@ -398,6 +406,13 @@ struct Previews {
         }
         let original = capture()
         try original.write(to: URL(fileURLWithPath: "build/\(filename).png"))
+        if filename == "en-codex" {
+            // Simulate a notification targeting another tab while the usage window is open.
+            selection.id = "cursor"
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            host.layoutSubtreeIfNeeded()
+            precondition(host.fittingSize.height < 500 && capture() != original)
+        }
         if filename == "en-cursor" {
             AppSettings.shared.language = .russian
             RunLoop.main.run(until: Date().addingTimeInterval(0.2))

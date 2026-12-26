@@ -75,11 +75,25 @@ For Codex and Claude, select the five-hour limit, the weekly limit or both. Clau
 
 Rings and colors reflect the highest usage among the displayed limits for each service, even when the numbers show remaining quota. Icons only uses all selected limits. With highlighting enabled, icons turn orange at 80% usage and red at 90%. These settings leave notifications unchanged.
 
-### Updates and alerts
+### Updates
 
 Install version 1.1.0 or later manually once. With **Automatically install updates** enabled, Sparkle checks GitHub Releases in the background on every launch and daily while AI Usage stays open. When an update is ready, choose **Update and Restart** or **Install on Quit**. macOS may ask you to authorize installation.
 
-Enable **Usage alerts at 80%, 90% and 100%** in Settings and allow notifications in macOS. AI Usage tracks the active Cursor limit and the five-hour and weekly Codex limits separately. When usage jumps across several thresholds, only the highest one triggers an alert. Notifications are local and off by default.
+### Smart notifications
+
+Open **Settings → Notifications**, turn on **Usage notifications** and allow notifications in macOS. Select Cursor (including Grok), Codex and Claude independently of the menu bar icons. Click a notification to open the corresponding tab. Sound is optional. **Send test notification** checks delivery without changing thresholds or alert history.
+
+| Event | When you get notified |
+| --- | --- |
+| Usage thresholds | At 80%, 90% and 100%. Select each threshold separately. When usage jumps across several levels, only the highest enabled level triggers an alert |
+| Limit restored | A new reading after reset shows less than 80% used and the previous period reached at least 80% |
+| Upcoming reset | Five minutes before a fully used limit resets, if the reset time is known |
+| Forecast | At the current pace the limit will run out within 30, 60 or 120 minutes, more than five minutes before reset |
+| Unused weekly quota | More than half the weekly limit remains in the final 24 hours of the period |
+
+Forecasts use readings from the last 45 minutes and require at least 10 minutes of observations and a rise of at least three percentage points. Repeated reads of the same sample do not count. AI Usage evaluates alerts locally while running.
+
+Notifications are off on first launch. Upgrades keep your previous notification setting and threshold history. Sound, forecasts and extra reminders are opt-in.
 
 ## Data access
 

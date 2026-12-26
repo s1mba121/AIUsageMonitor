@@ -16,13 +16,12 @@ struct RootPopover: View {
     @State private var maxHeight: CGFloat = 620
 
     init(
-        initialProviderID: String,
+        selection: ProviderSelection,
         settings: AppSettings,
         registry: ProviderRegistry,
-        selection: ProviderSelection? = nil,
         onHeightChange: ((CGFloat) -> Void)? = nil
     ) {
-        self.selection = selection ?? ProviderSelection(initialProviderID)
+        self.selection = selection
         self.settings = settings
         self.registry = registry
         self.onHeightChange = onHeightChange

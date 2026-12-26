@@ -84,7 +84,7 @@ final class MenuBarController: NSObject {
         next.behavior = .transient
         next.animates = true
         next.contentSize = NSSize(width: 360, height: 420)
-        let root = RootPopover(initialProviderID: provider.id, settings: settings, registry: registry) { [weak next] height in
+        let root = RootPopover(selection: ProviderSelection(provider.id), settings: settings, registry: registry) { [weak next] height in
             // Deferred so AppKit is not resized in the middle of a SwiftUI layout pass.
             DispatchQueue.main.async {
                 next?.contentSize = NSSize(width: 360, height: min(700, height))

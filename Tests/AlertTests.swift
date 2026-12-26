@@ -50,6 +50,12 @@ func checkUsageAlerts() {
     precondition(history.next(low, now: end, options: options) == nil)
     precondition(history.next(limit(5, end, "fresh"), now: now, options: options) == nil)
 
+    // A downward correction is not confirmation of a reset.
+    precondition(history.next(limit(81, nil, "unknown"), now: now, options: options) == nil)
+    precondition(history.next(limit(79, nil, "unknown"), now: now, options: options) == nil)
+    precondition(history.next(limit(98, end, "same"), now: now, options: options) == nil)
+    precondition(history.next(limit(12, end, "same"), now: now, options: options) == nil)
+
     options.beforeReset = true
     let exhausted = limit(100, end, "remind", "claude.primary")
     let fire = end.addingTimeInterval(-300)
@@ -98,6 +104,16 @@ func checkUsageAlerts() {
     let short = now.addingTimeInterval(2000)
     precondition(history.next(sample(70, 0, short), now: now, options: options) == nil)
     precondition(history.next(sample(80, 600, short), now: later, options: options) == nil)
+    let pace = AlertHistory(defaults: defaults)
+    let distant = now.addingTimeInterval(10800)
+    precondition(pace.next(sample(60, 0, distant), now: now, options: options) == nil)
+    precondition(pace.next(sample(62, 600, distant), now: later, options: options) == nil)
+    precondition(pace.next(sample(65, 660, distant), now: now.addingTimeInterval(660), options: options) == nil)
+    options.forecast = .twoHours
+    precondition(pace.next(sample(66, 720, distant), now: now.addingTimeInterval(720), options: options) == .forecast(minutes: 68))
+    precondition(pace.next(sample(60, 750, distant), now: now.addingTimeInterval(750), options: options) == nil)
+    precondition(pace.next(sample(90, 3000, distant), now: now.addingTimeInterval(3600), options: options) == nil)
+    precondition(pace.next(sample(90, 3600, distant), now: now.addingTimeInterval(3600), options: options) == nil)
     options.sound = true
     options.mutedProviders = ["codex"]
     options.save(to: defaults)

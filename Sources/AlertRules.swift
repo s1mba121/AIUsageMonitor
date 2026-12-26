@@ -106,7 +106,7 @@ final class AlertHistory {
             state = [:]
             pace[key] = nil
             dirty = true
-            if options.restored && wasHigh && used < 80 && (end ?? .distantPast) <= now {
+            if options.restored && wasHigh && used < 80, let end, end <= now {
                 state["restorePending"] = true
             }
         }

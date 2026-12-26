@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let requested = env["AI_USAGE_TAB"]?.lowercased()
         let initialID = requested.flatMap { registry.provider($0)?.id } ?? registry.initialProviderID
         let root = RootPopover(
-            initialProviderID: initialID,
+            selection: ProviderSelection(initialID),
             settings: settings,
             registry: registry
         )

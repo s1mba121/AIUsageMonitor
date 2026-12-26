@@ -17,8 +17,7 @@ final class AppWindows {
 
     private lazy var usageSelection = ProviderSelection(Self.initialProviderID())
     private lazy var usage = makeWindow(
-        RootPopover(initialProviderID: usageSelection.id,
-                    settings: .shared, registry: .shared, selection: usageSelection),
+        RootPopover(selection: usageSelection, settings: .shared, registry: .shared),
         title: "AI Usage"
     )
 
@@ -96,7 +95,7 @@ struct SettingsView: View {
     @State private var launchAtLogin = LoginItem.isEnabled
     @State private var loginError: String?
 
-    enum Pane { case general, menuBar }
+    enum Pane { case general, menuBar, notifications }
     @State private var pane: Pane
 
     init(pane: Pane = .general) {
@@ -109,25 +108,29 @@ struct SettingsView: View {
             Picker(localized("menu.settings"), selection: $pane) {
                 Text(localized("settings.general")).tag(Pane.general)
                 Text(localized("settings.menuBar")).tag(Pane.menuBar)
+                Text(localized("settings.notifications")).tag(Pane.notifications)
             }
             .labelsHidden()
             .pickerStyle(.segmented)
-            .frame(width: 280)
+            .frame(width: 396)
             .padding(.vertical, 16)
 
-            MenuBarPreview(items: layout.items)
-                .fixedSize()
-                .frame(maxWidth: .infinity)
-                .frame(height: 40)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
-                .padding(.horizontal, 20)
-                .accessibilityLabel(localized("menuBar.preview"))
-                .padding(.bottom, 10)
+            if pane != .notifications {
+                MenuBarPreview(items: layout.items)
+                    .fixedSize()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 40)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
+                    .padding(.horizontal, 20)
+                    .accessibilityLabel(localized("menuBar.preview"))
+                    .padding(.bottom, 10)
+            }
 
             switch pane {
             case .general: general
             case .menuBar: MenuBarSettings(settings: settings, layout: layout)
+            case .notifications: AlertSettings(alerts: alerts, registry: registry)
             }
         }
         .frame(width: 532, height: 542)
