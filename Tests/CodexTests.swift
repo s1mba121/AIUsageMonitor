@@ -41,6 +41,9 @@ struct CodexTests {
         precondition(first.rateLimits.primary == nil && first.rateLimits.secondary?.usedPercent == 32)
         precondition(first.usage == nil, "Optional RPC failure must preserve real limits")
         let fetched = Date()
+        let cached = CodexLocalData.empty.chooseLimits(liveLimits: first.rateLimits, liveLimitsAt: fetched,
+                                                      now: fetched.addingTimeInterval(30), refreshFailed: true)
+        precondition(!cached.live && cached.observedAt == fetched && cached.limits != nil)
         for age in [3599.0, 3600.0] {
             let choice = CodexLocalData.empty.chooseLimits(liveLimits: first.rateLimits, liveLimitsAt: fetched,
                                                            now: fetched.addingTimeInterval(age))

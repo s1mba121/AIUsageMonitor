@@ -144,16 +144,17 @@ struct CodexLocalData {
     let latestRateLimits: CodexRateLimits?
     let latestRateLimitsAt: Date?
 
-    func chooseLimits(liveLimits: CodexRateLimits?, liveLimitsAt: Date?, now: Date) -> (limits: CodexRateLimits?, live: Bool) {
+    func chooseLimits(liveLimits: CodexRateLimits?, liveLimitsAt: Date?, now: Date,
+                      refreshFailed: Bool = false) -> (limits: CodexRateLimits?, live: Bool, observedAt: Date?) {
         if let live = liveLimits, let liveAt = liveLimitsAt, now.timeIntervalSince(liveAt) < 3600 {
             if let localAt = latestRateLimitsAt,
                let localLimits = latestRateLimits,
                localAt > liveAt {
-                return (localLimits, false)
+                return (localLimits, false, localAt)
             }
-            return (live, true)
+            return (live, !refreshFailed, liveAt)
         }
-        return (latestRateLimits, false)
+        return (latestRateLimits, false, latestRateLimitsAt)
     }
 
     static let empty = CodexLocalData(records: [], latestRateLimits: nil, latestRateLimitsAt: nil)
@@ -193,7 +194,7 @@ struct CodexSnapshot {
     let daily: [CodexDailyPoint]
     let summary: CodexAccountSummary
     let updatedAt: Date
-    let limitsAreLive: Bool
+    var limitsAreLive: Bool
     let hasLocalData: Bool
     let sessionsCount: Int
     var limitsObservedAt: Date? = nil

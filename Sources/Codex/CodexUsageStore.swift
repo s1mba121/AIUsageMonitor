@@ -92,12 +92,14 @@ final class CodexUsageStore: ObservableObject {
                     self.liveUsage = usage
                     self.liveUsageAt = fetchedAt
                 }
+                self.failure = nil
                 let fresh = self.buildSnapshot(local: local, email: email, now: Date())
                 if let fresh {
                     self.snapshot = fresh
                 }
                 self.failure = self.snapshot == nil ? CodexAppServerError.noData : nil
             } catch {
+                self.snapshot?.limitsAreLive = false
                 self.failure = error
             }
 
@@ -128,7 +130,8 @@ final class CodexUsageStore: ObservableObject {
     }
 
     private func buildSnapshot(local: CodexLocalData, email: String, now: Date) -> CodexSnapshot? {
-        let chosen = local.chooseLimits(liveLimits: liveLimits, liveLimitsAt: liveLimitsAt, now: now)
+        let chosen = local.chooseLimits(liveLimits: liveLimits, liveLimitsAt: liveLimitsAt,
+                                        now: now, refreshFailed: failure != nil)
         let limits = chosen.limits
 
         let usageIsFresh: Bool = {
@@ -193,7 +196,7 @@ final class CodexUsageStore: ObservableObject {
             limitsAreLive: chosen.live,
             hasLocalData: hasLocal,
             sessionsCount: sessions,
-            limitsObservedAt: chosen.live ? liveLimitsAt : local.latestRateLimitsAt
+            limitsObservedAt: chosen.observedAt
         )
     }
 
@@ -223,7 +226,10 @@ final class CodexUsageStore: ObservableObject {
     private static func aggregate(_ records: [CodexUsageRecord], from: Date, to: Date) -> CodexPeriodUsage {
         var totals = CodexTokenTotals()
         var byModel: [String: Int64] = [:]
-        for record in records where record.timestamp >= from && record.timestamp <= to {
+        // Session readers return records in ascending timestamp order.
+        for record in records.reversed() {
+            if record.timestamp < from { break }
+            if record.timestamp > to { continue }
             totals.input += record.input
             totals.cached += record.cached
             totals.output += record.output

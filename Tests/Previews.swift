@@ -229,6 +229,7 @@ struct Previews {
         try checkTranslations()
         try checkInstallerCleanup()
         checkUsageAlerts()
+        checkClaudeHistory()
         try WidgetTests.checkSnapshot()
         if !headless { try WidgetTests.render() }
         if !headless { try checkWindows() }
