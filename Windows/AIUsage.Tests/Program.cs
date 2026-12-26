@@ -44,7 +44,27 @@ var aggregate = Parse.Aggregate(Json("""{"aggregations":[{"modelIntent":"a","inp
 Check(aggregate.Count == 11 && aggregate.Cost == .75 && aggregate.Models.Length == 1, "Model grouping and cost");
 var alert = new Threshold();
 Check(!alert.Crossed(new(70, now)) && alert.Crossed(new(80, now)) && !alert.Crossed(new(85, now)) &&
-    alert.Crossed(new(90, now)) && !alert.Crossed(new(95, now)) && alert.Crossed(new(100, now)) && !alert.Crossed(new(100, now.AddDays(1))), "Threshold crossings per window");
+    alert.Crossed(new(90, now)) && !alert.Crossed(new(95, now)) && alert.Crossed(new(100, now)) && alert.Crossed(new(100, now.AddDays(1))), "Threshold crossings per window");
+var high = new Threshold();
+Check(high.Crossed(new(95, now)) && !high.Crossed(new(95, now)) &&
+    high.Crossed(new(85, now.AddDays(1))) && !high.Crossed(new(85, now.AddDays(1))),
+    "Already above threshold at first observation and reset");
+Check(!high.Crossed(new(10, now.AddDays(2)), [80], out var limitRestored) && limitRestored &&
+    !high.Crossed(new(85, now.AddDays(2)), [90], out _), "Restoration and disabled thresholds");
+var pace = new Forecast();
+var end = now.AddHours(3);
+Check(pace.Left(new(70, end), now) == null && pace.Left(new(80, end), now.AddMinutes(10)) == TimeSpan.FromMinutes(20)
+    && pace.Left(new(90, end.AddHours(1)), now.AddMinutes(20)) == null, "Forecast warmup, growth and reset");
+var history = new NotificationHistory();
+Check(!history.RemindSoon("a", end, now) && history.RemindSoon("a", end, end.AddMinutes(-5)) &&
+    !history.RemindSoon("a", end.AddSeconds(1), end.AddMinutes(-3)) && !history.RemindSoon("b", end, end)
+    && history.RemindSoon("a", end.AddDays(1), end.AddDays(1).AddMinutes(-1)), "One reminder per live window");
+var badToast = Options.Parse("""{"Seconds":60,"Days":7,"ToastPlace":-1,"ToastSeconds":2147483647,"ToastScreen":"bad","Volume":101,"ForecastMinutes":-1}""");
+Check(badToast is { ToastPlace: null, ToastSeconds: null, ToastScreen: null, Volume: null, ForecastMinutes: null },
+    "Invalid notification settings fall back to defaults");
+var goodToast = Options.Parse("""{"Seconds":60,"Days":7,"ToastPlace":0,"ToastSeconds":15,"ToastScreen":"*","Volume":0,"ForecastMinutes":0}""");
+Check(goodToast is { ToastPlace: 0, ToastSeconds: 15, ToastScreen: "*", Volume: 0, ForecastMinutes: 0 },
+    "Explicit zero settings and all monitors survive parsing");
 Check(TaskbarLayout.Place(1200, 180, 10, [new(0, 200), new(430, 800), new(1060, 1200)]) == 210, "Leftmost free gap after Windows widgets");
 Check(TaskbarLayout.Place(800, 200, 10, [new(0, 430), new(410, 600), new(750, 800)]) == null, "No overlap when crowded");
 Check(TaskbarLayout.Place(800, 200, 10, []) == null, "Unknown shell layout fails closed");

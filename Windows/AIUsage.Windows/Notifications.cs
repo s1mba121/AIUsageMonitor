@@ -48,16 +48,9 @@ public partial class MainWindow
     }
 
     private readonly Dictionary<string, Forecast> forecasts = new();
-    private readonly Dictionary<string, DateTimeOffset> sent = new();
+    private readonly NotificationHistory history = new();
     private readonly Dictionary<string, (Geometry Icon, string Name, DateTimeOffset Reset)> full = new();
     private DispatcherTimer? soonTimer;
-
-    private bool Once(string key, DateTimeOffset reset)
-    {
-        if (sent.TryGetValue(key, out var last) && (last - reset).Duration() < TimeSpan.FromMinutes(10)) return false;
-        sent[key] = reset;
-        return true;
-    }
 
     private System.Globalization.CultureInfo Culture() =>
         System.Globalization.CultureInfo.GetCultureInfo(options.Russian ? "ru-RU" : "en-US");
@@ -89,10 +82,10 @@ public partial class MainWindow
         if (limit.Reset is not { } reset || reset <= now) return;
 
         int lead = options.ForecastMinutes ?? 60;
-        if (!crossed && left is { } time && time.TotalMinutes <= lead && Once(key + "/pace", reset))
+        if (!crossed && left is { } time && time.TotalMinutes <= lead && history.Once(key + "/pace", reset))
             Send(T("Runs out in about ", "Закончится примерно через ") + Duration(time));
         if (!options.SkipWeekly && alert.Key.EndsWith("secondary") && reset - now <= TimeSpan.FromDays(1) &&
-            limit.Used < 50 && Once(key + "/unused", reset))
+            limit.Used < 50 && history.Once(key + "/unused", reset))
             Send(T("Resets soon, still available: ", "Скоро сброс, ещё доступно ") + $"{100 - limit.Used:0}%");
         if (limit.Used >= 100 && !options.SkipSoon)
         {
@@ -101,23 +94,26 @@ public partial class MainWindow
             {
                 soonTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
                 soonTimer.Tick += (_, _) => RemindSoon();
-                soonTimer.Start();
             }
+            soonTimer.Start();
             RemindSoon();
         }
     }
 
     private void RemindSoon()
     {
+        if (disposed) return;
+        var now = DateTimeOffset.Now;
         foreach (var (key, item) in full.ToArray())
         {
-            var time = item.Reset - DateTimeOffset.Now;
+            var time = item.Reset - now;
             if (time > TimeSpan.FromMinutes(5)) continue;
             full.Remove(key);
-            if (time > TimeSpan.Zero && options.Alerts && !options.SkipSoon && Once(key + "/soon", item.Reset))
+            if (options.Alerts && !options.SkipSoon && history.RemindSoon(key, item.Reset, now))
                 Notify(new ToastMessage(item.Icon, item.Name,
                     T("Resets in ", "Лимит сбросится через ") + Duration(time), 100, ResetText(item.Reset)));
         }
+        if (full.Count == 0) soonTimer?.Stop();
     }
 
     private void NotifyUpdate(string version)

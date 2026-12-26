@@ -170,6 +170,14 @@ internal sealed class Toast : Window
 
     private static System.Media.SoundPlayer? player;
 
+    public static void CloseAll()
+    {
+        foreach (var toast in open.ToArray()) toast.Close();
+        player?.Stop();
+        player?.Dispose();
+        player = null;
+    }
+
     public static void Chime(int volume)
     {
         const int rate = 44100, count = rate * 7 / 10;

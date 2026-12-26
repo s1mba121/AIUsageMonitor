@@ -55,14 +55,26 @@ public sealed class Threshold
         if (value is null) return false;
         var previous = last;
         last = value;
-        if (previous is null) return false;
-        if (previous.Reset != value.Reset)
-        {
-            restored = previous.Used >= 80 && value.Used < 80;
-            return false;
-        }
-        return levels.Any(level => previous.Used < level && value.Used >= level);
+        bool sameWindow = previous != null && previous.Reset == value.Reset;
+        restored = !sameWindow && previous?.Used >= 80 && value.Used < 80;
+        double baseline = sameWindow ? previous!.Used : 0;
+        return levels.Any(level => baseline < level && value.Used >= level);
     }
+}
+
+public sealed class NotificationHistory
+{
+    private readonly Dictionary<string, DateTimeOffset> sent = new();
+
+    public bool Once(string key, DateTimeOffset reset)
+    {
+        if (sent.TryGetValue(key, out var last) && (last - reset).Duration() < TimeSpan.FromMinutes(10)) return false;
+        sent[key] = reset;
+        return true;
+    }
+
+    public bool RemindSoon(string key, DateTimeOffset reset, DateTimeOffset now) =>
+        reset > now && reset - now <= TimeSpan.FromMinutes(5) && Once(key + "/soon", reset);
 }
 
 public sealed class Forecast

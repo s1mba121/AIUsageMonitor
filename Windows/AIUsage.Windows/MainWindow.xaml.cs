@@ -531,6 +531,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         SelectPage(SettingsTab);
         UpdateLayout();
         if (!Preferences.IsVisible) throw new InvalidOperationException("Settings");
+        SelectPage(NotifyTab);
+        UpdateLayout();
+        var controls = NotifyRows.Children.OfType<Border>().Select(row => row.Child)
+            .OfType<DockPanel>().Select(panel => panel.Children[0]).ToArray();
+        var choices = controls.OfType<ComboBox>().ToArray();
+        var switches = controls.OfType<Wpf.Ui.Controls.ToggleSwitch>().ToArray();
+        if (!NotifyPage.IsVisible || Alerts.IsChecked != options.Alerts ||
+            choices.Length != 4 || choices.Any(box => box.SelectedItem == null) ||
+            switches.Length != 8 || switches.Any(toggle => toggle.IsChecked == null))
+            throw new InvalidOperationException("Notification settings");
         SelectPage(TaskbarTab);
         UpdateLayout();
         if (!TaskbarPage.IsVisible || SlotRows.Children.Count != slotBoxes.Length ||
@@ -841,7 +851,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
 
     public void Dispose()
     {
+        if (disposed) return;
         disposed = true;
+        soonTimer?.Stop();
+        waitingTimer?.Stop();
+        full.Clear();
+        waiting.Clear();
+        Toast.CloseAll();
         refreshTimer.Stop();
         layoutTimer.Stop();
         updateTimer?.Stop();

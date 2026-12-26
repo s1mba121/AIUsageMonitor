@@ -58,7 +58,18 @@ internal sealed record Options(bool Russian, int Seconds, int Days, bool Pin, bo
                 _ => []
             };
         }
-        return value with { HiddenProviderIds = hidden, LegacyProviders = null };
+        var screen = value.ToastScreen;
+        return value with
+        {
+            HiddenProviderIds = hidden,
+            LegacyProviders = null,
+            ToastPlace = value.ToastPlace is >= 0 and <= 5 ? value.ToastPlace : null,
+            ToastSeconds = value.ToastSeconds is 4 or 6 or 10 or 15 ? value.ToastSeconds : null,
+            Volume = value.Volume is >= 0 and <= 100 ? value.Volume : null,
+            ForecastMinutes = value.ForecastMinutes is 0 or 30 or 60 or 120 ? value.ForecastMinutes : null,
+            ToastScreen = screen == "*" || (screen is { Length: > 4 and <= 32 } &&
+                screen.StartsWith(@"\\.\", StringComparison.Ordinal) && !screen.Any(char.IsControl)) ? screen : null
+        };
     }
 
     public static Options Load(bool demo)
