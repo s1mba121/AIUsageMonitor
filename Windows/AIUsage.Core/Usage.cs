@@ -47,14 +47,42 @@ public record Usage(Limits Limits, Totals? Totals, Status Status, DateTimeOffset
 public sealed class Threshold
 {
     private Limit? last;
-    public bool Crossed(Limit? value)
+    public bool Crossed(Limit? value) => Crossed(value, [80, 90, 100], out _);
+
+    public bool Crossed(Limit? value, double[] levels, out bool restored)
     {
+        restored = false;
         if (value is null) return false;
         var previous = last;
         last = value;
-        return previous is not null && previous.Reset == value.Reset &&
-               ((previous.Used < 80 && value.Used >= 80) ||
-                (previous.Used < 90 && value.Used >= 90) || (previous.Used < 100 && value.Used >= 100));
+        if (previous is null) return false;
+        if (previous.Reset != value.Reset)
+        {
+            restored = previous.Used >= 80 && value.Used < 80;
+            return false;
+        }
+        return levels.Any(level => previous.Used < level && value.Used >= level);
+    }
+}
+
+public sealed class Forecast
+{
+    private readonly System.Collections.Generic.List<(DateTimeOffset At, double Used)> samples = new();
+    private DateTimeOffset end;
+
+    public TimeSpan? Left(Limit? value, DateTimeOffset now)
+    {
+        if (value?.Reset is not { } reset || value.Used >= 100) return null;
+        if ((reset - end).Duration() > TimeSpan.FromMinutes(10) || samples.Count > 0 && value.Used < samples[^1].Used)
+            samples.Clear();
+        end = reset;
+        samples.Add((now, value.Used));
+        samples.RemoveAll(x => now - x.At > TimeSpan.FromMinutes(45));
+        var span = now - samples[0].At;
+        double grown = value.Used - samples[0].Used;
+        if (span < TimeSpan.FromMinutes(10) || grown < 3) return null;
+        var left = span * ((100 - value.Used) / grown);
+        return now + left < reset - TimeSpan.FromMinutes(5) ? left : null;
     }
 }
 

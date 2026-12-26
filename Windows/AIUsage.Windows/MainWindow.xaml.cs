@@ -13,6 +13,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
     private readonly bool demo;
     private readonly Forms.NotifyIcon tray;
     private readonly ContextMenu menu = new();
+    private readonly MenuItem muteItem = new();
     private readonly System.Drawing.Icon icon;
     private readonly TaskbarWidget dock;
     private readonly DispatcherTimer refreshTimer = new();
@@ -58,6 +59,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
             item.Click += (_, _) => action();
             menu.Items.Add(item);
         }
+        // Same switch as on the Notifications page.
+        muteItem.Click += (_, _) =>
+        {
+            Alerts.IsChecked = !options.Alerts;
+            OptionsChanged(this, new RoutedEventArgs());
+        };
+        menu.Items.Insert(1, muteItem);
         menu.Items.Add(new Separator());
         var quit = new MenuItem();
         quit.Click += (_, _) => Application.Current.Shutdown();
@@ -65,7 +73,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         tray = new Forms.NotifyIcon { Icon = icon, Text = "AI Usage", Visible = !smoke };
         tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) Reveal(); };
         tray.MouseUp += (_, e) => { if (e.Button == Forms.MouseButtons.Right) ShowTrayMenu(); };
-        tray.BalloonTipClicked += (_, _) => Reveal();
         refreshTimer.Tick += async (_, _) => await RefreshAsync();
         layoutTimer.Tick += (_, _) => { PositionMeter(); if (DateTimeOffset.Now >= nextExpiry) Render(); };
         Closing += OnClosing;
@@ -162,6 +169,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         Preferences.Visibility = page == SettingsTab ? Visibility.Visible : Visibility.Collapsed;
         Refresh.Visibility = page == UsageTab ? Visibility.Visible : Visibility.Collapsed;
         Usage.Visibility = page == UsageTab ? Visibility.Visible : Visibility.Collapsed;
+        NotifyPage.Visibility = page == NotifyTab ? Visibility.Visible : Visibility.Collapsed;
         TaskbarPage.Visibility = page == TaskbarTab ? Visibility.Visible : Visibility.Collapsed;
         InfoPage.Visibility = page == AboutTab ? Visibility.Visible : Visibility.Collapsed;
         Heading.Text = (string)page.Content;
@@ -197,6 +205,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         int columns = e.NewSize.Width >= 724 ? 2 : 1;
         Providers.Columns = Shortcuts.Columns = Accounts.Columns = columns;
     }
+
+    private void OpenNotifications(object sender, RoutedEventArgs e) => SelectPage(NotifyTab);
 
     private void OpenAccounts(object sender, RoutedEventArgs e) => SelectPage(AccountsTab);
 
@@ -244,7 +254,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         IntervalHint.Text = T("How often usage is checked", "Как часто проверяется расход");
         PinHint.Text = T("A compact meter next to your apps", "Компактный индикатор рядом с приложениями");
         RemainingHint.Text = T("Available share instead of used", "Доступная доля вместо израсходованной");
-        AlertsHint.Text = T("Windows notifications near the limit", "Уведомления Windows при приближении к лимиту");
+        AlertsHint.Text = T("Cards on top of other windows", "Карточки поверх остальных окон");
         StartupLabel.Text = T("Start minimized at sign-in", "Запускать в трее при входе в Windows");
         Startup.Visibility = demo ? Visibility.Collapsed : Visibility.Visible;
         if (demo)
@@ -285,10 +295,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         BarPosition.Visibility = options.Position.HasValue ? Visibility.Visible : Visibility.Collapsed;
         BarPosition.Value = options.Position ?? 0;
         System.Windows.Automation.AutomationProperties.SetName(BarPosition, T("Taskbar position", "Положение на панели задач"));
-        AlertsLabel.Text = T("Notify at 80%, 90% and 100%", "Уведомлять при 80%, 90% и 100%");
+        AlertsLabel.Text = T("Limit notifications", "Уведомления о лимитах");
+        NotifyTab.Content = T("Notifications", "Уведомления");
+        BuildNotificationRows();
         Alerts.IsChecked = options.Alerts;
         UsageTab.Content = T("Limits", "Лимиты");
         BannerText.Text = T("Cursor, Codex and Claude Code limits on your taskbar", "Лимиты Cursor, Codex и Claude Code на панели задач");
+        MainScreenLabel.Text = T("Main monitor", "Основной монитор");
         ThemeLabel.Text = T("App theme", "Тема приложения");
         ScreenLabel.Text = T("Taskbar meter screen", "Экран с индикатором");
         TrayLabel.Text = T("Hide tray icon", "Скрыть значок в трее");
@@ -320,10 +333,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
         Quit.Content = T("Quit", "Выйти");
         var labels = new[] { T("Settings", "Настройки"), T("Repository", "Репозиторий"),
             T("Report a problem", "Сообщить об ошибке"), T("Quit AI Usage", "Закрыть AI Usage") };
-        var entries = menu.Items.OfType<MenuItem>().ToArray();
+        var entries = menu.Items.OfType<MenuItem>().Where(item => item != muteItem).ToArray();
         for (int index = 0; index < entries.Length; index++) entries[index].Header = labels[index];
+        muteItem.Header = options.Alerts ? T("Turn notifications off", "Выключить уведомления")
+            : T("Turn notifications on", "Включить уведомления");
         ReportBug.Content = T("Report a problem", "Сообщить об ошибке");
-        Heading.Text = (string)new[] { HomeTab, UsageTab, AccountsTab, TaskbarTab, SettingsTab, AboutTab }
+        Heading.Text = (string)new[] { HomeTab, UsageTab, AccountsTab, TaskbarTab, NotifyTab, SettingsTab, AboutTab }
             .First(tab => tab.IsChecked == true).Content;
         ready = true;
     }
@@ -555,6 +570,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
             Theme = ThemeChoice.SelectedIndex switch { 1 => "light", 2 => "dark", _ => null },
             Screen = (ScreenChoice.SelectedItem as ComboBoxItem)?.Tag is string { Length: > 0 } screen ? screen : null,
             HideTray = HideTray.IsChecked == true,
+            MainScreen = (MainScreenChoice.SelectedItem as ComboBoxItem)?.Tag is string { Length: > 0 } main ? main : null,
             Remaining = Remaining.IsChecked == true,
             Position = PositionChoice.SelectedIndex == 2 ? options.Position ?? (options.AlignRight ? 100 : 0) : null,
             AlignRight = PositionChoice.SelectedIndex == 1,
@@ -569,24 +585,45 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
 
     private void ApplyTray()
     {
-        dock.ScreenName = options.Screen;
+        dock.ScreenName = options.Screen ?? MainScreen();
         tray.Visible = !options.HideTray;
+    }
+
+    // Device name of the monitor chosen as main in System, or the Windows primary one.
+    private string MainScreen() => Forms.Screen.AllScreens.FirstOrDefault(s => s.DeviceName == options.MainScreen)?.DeviceName
+        ?? Forms.Screen.PrimaryScreen!.DeviceName;
+
+    private (string Id, string Name)[] Screens() => Forms.Screen.AllScreens.Select((screen, index) => (screen.DeviceName,
+        T("Screen ", "Экран ") + $"{index + 1} · {screen.Bounds.Width}×{screen.Bounds.Height}")).ToArray();
+
+    // "Main" plus every other monitor. A saved monitor that is unplugged stays listed.
+    private (string Id, string Name)[] ScreenOptions(string? saved)
+    {
+        var list = new List<(string Id, string Name)> { ("", T("Main", "Основной")) };
+        list.AddRange(Screens().Where(x => x.Id != MainScreen()));
+        if (saved is { Length: > 0 } && saved != "*" && Screens().All(x => x.Id != saved))
+            list.Add((saved, T("Disconnected screen", "Отключённый экран")));
+        return list.ToArray();
     }
 
     private void UpdateScreens()
     {
-        var screens = new List<(string Id, string Name)> { ("", T("Primary", "Основной")) };
-        screens.AddRange(Forms.Screen.AllScreens.Select((screen, index) => (screen.DeviceName,
-            T("Screen ", "Экран ") + $"{index + 1} · {screen.Bounds.Width}×{screen.Bounds.Height}")));
-        var saved = options.Screen ?? "";
-        if (screens.All(screen => screen.Id != saved)) screens.Add((saved, T("Disconnected screen", "Отключённый экран")));
-        if (!ScreenChoice.Items.OfType<ComboBoxItem>().Select(item => (string)item.Tag).SequenceEqual(screens.Select(x => x.Id)))
+        var all = new List<(string Id, string Name)> { ("", T("As in Windows", "Как в Windows")) };
+        all.AddRange(Screens());
+        Fill(MainScreenChoice, all.ToArray(), options.MainScreen ?? "");
+        Fill(ScreenChoice, ScreenOptions(options.Screen), options.Screen ?? "");
+    }
+
+    private static void Fill(ComboBox box, (string Id, string Name)[] items, string selected)
+    {
+        if (!box.Items.OfType<ComboBoxItem>().Select(item => (string)item.Tag).SequenceEqual(items.Select(x => x.Id)))
         {
-            ScreenChoice.Items.Clear();
-            foreach (var screen in screens) ScreenChoice.Items.Add(new ComboBoxItem { Tag = screen.Id });
+            box.Items.Clear();
+            foreach (var item in items) box.Items.Add(new ComboBoxItem { Tag = item.Id });
         }
-        for (int index = 0; index < screens.Count; index++) ((ComboBoxItem)ScreenChoice.Items[index]).Content = screens[index].Name;
-        ScreenChoice.SelectedItem = ScreenChoice.Items.OfType<ComboBoxItem>().First(item => (string)item.Tag == saved);
+        for (int index = 0; index < items.Length; index++) ((ComboBoxItem)box.Items[index]).Content = items[index].Name;
+        // A choice that now equals the main monitor, or is not listed, shows as the first entry.
+        box.SelectedItem = box.Items.OfType<ComboBoxItem>().FirstOrDefault(item => (string)item.Tag == selected) ?? box.Items[0];
     }
 
     private async void PeriodChanged(object sender, RoutedEventArgs e)
@@ -711,17 +748,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, IDisposable, IPr
                 string key = provider.Id + "/" + alert.Key;
                 if (!thresholds.TryGetValue(key, out var threshold))
                     thresholds[key] = threshold = new Threshold();
-                if (threshold.Crossed(alert.Value) && options.Alerts && !demo)
-                {
-                    // Windows shows a notification only for a visible tray icon.
-                    tray.Visible = true;
-                    tray.ShowBalloonTip(5000, "AI Usage", $"{alert.Name} · {alert.Value!.Percent} " + T("used", "использовано"), Forms.ToolTipIcon.Info);
-                    if (options.HideTray)
-                        _ = Task.Delay(TimeSpan.FromSeconds(10)).ContinueWith(_ => Dispatcher.InvokeAsync(() =>
-                        {
-                            if (!disposed) tray.Visible = !options.HideTray;
-                        }));
-                }
+                CheckLimit(provider, alert, threshold, now);
             }
         }
         var storageError = registry.Providers.Select(provider => provider.StorageFailureMessage(options.Russian))

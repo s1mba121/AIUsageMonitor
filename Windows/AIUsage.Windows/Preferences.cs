@@ -17,6 +17,21 @@ internal sealed record Options(bool Russian, int Seconds, int Days, bool Pin, bo
     public string? Theme { get; init; }
     public string? Screen { get; init; }
     public bool HideTray { get; init; }
+    public string? MainScreen { get; init; }
+    public int? ToastPlace { get; init; }
+    public string? ToastScreen { get; init; }
+    public bool Skip80 { get; init; }
+    public bool Skip90 { get; init; }
+    public bool Skip100 { get; init; }
+    public bool SkipRestored { get; init; }
+    public bool Silent { get; init; }
+    public int? Volume { get; init; }
+    public int? ToastSeconds { get; init; }
+    public int? ForecastMinutes { get; init; }
+    public bool SkipSoon { get; init; }
+    public bool SkipWeekly { get; init; }
+    public bool SkipUpdate { get; init; }
+    public string? NotifiedVersion { get; init; }
     public bool AlignRight { get; init; }
     public int? Position { get; init; }
 
