@@ -17,6 +17,7 @@ internal sealed record Options(bool Russian, int Seconds, int Days, bool Pin, bo
     public string? Theme { get; init; }
     public string? Screen { get; init; }
     public bool HideTray { get; init; }
+    public string? MainScreen { get; init; }
     public int? ToastPlace { get; init; }
     public string? ToastScreen { get; init; }
     public bool Skip80 { get; init; }

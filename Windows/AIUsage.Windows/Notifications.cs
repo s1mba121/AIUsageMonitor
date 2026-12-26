@@ -40,7 +40,7 @@ public partial class MainWindow
 
     private void ShowToast(ToastMessage message)
     {
-        Toast.Show(message, options.ToastScreen, options.ToastPlace ?? 5, options.ToastSeconds ?? 6,
+        Toast.Show(message, options.ToastScreen ?? MainScreen(), options.ToastPlace ?? 5, options.ToastSeconds ?? 6,
             () => { Reveal(); if (message.Run == null) SelectPage(UsageTab); });
         if (options.Silent || DateTime.UtcNow - chimed < TimeSpan.FromSeconds(1)) return;
         chimed = DateTime.UtcNow;
@@ -168,10 +168,8 @@ public partial class MainWindow
             T("Bottom left", "Снизу слева"), T("Bottom centre", "Снизу по центру"), T("Bottom right", "Снизу справа") };
         Choice(T("Position", "Положение"), places.Select((name, index) => (index.ToString(), name)).ToArray(),
             (options.ToastPlace ?? 5).ToString(), (o, id) => o with { ToastPlace = int.Parse(id) });
-        var screens = new List<(string, string)> { ("", T("Primary", "Основной")), ("*", T("All screens", "Все экраны")) };
-        screens.AddRange(Forms.Screen.AllScreens.Select((screen, index) => (screen.DeviceName,
-            T("Screen ", "Экран ") + $"{index + 1} · {screen.Bounds.Width}×{screen.Bounds.Height}")));
-        Choice(T("Screen", "Экран"), screens.ToArray(), options.ToastScreen ?? "",
+        Choice(T("Screen", "Экран"), ScreenOptions(options.ToastScreen).Append(("*", T("All screens", "Все экраны"))).ToArray(),
+            options.ToastScreen == MainScreen() ? "" : options.ToastScreen ?? "",
             (o, id) => o with { ToastScreen = id.Length == 0 ? null : id });
         Choice(T("Stays on screen", "Держать на экране"), new[] { 4, 6, 10, 15 }
                 .Select(x => (x.ToString(), x + T(" s", " с"))).ToArray(),

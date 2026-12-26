@@ -435,6 +435,22 @@
                                         Margin="0,0,12,0"/>
                             </DockPanel>
                         </Border>
+                        <Border Style="{StaticResource Row}">
+                            <DockPanel>
+                                <TextBlock Text="&#xE7F4;"
+                                        Style="{StaticResource TileIcon}"
+                                        FontSize="19"/>
+                                <ComboBox x:Name="MainScreenChoice"
+                                        DockPanel.Dock="Right"
+                                        MinWidth="210"
+                                        VerticalAlignment="Center"
+                                        SelectionChanged="OptionsChanged"/>
+                                <TextBlock x:Name="MainScreenLabel"
+                                        VerticalAlignment="Center"
+                                        TextWrapping="Wrap"
+                                        Margin="0,0,12,0"/>
+                            </DockPanel>
+                        </Border>
                         <TextBlock x:Name="StartTitle"
                                 Style="{StaticResource SectionTitle}"
                                 Margin="0,14,0,8"/>
