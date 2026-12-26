@@ -194,7 +194,10 @@ struct Previews {
         checkClaudeHistory()
         try WidgetTests.checkSnapshot()
         if !headless { try WidgetTests.render() }
-        if !headless { try checkWindows() }
+        if !headless {
+            try checkWindows()
+            try checkMenuBarPopover()
+        }
         for language in AppLanguage.allCases {
             AppSettings.shared.language = language
             precondition(AppLanguage.current == language)

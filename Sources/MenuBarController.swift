@@ -8,6 +8,7 @@ final class MenuBarController: NSObject {
     private let registry: ProviderRegistry
     private var statusItems: [NSStatusItem] = []
     private var cancellables = Set<AnyCancellable>()
+    private let presenter = MenuBarPopoverPresenter()
     private var popover: NSPopover?
     private var activeProviderID: String?
 
@@ -96,6 +97,6 @@ final class MenuBarController: NSObject {
         next.contentViewController = host
         popover = next
         activeProviderID = id
-        next.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+        presenter.show(next, from: sender)
     }
 }
