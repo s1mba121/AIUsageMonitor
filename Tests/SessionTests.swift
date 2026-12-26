@@ -36,8 +36,32 @@ func testSessions(root: URL) async throws {
     try fm.removeItem(at: duplicate)
     let remaining = await claude.read()
     precondition(remaining.records.first?.output == 4)
+    for email in ["a@example.org", "changed@example.org"] {
+        try Data(#"{"oauthAccount":{"emailAddress":"\#(email)"}}"#.utf8)
+            .write(to: root.appendingPathComponent(".claude.json"))
+        let updated = await claude.read()
+        precondition(updated.email == email && updated.records.count == 1)
+    }
+    try await testStatusline(root: root)
     let now = Date()
     let window = ClaudeRateWindow(usedPercent: 110, resetsAt: now)
     precondition(ClaudeUsageMath.effectivePercent(window, now: now) == nil)
     precondition(ClaudeUsageMath.effectivePercent(window, now: now.addingTimeInterval(-1)) == 100)
+}
+
+@MainActor
+func testStatusline(root: URL) throws {
+    let controller = ClaudeStatuslineController(configDirectory: root, homeDirectory: root)
+    let command = "echo aiusage-statusline.sh"
+    let settings = #"{"statusLine":{"command":"\#(command)"},"other":true}"#
+    try Data(settings.utf8).write(to: controller.settingsURL)
+    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: controller.settingsURL.path)
+    controller.enable()
+    precondition(controller.isInstalled && controller.hasPreviousCommand)
+    controller.disable()
+    let attrs = try FileManager.default.attributesOfItem(atPath: controller.settingsURL.path)
+    precondition(attrs[.posixPermissions] as? Int == 0o600)
+    let restored = try JSONSerialization.jsonObject(with: Data(contentsOf: controller.settingsURL)) as! [String: Any]
+    precondition((restored["statusLine"] as? [String: Any])?["command"] as? String == command)
+    precondition(restored["other"] as? Bool == true && !controller.isInstalled)
 }

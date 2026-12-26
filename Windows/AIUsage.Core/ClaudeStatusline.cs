@@ -407,9 +407,7 @@ public sealed class ClaudeStatusline
     }
 
     private bool IsOurCommand(string command) =>
-        string.Equals(command, CommandString, StringComparison.Ordinal) ||
-        command.Contains(ScriptPath, StringComparison.OrdinalIgnoreCase) ||
-        command.Contains(Path.GetFileName(ScriptPath), StringComparison.OrdinalIgnoreCase);
+        string.Equals(command, CommandString, StringComparison.Ordinal);
 
     private static string QuotePowerShell(string value) => value.Replace("'", "''", StringComparison.Ordinal);
 

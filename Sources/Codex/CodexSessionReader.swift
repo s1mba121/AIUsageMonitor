@@ -15,6 +15,7 @@ actor CodexSessionReader {
     init(home: String = FileManager.default.homeDirectoryForCurrentUser.path) {
         self.home = home
     }
+    private var cachedData: CodexLocalData?
     private var files: [String: FileState] = [:]
 
     private static let tokenUsageMarker = Data("\"token_usage_record\"".utf8)
@@ -53,6 +54,7 @@ actor CodexSessionReader {
         }
 
         for key in files.keys where fileURLs[key] == nil {
+            cachedData = nil
             files.removeValue(forKey: key)
         }
 
@@ -63,10 +65,12 @@ actor CodexSessionReader {
 
             var state = files[path] ?? FileState(inode: inode)
             if state.inode != inode || size < state.reader.offset {
+                cachedData = nil
                 state = FileState(inode: inode)
             }
 
             if size > state.reader.offset {
+                cachedData = nil
                 var reader = state.reader
                 do {
                     try reader.read(from: url) { line, _ in
@@ -80,6 +84,7 @@ actor CodexSessionReader {
             files[path] = state
         }
 
+        if let cachedData { return cachedData }
         var records: [CodexUsageRecord] = []
         var latestLimits: CodexRateLimits?
         var latestLimitsAt: Date?
@@ -93,11 +98,13 @@ actor CodexSessionReader {
             }
         }
         records.sort { $0.timestamp < $1.timestamp }
-        return CodexLocalData(
+        let result = CodexLocalData(
             records: records,
             latestRateLimits: latestLimits,
             latestRateLimitsAt: latestLimitsAt
         )
+        cachedData = result
+        return result
     }
 
     private func processLine(_ line: Data, into state: inout FileState) {

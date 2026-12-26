@@ -469,7 +469,9 @@ public sealed class ClaudeSessions
         return value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var amount) && amount > 0 ? amount : 0;
     }
 
-    private static string ReadEmail(string home, string config)
+    private readonly Dictionary<string, (DateTime Modified, long Size, string Email)> emails = new();
+
+    private string ReadEmail(string home, string config)
     {
         foreach (var path in new[]
         {
@@ -479,13 +481,23 @@ public sealed class ClaudeSessions
         {
             try
             {
-                if (!File.Exists(path)) continue;
+                var file = new FileInfo(path);
+                if (!file.Exists)
+                {
+                    emails.Remove(path);
+                    continue;
+                }
+                if (emails.TryGetValue(path, out var cached) &&
+                    cached.Modified == file.LastWriteTimeUtc && cached.Size == file.Length)
+                {
+                    if (cached.Email.Length > 0) return cached.Email;
+                    continue;
+                }
                 using var document = JsonDocument.Parse(File.ReadAllBytes(path));
-                var account = document.RootElement.Get("oauthAccount");
-                if (account.ValueKind != JsonValueKind.Object) continue;
-                var email = account.Get("emailAddress");
-                if (email.ValueKind == JsonValueKind.String && !string.IsNullOrEmpty(email.GetString()))
-                    return email.GetString()!;
+                var email = document.RootElement.Get("oauthAccount").Get("emailAddress");
+                var text = email.ValueKind == JsonValueKind.String ? email.GetString()! : "";
+                emails[path] = (file.LastWriteTimeUtc, file.Length, text);
+                if (text.Length > 0) return text;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {

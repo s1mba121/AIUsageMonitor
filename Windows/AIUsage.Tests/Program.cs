@@ -555,6 +555,8 @@ try
         mergedClaude.Statusline?.RateLimits?.FiveHour?.UsedPercent == 33 &&
         mergedClaude.Statusline?.CapturedAt != null,
         "Claude reader merges projects, reads account email and status line cache");
+    File.WriteAllText(accountPath, """{"oauthAccount":{"emailAddress":"changed@example.com"}}""");
+    Check(ReadClaude().Email == "changed@example.com", "Claude account cache tracks changes");
     File.Delete(accountPath);
     File.WriteAllText(Path.Combine(claudeConfig.FullName, ".claude.json"),
         """{"oauthAccount":{"emailAddress":"config@example.com"}}""");
@@ -643,7 +645,7 @@ try
         {
           "permissions": {"allow": ["Bash(ls)"]},
           "customFlag": true,
-          "statusLine": {"type": "command", "command": "echo custom", "padding": 2}
+          "statusLine": {"type": "command", "command": "echo custom aiusage-statusline.ps1", "padding": 2}
         }
         """;
     File.WriteAllText(preserved.SettingsPath, preservedSettings);
@@ -652,7 +654,7 @@ try
     var preservedEnable = preserved.Enable();
     Check(preservedEnable.Success && preservedEnable.State.Installed &&
         preservedEnable.State.HasPreviousCommand && !preservedEnable.State.HasExistingStatusLine &&
-        File.ReadAllText(preserved.PreviousPath) == "echo custom",
+        File.ReadAllText(preserved.PreviousPath) == "echo custom aiusage-statusline.ps1",
         "Claude status line preserves the previous command");
     using (var document = JsonDocument.Parse(File.ReadAllText(preserved.SettingsPath)))
     {
@@ -672,7 +674,7 @@ try
             (UnixFileMode.UserRead | UnixFileMode.UserWrite),
             "Claude status line preserves settings permissions and stores previous command privately");
     var preservedAgain = preserved.Enable();
-    Check(preservedAgain.Success && File.ReadAllText(preserved.PreviousPath) == "echo custom",
+    Check(preservedAgain.Success && File.ReadAllText(preserved.PreviousPath) == "echo custom aiusage-statusline.ps1",
         "Claude status line re-enable keeps the original previous command");
     var preservedDisable = preserved.Disable();
     using (var document = JsonDocument.Parse(File.ReadAllText(preserved.SettingsPath)))
@@ -681,7 +683,7 @@ try
         var statusLine = root.GetProperty("statusLine");
         Check(preservedDisable.Success && !preservedDisable.State.Installed &&
             preservedDisable.State.HasExistingStatusLine && !preservedDisable.State.HasPreviousCommand &&
-            statusLine.GetProperty("command").GetString() == "echo custom" &&
+            statusLine.GetProperty("command").GetString() == "echo custom aiusage-statusline.ps1" &&
             statusLine.GetProperty("padding").GetInt32() == 2 &&
             root.GetProperty("permissions").GetProperty("allow")[0].GetString() == "Bash(ls)" &&
             root.GetProperty("customFlag").GetBoolean() &&

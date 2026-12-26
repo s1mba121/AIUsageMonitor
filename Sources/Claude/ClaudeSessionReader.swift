@@ -34,6 +34,7 @@ actor ClaudeSessionReader {
 
     private let configDirectory: URL
     private let homeDirectory: URL
+    private var cachedRecords: [ClaudeUsageRecord]?
     private var files: [String: FileState] = [:]
 
     private static let assistantMarker = Data("\"assistant\"".utf8)
@@ -98,6 +99,7 @@ actor ClaudeSessionReader {
         // Keep what was already read if the folder is temporarily unreadable.
         if !folderFailed {
             for key in files.keys where fileURLs[key] == nil {
+                cachedRecords = nil
                 files.removeValue(forKey: key)
             }
         }
@@ -112,10 +114,12 @@ actor ClaudeSessionReader {
 
             var state = files[path] ?? FileState(inode: inode)
             if state.inode != inode || size < state.reader.offset {
+                cachedRecords = nil
                 state = FileState(inode: inode)
             }
 
             if size > state.reader.offset {
+                cachedRecords = nil
                 var reader = state.reader
                 do {
                     try reader.read(from: url) { line, number in
@@ -130,21 +134,8 @@ actor ClaudeSessionReader {
             files[path] = state
         }
 
-        var merged: [String: ClaudeUsageRecord] = [:]
-        for state in files.values {
-            for record in state.records.values {
-                if let existing = merged[record.key] {
-                    if record.output >= existing.output { merged[record.key] = record }
-                } else {
-                    merged[record.key] = record
-                }
-            }
-        }
-        let records = merged.values.sorted {
-            if $0.timestamp == $1.timestamp { return $0.key < $1.key }
-            return $0.timestamp < $1.timestamp
-        }
-
+        let records = cachedRecords ?? mergeRecords()
+        cachedRecords = records
         let cacheURL = configDirectory.appendingPathComponent("aiusage-statusline.json")
         let statusline = ClaudeStatuslineCache.read(from: cacheURL)
         let issue: ClaudeReadIssue?
@@ -160,9 +151,26 @@ actor ClaudeSessionReader {
         return ClaudeLocalData(
             records: records,
             statusline: statusline,
-            email: Self.readEmail(home: homeDirectory, config: configDirectory),
+            email: readEmail(),
             issue: issue
         )
+    }
+
+    private func mergeRecords() -> [ClaudeUsageRecord] {
+        var merged: [String: ClaudeUsageRecord] = [:]
+        for state in files.values {
+            for record in state.records.values {
+                if let existing = merged[record.key] {
+                    if record.output >= existing.output { merged[record.key] = record }
+                } else {
+                    merged[record.key] = record
+                }
+            }
+        }
+        return merged.values.sorted {
+            if $0.timestamp == $1.timestamp { return $0.key < $1.key }
+            return $0.timestamp < $1.timestamp
+        }
     }
 
     private func processLine(
@@ -243,18 +251,26 @@ actor ClaudeSessionReader {
         return isoPlain.date(from: value)
     }
 
-    private static func readEmail(home: URL, config: URL) -> String {
-        let candidates = [
-            home.appendingPathComponent(".claude.json"),
-            config.appendingPathComponent(".claude.json")
-        ]
-        for url in candidates {
+    private var emails: [URL: (modified: Date, size: Int, email: String)] = [:]
+
+    private func readEmail() -> String {
+        for directory in [homeDirectory, configDirectory] {
+            let url = directory.appendingPathComponent(".claude.json")
+            guard let attrs = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]),
+                  let modified = attrs.contentModificationDate, let size = attrs.fileSize else {
+                emails[url] = nil
+                continue
+            }
+            if let cached = emails[url], cached.modified == modified, cached.size == size {
+                if !cached.email.isEmpty { return cached.email }
+                continue
+            }
             guard let data = try? Data(contentsOf: url),
-                  let raw = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let account = raw["oauthAccount"] as? [String: Any],
-                  let email = account["emailAddress"] as? String,
-                  !email.isEmpty else { continue }
-            return email
+                  let raw = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
+            let account = raw["oauthAccount"] as? [String: Any]
+            let email = account?["emailAddress"] as? String ?? ""
+            emails[url] = (modified, size, email)
+            if !email.isEmpty { return email }
         }
         return ""
     }

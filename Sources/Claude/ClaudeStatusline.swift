@@ -306,8 +306,6 @@ final class ClaudeStatuslineController: ObservableObject {
 
     private func isOurCommand(_ command: String) -> Bool {
         command == commandString
-            || command.contains(scriptURL.path)
-            || command.contains(scriptURL.lastPathComponent)
     }
 
     private static func shellQuote(_ value: String) -> String {
