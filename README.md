@@ -57,7 +57,8 @@ Install from the [Microsoft Store](https://apps.microsoft.com/detail/9N0WT3LJK1K
 
 1. For a standalone install, choose **win-x64-Setup.exe** for Intel or AMD, or **win-arm64-Setup.exe** for Windows on ARM, from [Releases](https://github.com/s1mba121/AIUsageMonitor/releases). Both installers include .NET and are unsigned. See `SHA256SUMS.txt` for file hashes.
 2. Sign in to Codex Desktop. Open **Accounts** to refresh Codex, optionally enter a Cursor token, and set up Claude Code.
-3. Choose the taskbar values, position, theme and tray options in **Widget** and **System**.
+3. Choose the taskbar values, position, theme, main monitor and tray options in **Widget** and **System**.
+4. In **Notifications**, turn on alert cards, choose their screen and sound, and set thresholds, forecasts and reset reminders.
 
 **Upgrading from Windows 1.3.x** requires a one-time manual installation of 1.4.0. Quit AI Usage from the tray before installing. Starting with 1.4.0, installed standalone copies check shared releases at launch and every six hours, while portable ZIPs update manually. Microsoft Store builds update through the Store and do not run the GitHub updater; on first launch they import existing standalone settings and a saved Cursor token once. [Windows builds and setup](Windows/README.md#test-on-windows-11)
 

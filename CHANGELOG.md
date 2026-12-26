@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.6.0
+
+### English
+
+- Choose a main monitor in **System** on Windows. In **Notifications**, choose where alert cards appear, how long they stay and how loud they sound.
+- Get alerts when the first reading in a window already exceeds a threshold, when a limit is restored or when usage is likely to reach the limit soon. Optional reminders cover upcoming resets, unused weekly quota and available updates.
+- On macOS, Codex no longer receives the Cursor token. Live limits expire after an hour. Claude and Codex read transcripts in chunks and skip lines over 1 MiB.
+- Both platforms reuse unchanged Claude account details and preserve custom status line commands that mention the bridge filename. The Windows bridge uses `-ExecutionPolicy Bypass` for its PowerShell process.
+
+### Русский
+
+- В Windows выберите основной монитор в разделе **Система**. В разделе **Уведомления** настройте экран, положение карточек, длительность показа и громкость звука.
+- Приложение предупредит, если порог уже достигнут при первой проверке периода, лимит восстановился или скоро закончится. Можно включить напоминания о скором сбросе, неиспользованном недельном лимите и доступных обновлениях.
+- В macOS Codex больше не получает токен Cursor. Через час данные о лимитах из Codex перестают считаться актуальными. Журналы Claude и Codex читаются частями, строки длиннее 1 МиБ пропускаются.
+- На обеих платформах приложение повторно использует неизменившиеся данные аккаунта Claude и сохраняет пользовательские команды с именем скрипта моста. В Windows мост запускает PowerShell с параметром `-ExecutionPolicy Bypass` для этого процесса.
+
 ## 1.5.0
 
 ### English

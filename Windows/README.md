@@ -6,7 +6,7 @@
 
 ### Установка из Магазина Microsoft
 
-Установите AI Usage из [Магазина Microsoft](https://apps.microsoft.com/detail/9N0WT3LJK1KX). Пакет поддерживает Windows 11 22000 или новее на x64 и ARM64. Магазин подписывает сборку и устанавливает обновления; встроенное обновление с GitHub в этой версии отключено. В **Настройках** можно включить запуск в трее при входе в Windows — используется задача запуска пакета (`startupTask`).
+Установите AI Usage из [Магазина Microsoft](https://apps.microsoft.com/detail/9N0WT3LJK1KX). Пакет поддерживает Windows 11 22000 или новее на x64 и ARM64. Магазин подписывает сборку и устанавливает обновления; встроенное обновление с GitHub в этой версии отключено. В **Системе** можно включить запуск в трее при входе в Windows — используется задача запуска пакета (`startupTask`).
 
 Данные версии из Магазина хранятся в `%LOCALAPPDATA%\Packages\s1mba121.AIUsageMonitor_3g39c16cndfwa\LocalCache\Local\AI Usage` и удаляются при удалении пакета. При первом запуске приложение один раз копирует `settings.json` и `cursor.dat` из `%LOCALAPPDATA%\AI Usage`, если этих файлов ещё нет в хранилище пакета; существующие файлы пакета не перезаписываются. Автономная установка и её файлы в `%LOCALAPPDATA%\AI Usage` остаются на месте. Закройте работающую копию через трей перед переключением между установками.
 
@@ -25,9 +25,9 @@
 
 - **Codex**. Войдите в Codex Desktop под своей учётной записью, откройте **Аккаунты → Codex** в AI Usage и нажмите **Обновить**. Для актуальных лимитов приложение ищет встроенный компонент Codex Desktop и запрашивает данные через локальный `app-server`. Если компонент не найден, используется уже установленный CLI. Переменная `CODEX_USAGE_CODEX_BIN` с абсолютным путём к исполняемому файлу имеет приоритет.
 - **Локальные данные Codex**. Если получить лимиты напрямую не удалось, AI Usage показывает историю из `CODEX_HOME` или `%USERPROFILE%\.codex`. Для лимитов подходят записи не старше часа до момента сброса. Источник данных указан в разделе «Аккаунты».
-- **Claude Code**. Расход токенов читается из локальных диалогов Claude в `%USERPROFILE%\.claude\projects` (или в `CLAUDE_CONFIG_DIR`). Для пятичасового, недельного и денежного лимитов откройте **Аккаунты → Claude Code** и включите мост строки состояния. Приложение изменит `statusLine` в `%USERPROFILE%\.claude\settings.json`, сохранит вашу прежнюю команду и создаст служебный скрипт `aiusage-statusline.ps1` и кэш `aiusage-statusline.json`. OAuth-данные и Keychain не читаются. Отключение моста восстанавливает прежнюю команду и удаляет служебные файлы.
+- **Claude Code**. Расход токенов читается из локальных диалогов Claude в `%USERPROFILE%\.claude\projects` (или в `CLAUDE_CONFIG_DIR`). Для пятичасового, недельного и денежного лимитов откройте **Аккаунты → Claude Code** и включите мост строки состояния. Приложение изменит `statusLine` в `%USERPROFILE%\.claude\settings.json`, сохранит вашу прежнюю команду и создаст служебный скрипт `aiusage-statusline.ps1` и кэш `aiusage-statusline.json`. Мост запускает PowerShell с параметром `-ExecutionPolicy Bypass` только для этого процесса. OAuth-данные и Keychain не читаются. Отключение моста восстанавливает прежнюю команду и удаляет служебные файлы.
 - **Cursor**. В разделе **Аккаунты** введите свой токен доступа Cursor. По умолчанию он действует до выхода. Если выбрать «Запомнить на этом компьютере», после успешной проверки приложение сохранит токен через Windows DPAPI в `%LOCALAPPDATA%\AI Usage\cursor.dat` (автономная установка) или в `%LOCALAPPDATA%\Packages\s1mba121.AIUsageMonitor_3g39c16cndfwa\LocalCache\Local\AI Usage\cursor.dat` (Магазин Microsoft) для текущего пользователя. «Отключить» удалит сохранённый токен. Переменная `CURSOR_USAGE_TOKEN` имеет приоритет при запуске. Приложение отправляет токен только на `api2.cursor.sh`. Автоматического входа через установленный Cursor нет.
-- Настройки хранятся в `settings.json` в той же папке данных Windows. Уведомления выключены по умолчанию. При включении они появляются при пересечении 80%, 90% и 100% в пределах одного периода.
+- Настройки хранятся в `settings.json` в той же папке данных Windows. Уведомления выключены по умолчанию. В разделе **Уведомления** выберите экран, расположение и длительность показа карточек, звук, пороги 80%, 90% и 100%, прогнозы и напоминания о сбросе. Если при первой проверке периода порог уже достигнут, приложение покажет одну карточку.
 
 ### Панель задач
 
@@ -35,13 +35,13 @@
 
 Включите «Показывать остаток лимита», чтобы видеть доступную долю вместо расхода. Для точного положения выберите экран и **Слева**, **Справа** или **Вручную** с ползунком. При автоматическом размещении индикатор занимает свободное место рядом с приложениями или треем и не перекрывает кнопки. Ручной режим не проверяет занятость позиции. Чтобы увидеть координаты и результат проверки отрисовки, наведите мышь на подсказку под выбором положения.
 
-В разделе **Система** можно выбрать тему приложения, язык, интервал обновления, скрыть значок в трее, включить запуск при входе в Windows и уведомления при 80%, 90% и 100%. Закрытие окна оставляет приложение в трее. Если значок в трее скрыт, вернуть окно можно повторным запуском приложения.
+В разделе **Система** можно выбрать тему приложения, язык, интервал обновления, скрыть значок в трее, выбрать основной монитор и включить запуск при входе в Windows. Закрытие окна оставляет приложение в трее. Если значок в трее скрыт, вернуть окно можно повторным запуском приложения.
 
 ## Test on Windows 11
 
 ### Install from Microsoft Store
 
-Install AI Usage from the [Microsoft Store](https://apps.microsoft.com/detail/9N0WT3LJK1KX). The package supports Windows 11 22000 or later on x64 and ARM64. Microsoft Store signs the package and delivers updates; the in-app GitHub updater is disabled in this build. **Settings** can enable startup in the tray at sign-in through the package's `startupTask`.
+Install AI Usage from the [Microsoft Store](https://apps.microsoft.com/detail/9N0WT3LJK1KX). The package supports Windows 11 22000 or later on x64 and ARM64. Microsoft Store signs the package and delivers updates; the in-app GitHub updater is disabled in this build. **System** can enable startup in the tray at sign-in through the package's `startupTask`.
 
 Store builds keep `settings.json` and `cursor.dat` in `%LOCALAPPDATA%\Packages\s1mba121.AIUsageMonitor_3g39c16cndfwa\LocalCache\Local\AI Usage`. This package-local data is removed when you uninstall the app. On first launch the app copies `settings.json` and `cursor.dat` from `%LOCALAPPDATA%\AI Usage` once when those files do not already exist in package storage; it never overwrites existing Store files. The standalone installation and its files under `%LOCALAPPDATA%\AI Usage` are left in place. Quit any running copy from the tray before switching between installations.
 
@@ -55,13 +55,13 @@ In **Widget**, enable **Show on the taskbar** and choose up to three values: the
 
 Choose **Show remaining quota** for available percentages instead of usage. Pick a screen and **Left**, **Right** or **Manual** positioning with the slider. Automatic placement uses free space next to apps or the tray and avoids overlapping buttons. Manual mode does not check whether a position is occupied. Hover over the position hint for actual window coordinates and rendering diagnostics. The indicator sits over the taskbar.
 
-In **System**, choose the app theme, language and refresh interval, hide the tray icon, enable sign-in startup and alert thresholds at 80%, 90% and 100%. Closing the main window keeps the app in the tray. If the tray icon is hidden, launch the app again to bring the window back.
+In **System**, choose the app theme, language and refresh interval, hide the tray icon, choose the main monitor and enable sign-in startup. Closing the main window keeps the app in the tray. If the tray icon is hidden, launch the app again to bring the window back.
 
 - Sign in to Codex Desktop and choose **Accounts → Codex → Refresh**. AI Usage looks for the bundled app-server in the Windows package and user installation. An existing CLI is a fallback. An absolute executable path in `CODEX_USAGE_CODEX_BIN` takes precedence.
-- **Claude Code** reads token usage from local transcripts under `%USERPROFILE%\.claude\projects` (or `CLAUDE_CONFIG_DIR`). For five-hour, weekly and spend limits, open **Accounts → Claude Code** and enable the status line bridge. It updates `statusLine` in `%USERPROFILE%\.claude\settings.json`, keeps your previous command and writes `aiusage-statusline.ps1` and `aiusage-statusline.json`. It does not read OAuth credentials or Keychain. Disabling it restores the previous command and removes the managed files.
+- **Claude Code** reads token usage from local transcripts under `%USERPROFILE%\.claude\projects` (or `CLAUDE_CONFIG_DIR`). For five-hour, weekly and spend limits, open **Accounts → Claude Code** and enable the status line bridge. It updates `statusLine` in `%USERPROFILE%\.claude\settings.json`, keeps your previous command and writes `aiusage-statusline.ps1` and `aiusage-statusline.json`. The bridge uses `-ExecutionPolicy Bypass` for its PowerShell process only. It does not read OAuth credentials or Keychain. Disabling it restores the previous command and removes the managed files.
 - **Accounts** shows the active source. If live limits are unavailable, AI Usage reads local sessions under `CODEX_HOME` (default `%USERPROFILE%\.codex`). Local limits expire after one hour or at reset.
 - Enter a Cursor access token in **Accounts**. It goes only to `api2.cursor.sh`. Opt in to remember it after a successful check using Windows DPAPI for the current user in `%LOCALAPPDATA%\AI Usage\cursor.dat` (standalone) or `%LOCALAPPDATA%\Packages\s1mba121.AIUsageMonitor_3g39c16cndfwa\LocalCache\Local\AI Usage\cursor.dat` (Microsoft Store). Disconnect removes the saved token. An explicit `CURSOR_USAGE_TOKEN` overrides storage at startup. Cursor desktop sign-in is not imported.
-- Preferences are saved as `settings.json` in the same Windows data folder without tokens. Optional notifications fire when usage crosses 80%, 90% or 100% in a given window.
+- Preferences are saved as `settings.json` in the same Windows data folder without tokens. Notifications are off by default. In **Notifications**, choose a screen, card position, duration, sound, thresholds (80%, 90% and 100%), forecasts and reset reminders. An initial reading at or above a selected threshold triggers one card for that reading.
 
 ## Build and test
 

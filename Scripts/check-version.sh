@@ -16,6 +16,13 @@ if [[ "$windows" != "$version" ]]; then
   exit 1
 fi
 
+manifest=$(python3 -c 'import xml.etree.ElementTree as ET
+print(ET.parse("Windows/AIUsage.Windows/Package.appxmanifest").find("{*}Identity").get("Version"))')
+if [[ "$manifest" != "$version.0" ]]; then
+  echo "Store manifest $manifest does not match $version.0" >&2
+  exit 1
+fi
+
 awk -v heading="## $version" '
   /^## / { selected = ($0 == heading); next }
   selected { print; if (NF) found = 1 }
