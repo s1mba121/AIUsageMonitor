@@ -16,6 +16,8 @@
 - В macOS Codex больше не получает токен Cursor. Через час данные о лимитах из Codex перестают считаться актуальными. Журналы Claude и Codex читаются частями, строки длиннее 1 МиБ пропускаются.
 - На обеих платформах приложение повторно использует неизменившиеся данные аккаунта Claude и сохраняет пользовательские команды с именем скрипта моста. В Windows мост запускает PowerShell с параметром `-ExecutionPolicy Bypass` для этого процесса.
 
+[Source code / Исходный код](https://github.com/s1mba121/AIUsageMonitor/releases/download/v1.6.0/AI-Usage-1.6.0-source.zip) · [English](https://github.com/s1mba121/AIUsageMonitor/blob/v1.6.0/README.md) · [Русский](https://github.com/s1mba121/AIUsageMonitor/blob/v1.6.0/README.ru.md)
+
 ## 1.5.0
 
 ### English
