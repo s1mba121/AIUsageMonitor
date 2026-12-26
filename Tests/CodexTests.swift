@@ -5,6 +5,7 @@ import Foundation
 struct CodexTests {
     static func main() async throws {
         if CommandLine.arguments.dropFirst().first == "app-server" {
+            precondition(ProcessInfo.processInfo.environment["CURSOR_USAGE_TOKEN"] == nil)
             try serve()
             return
         }
@@ -17,6 +18,7 @@ struct CodexTests {
         let fm = FileManager.default
         try fm.createDirectory(at: helper.deletingLastPathComponent(), withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: root) }
+        try await testSessions(root: root)
         for file in [helper, cli, broken] {
             try fm.copyItem(at: URL(fileURLWithPath: CommandLine.arguments[0]), to: file)
         }

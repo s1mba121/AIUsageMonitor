@@ -28,13 +28,9 @@ enum ClaudeReadIssue: Equatable {
 actor ClaudeSessionReader {
     private struct FileState {
         var inode: UInt64
-        var offset: UInt64 = 0
-        var pending = Data()
-        var lineIndex = 0
+        var reader = JSONLReader()
         var records: [String: ClaudeUsageRecord] = [:]
     }
-
-    private static let chunkSize = 1 << 20
 
     private let configDirectory: URL
     private let homeDirectory: URL
@@ -115,17 +111,21 @@ actor ClaudeSessionReader {
             }
 
             var state = files[path] ?? FileState(inode: inode)
-            if state.inode != inode || size < state.offset {
+            if state.inode != inode || size < state.reader.offset {
                 state = FileState(inode: inode)
             }
 
-            if size > state.offset {
+            if size > state.reader.offset {
+                var reader = state.reader
                 do {
-                    try readNewData(from: url, into: &state)
+                    try reader.read(from: url) { line, number in
+                        processLine(line, path: path, lineNumber: number, into: &state)
+                    }
                 } catch {
-                    // The offset covers only processed chunks, so the next refresh resumes there.
+                    // Resume at the last processed chunk on the next refresh.
                     failed += 1
                 }
+                state.reader = reader
             }
             files[path] = state
         }
@@ -163,50 +163,6 @@ actor ClaudeSessionReader {
             email: Self.readEmail(home: homeDirectory, config: configDirectory),
             issue: issue
         )
-    }
-
-    // Reads in fixed-size chunks so that large transcripts never sit in memory as a whole.
-    private func readNewData(from url: URL, into state: inout FileState) throws {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        try handle.seek(toOffset: state.offset)
-        var more = true
-        while more {
-            // The actor's thread does not drain Foundation temporaries by itself.
-            try autoreleasepool {
-                guard let chunk = try handle.read(upToCount: Self.chunkSize), !chunk.isEmpty else {
-                    more = false
-                    return
-                }
-                state.offset += UInt64(chunk.count)
-                process(chunk: chunk, path: url.path, into: &state)
-            }
-        }
-    }
-
-    private func process(chunk: Data, path: String, into state: inout FileState) {
-        var buffer = state.pending
-        state.pending = Data()
-        let scanned = buffer.count
-        buffer.append(chunk)
-
-        var lineStart = buffer.startIndex
-        // The pending part is already known to have no newline.
-        var searchStart = buffer.index(buffer.startIndex, offsetBy: scanned)
-        while let newline = buffer[searchStart...].firstIndex(of: 0x0A) {
-            state.lineIndex += 1
-            if newline > lineStart {
-                processLine(
-                    buffer[lineStart..<newline],
-                    path: path,
-                    lineNumber: state.lineIndex,
-                    into: &state
-                )
-            }
-            lineStart = buffer.index(after: newline)
-            searchStart = lineStart
-        }
-        state.pending = lineStart < buffer.endIndex ? Data(buffer[lineStart...]) : Data()
     }
 
     private func processLine(

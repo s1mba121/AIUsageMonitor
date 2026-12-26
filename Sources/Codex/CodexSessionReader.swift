@@ -4,14 +4,17 @@ import Foundation
 actor CodexSessionReader {
     private struct FileState {
         var inode: UInt64
-        var offset: UInt64 = 0
-        var pending = Data()
+        var reader = JSONLReader()
         var records: [CodexUsageRecord] = []
         var lastLimits: CodexRateLimits?
         var lastLimitsAt: Date?
     }
 
-    private let home = FileManager.default.homeDirectoryForCurrentUser.path
+    private let home: String
+
+    init(home: String = FileManager.default.homeDirectoryForCurrentUser.path) {
+        self.home = home
+    }
     private var files: [String: FileState] = [:]
 
     private static let tokenUsageMarker = Data("\"token_usage_record\"".utf8)
@@ -59,23 +62,20 @@ actor CodexSessionReader {
                   let size = (attrs[.size] as? NSNumber)?.uint64Value else { continue }
 
             var state = files[path] ?? FileState(inode: inode)
-            if state.inode != inode || size < state.offset {
+            if state.inode != inode || size < state.reader.offset {
                 state = FileState(inode: inode)
             }
 
-            if size > state.offset {
-                if let handle = try? FileHandle(forReadingFrom: url) {
-                    do {
-                        try handle.seek(toOffset: state.offset)
-                        if let chunk = try handle.readToEnd(), !chunk.isEmpty {
-                            state.offset += UInt64(chunk.count)
-                            process(chunk: chunk, into: &state)
-                        }
-                    } catch {
-                        // Keep the offset unchanged so the next refresh retries this chunk.
+            if size > state.reader.offset {
+                var reader = state.reader
+                do {
+                    try reader.read(from: url) { line, _ in
+                        processLine(line, into: &state)
                     }
-                    try? handle.close()
+                } catch {
+                    // Resume at the last processed chunk on the next refresh.
                 }
+                state.reader = reader
             }
             files[path] = state
         }
@@ -98,22 +98,6 @@ actor CodexSessionReader {
             latestRateLimits: latestLimits,
             latestRateLimitsAt: latestLimitsAt
         )
-    }
-
-    private func process(chunk: Data, into state: inout FileState) {
-        var buffer = state.pending
-        buffer.append(chunk)
-
-        var lineStart = buffer.startIndex
-        var searchStart = buffer.startIndex
-        while let newline = buffer[searchStart...].firstIndex(of: 0x0A) {
-            if newline > lineStart {
-                processLine(buffer[lineStart..<newline], into: &state)
-            }
-            lineStart = buffer.index(after: newline)
-            searchStart = lineStart
-        }
-        state.pending = lineStart < buffer.endIndex ? Data(buffer[lineStart...]) : Data()
     }
 
     private func processLine(_ line: Data, into state: inout FileState) {

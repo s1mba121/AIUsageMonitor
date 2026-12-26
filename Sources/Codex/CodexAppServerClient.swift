@@ -142,6 +142,7 @@ final class CodexAppServerClient: @unchecked Sendable {
 
     private func start(_ binary: URL) throws {
         let proc = Process()
+        proc.environment = ProcessInfo.processInfo.environment.filter { $0.key != "CURSOR_USAGE_TOKEN" }
         proc.executableURL = binary
         proc.arguments = ["app-server", "--listen", "stdio://"]
         let inPipe = Pipe()
