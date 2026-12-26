@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.1
+
+### English
+
+- Windows now shows the taskbar background behind the usage meter. The rounded highlight still appears on hover, and you can click anywhere in the meter, including the gaps between numbers.
+- No changes to macOS functionality in this release.
+
+### Русский
+
+- В Windows убрали прямоугольную подложку под индикатором расхода на панели задач. При наведении остаётся скруглённая подсветка. Нажать можно в любом месте индикатора, в том числе между цифрами.
+- Функции приложения для macOS не изменились.
+
+[Source code / Исходный код](https://github.com/s1mba121/AIUsageMonitor/releases/download/v1.6.1/AI-Usage-1.6.1-source.zip) · [English](https://github.com/s1mba121/AIUsageMonitor/blob/v1.6.1/README.md) · [Русский](https://github.com/s1mba121/AIUsageMonitor/blob/v1.6.1/README.ru.md)
+
 ## 1.6.0
 
 ### English
