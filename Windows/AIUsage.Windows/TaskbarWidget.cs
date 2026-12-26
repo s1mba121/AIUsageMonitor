@@ -139,7 +139,6 @@ internal sealed class TaskbarWidget(Action<string> open, Func<string, Geometry?>
         actual = "—";
         if (panel != null && (panel.IsDisposed || !panel.IsHandleCreated)) Release();
         panel ??= new TaskbarSurface(open) { Size = new System.Drawing.Size(w, h) };
-        panel.UpdateMeter(art);
         var hwnd = new HWND(panel.Handle);
         if (!PInvoke.IsWindow(hwnd)) return "HWND";
         if (PInvoke.GetParent(hwnd) != bar && !Attach(hwnd, bar))
@@ -152,32 +151,28 @@ internal sealed class TaskbarWidget(Action<string> open, Func<string, Geometry?>
         int left = x - origin.X, above = y - origin.Y;
         var top = default(HWND);
         var flags = SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW;
-        bool first = !panel.Visible;
-        if (first) panel.Show();
+        if (!panel.Visible) panel.Show();
         if (!PInvoke.SetWindowPos(hwnd, top, left, above, w, h, flags)) return Error("SetWindowPos");
-        if (first || !panel.Painted) panel.Refresh();
+        if (!panel.UpdateMeter(art)) return Error("UpdateLayeredWindow");
         if (!PInvoke.GetWindowRect(hwnd, out var bounds)) return Error("GetWindowRect");
         int width = bounds.right - bounds.left, height = bounds.bottom - bounds.top;
         actual = $"X {bounds.left}, Y {bounds.top} · {width}×{height}";
         if (!PInvoke.IsWindowVisible(hwnd)) return ru ? "скрыто" : "hidden";
         if (Math.Abs(bounds.left - x) > 1 || Math.Abs(bounds.top - y) > 1 || width != w || height != h)
             return ru ? "смещение окна" : "bounds changed";
-        if (!panel.Painted) return ru ? "нет отрисовки" : "no paint";
         var center = new System.Drawing.Point(bounds.left + width / 2, bounds.top + height / 2);
         if (PInvoke.WindowFromPoint(center) != hwnd)
             return ru ? "окно перекрыто" : "window covered";
         return null;
     }
 
-    private static bool Attach(HWND hwnd, HWND bar)
+    internal static bool Attach(HWND hwnd, HWND bar)
     {
         const int Popup = unchecked((int)0x80000000), Child = 0x40000000;
         int style = PInvoke.GetWindowLong(hwnd, WINDOW_LONG_PTR_INDEX.GWL_STYLE);
         PInvoke.SetWindowLong(hwnd, WINDOW_LONG_PTR_INDEX.GWL_STYLE, (style & ~Popup) | Child);
         PInvoke.SetParent(hwnd, bar);
-        if (PInvoke.GetParent(hwnd) != bar) return false;
-        // The Windows 11 taskbar does not show a plain GDI child; a layered one has its own surface.
-        return PInvoke.SetLayeredWindowAttributes(hwnd, default, 255, LAYERED_WINDOW_ATTRIBUTES_FLAGS.LWA_ALPHA);
+        return PInvoke.GetParent(hwnd) == bar;
     }
 
     private static string Error(string operation) =>

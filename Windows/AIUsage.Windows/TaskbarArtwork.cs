@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Windows.Media.Imaging;
-using Gdi = System.Drawing;
 
 namespace AIUsage.Desktop;
 
@@ -74,12 +73,13 @@ internal sealed class TaskbarArtwork
         return segments[^1].ProviderId;
     }
 
-    public Gdi.Bitmap Rasterize(int width, int height, float glow = 0, bool pressed = false)
+    public BitmapSource Rasterize(int width, int height, float glow = 0, bool pressed = false)
     {
         var visual = new DrawingVisual();
         using (var context = visual.RenderOpen())
         {
-            var background = new SolidColorBrush(Light ? Color.FromRgb(237, 241, 247) : Color.FromRgb(34, 35, 38));
+            // Zero-alpha pixels pass mouse events through a layered window, even between digits.
+            var background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
             context.DrawRectangle(background, null, new Rect(0, 0, width, height));
             if (glow > 0)
             {
@@ -99,24 +99,20 @@ internal sealed class TaskbarArtwork
         }
         var rendered = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
         rendered.Render(visual);
-        var format = Gdi.Imaging.PixelFormat.Format32bppPArgb;
-        var bitmap = new Gdi.Bitmap(width, height, format);
-        var data = bitmap.LockBits(new Gdi.Rectangle(0, 0, width, height), Gdi.Imaging.ImageLockMode.WriteOnly, format);
-        try { rendered.CopyPixels(Int32Rect.Empty, data.Scan0, data.Stride * height, data.Stride); }
-        finally { bitmap.UnlockBits(data); }
-        return bitmap;
+        return rendered;
     }
 
-    internal void VerifyPixels(Gdi.Bitmap pixels)
+    internal void VerifyPixels(BitmapSource pixels)
     {
+        var colors = new uint[pixels.PixelWidth * pixels.PixelHeight];
+        pixels.CopyPixels(colors, pixels.PixelWidth * 4, 0);
         void RequireInk(int left, int end)
         {
             if (end <= left) return;
-            int background = pixels.GetPixel(0, 0).ToArgb();
             int count = 0;
-            for (int x = left; x < Math.Min(end, pixels.Width); x++)
-                for (int y = 0; y < pixels.Height; y++)
-                    if (pixels.GetPixel(x, y).ToArgb() != background) count++;
+            for (int x = left; x < Math.Min(end, pixels.PixelWidth); x++)
+                for (int y = 0; y < pixels.PixelHeight; y++)
+                    if ((colors[y * pixels.PixelWidth + x] >> 24) > 128) count++;
             if (count < 12) throw new InvalidOperationException("Missing taskbar icon or label");
         }
 

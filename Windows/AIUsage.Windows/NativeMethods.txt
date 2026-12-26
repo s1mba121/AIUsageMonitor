@@ -9,6 +9,11 @@ SetParent
 GetParent
 GetWindowLong
 SetWindowLong
-SetLayeredWindowAttributes
+UpdateLayeredWindow
 WindowFromPoint
 SetForegroundWindow
+CreateCompatibleDC
+CreateDIBSection
+SelectObject
+DeleteObject
+DeleteDC
