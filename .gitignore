@@ -14,4 +14,8 @@ Windows/**/obj/
 Windows/.vs/
 Windows/artifacts/
 
-docs/reviews
+__pycache__/
+*.pyc
+
+# Local review reports may contain machine-specific paths. Share sanitized extracts only.
+docs/reviews/

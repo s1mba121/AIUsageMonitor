@@ -1,7 +1,9 @@
 name: Test Apple Silicon
 
 on:
+  pull_request:
   push:
+    branches: [main]
     tags: ['v*']
 
 permissions:
@@ -15,6 +17,10 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: build/sparkle-*/Sparkle.zip
+          key: sparkle-${{ hashFiles('Scripts/sparkle.sh') }}
       - name: Build native app and check resources without a GPU
         run: |
           test "$(uname -m)" = arm64
@@ -22,3 +28,6 @@ jobs:
           cmp Resources/AppIcon.icns "build/AI Usage.app/Contents/Resources/AppIcon.icns"
           ./Tests/previews.sh --headless
           ./Tests/codex.sh
+          ./Tests/appcast.sh
+          python3 Tests/release.py
+          Scripts/check-version.sh "v$(plutil -extract CFBundleShortVersionString raw Info.plist)"
