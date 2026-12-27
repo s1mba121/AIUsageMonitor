@@ -10,6 +10,7 @@ struct RootPopover: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var registry: ProviderRegistry
 
+    private let dismissMenu: (() -> Void)?
     private let onHeightChange: ((CGFloat) -> Void)?
     @ObservedObject private var selection: ProviderSelection
     @State private var contentHeight: CGFloat = 240
@@ -19,11 +20,13 @@ struct RootPopover: View {
         selection: ProviderSelection,
         settings: AppSettings,
         registry: ProviderRegistry,
+        dismissMenu: (() -> Void)? = nil,
         onHeightChange: ((CGFloat) -> Void)? = nil
     ) {
         self.selection = selection
         self.settings = settings
         self.registry = registry
+        self.dismissMenu = dismissMenu
         self.onHeightChange = onHeightChange
     }
 
@@ -58,13 +61,15 @@ struct RootPopover: View {
         }
         .environment(\.locale, settings.language.locale)
         .frame(width: 360)
-        .background(.regularMaterial)
+        .background {
+            if dismissMenu == nil { Rectangle().fill(.regularMaterial) }
+        }
         .onChange(of: totalHeight, initial: true) { _, height in
             onHeightChange?(height)
         }
         .onAppear {
             let frame = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }?.visibleFrame
-            // Header and footer add ~85 pt; MenuBarController caps the popover at 700.
+            // Leave room for the header, footer and system menu margins.
             maxHeight = min(580, max(180, (frame?.height ?? 760) - 128))
             if registry.provider(selection.id) == nil {
                 selection.id = registry.initialProviderID
@@ -146,6 +151,10 @@ struct RootPopover: View {
                         Image(systemName: "arrow.up.right").font(.caption)
                     }
                 }
+                .environment(\.openURL, OpenURLAction { _ in
+                    dismissMenu?()
+                    return .systemAction
+                })
             }
         }
         .font(.callout)
@@ -183,15 +192,40 @@ struct RootPopover: View {
         }
     }
 
+    private func showSettings() {
+        dismissMenu?()
+        AppWindows.shared.showSettings()
+    }
+
+    func handleMenuShortcut(_ key: String) -> Bool {
+        switch key {
+        case ",":
+            showSettings()
+        case "r":
+            if !activeIsLoading { refreshActive() }
+        default:
+            guard let number = Int(key), (1...9).contains(number),
+                  number <= registry.providers.count else { return false }
+            selection.id = registry.providers[number - 1].id
+        }
+        return true
+    }
+
     private var settingsMenu: some View {
         Menu {
-            Button(localized("menu.settings") + "…") { AppWindows.shared.showSettings() }
-                .keyboardShortcut(",")
-            Button(localized("menu.about")) { AppWindows.shared.showAbout() }
+            Button(localized("menu.settings") + "…") {
+                showSettings()
+            }
+            .keyboardShortcut(",")
+            Button(localized("menu.about")) {
+                dismissMenu?()
+                AppWindows.shared.showAbout()
+            }
             Divider()
             ForEach(registry.providers.indices, id: \.self) { index in
                 let provider = registry.providers[index]
                 Button(provider.descriptor.dashboardTitle) {
+                    dismissMenu?()
                     NSWorkspace.shared.open(provider.descriptor.dashboard)
                 }
             }

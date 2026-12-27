@@ -1,74 +1,78 @@
 import AppKit
-import SwiftUI
 
 @MainActor
 func checkMenuBarPopover() throws {
-    guard let screen = NSScreen.main else { throw CheckFailure("No screen available") }
-    let bar = NSStatusBar.system.thickness
-    let frame = NSRect(x: screen.frame.midX, y: screen.frame.maxY - bar, width: 100, height: bar)
-    let buttonWindow = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
-                               backing: .buffered, defer: false)
-    buttonWindow.isOpaque = false
-    buttonWindow.backgroundColor = .clear
-    buttonWindow.ignoresMouseEvents = true
-    let button = NSView(frame: NSRect(origin: .zero, size: frame.size))
-    buttonWindow.contentView = button
-    buttonWindow.orderFrontRegardless()
-    let shown = buttonWindow.frame
-    let presenter = MenuBarPopoverPresenter()
-    let popover = NSPopover()
-    popover.behavior = .transient
-    popover.animates = false
-    let host = NSHostingController(rootView: Text("AI Usage").frame(width: 360, height: 48))
-    host.sizingOptions = []
-    popover.contentViewController = host
-    defer {
-        popover.close()
-        buttonWindow.orderOut(nil)
+    let controller = MenuBarController(settings: .shared, registry: .shared)
+    defer { controller.statusItems.forEach { NSStatusBar.system.removeStatusItem($0) } }
+    guard let item = controller.statusItems.first, let menu = item.menu, let button = item.button else {
+        throw CheckFailure("Status item has no native menu to keep the menu bar visible")
     }
 
-    func measure() throws -> NSRect {
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-        guard popover.isShown, let window = host.view.window else { throw CheckFailure("Popover closed") }
-        let bounds = window.convertToScreen(host.view.convert(host.view.bounds, to: nil))
-        guard screen.frame.contains(bounds) else {
-            throw CheckFailure("Popover clipped by \(bounds.maxY - screen.frame.maxY) pt at top of screen")
+    func duringTracking(after delay: TimeInterval, _ body: @escaping @MainActor () -> Void) -> Timer {
+        let timer = Timer(fire: Date().addingTimeInterval(delay), interval: 0, repeats: false) { _ in
+            MainActor.assumeIsolated { body() }
         }
-        return bounds
+        RunLoop.main.add(timer, forMode: .eventTracking)
+        return timer
     }
 
-    let height = min(574, screen.visibleFrame.height - 100)
-    popover.contentSize = NSSize(width: 360, height: height)
-    presenter.show(popover, from: button)
-    let initial = try measure()
-    guard let parent = host.view.window?.parent, host.view.window?.ignoresMouseEvents == false else {
-        throw CheckFailure("Missing anchor or non-interactive popover")
-    }
-    guard abs(initial.midX - shown.midX) < 2, initial.maxY <= shown.minY else {
-        throw CheckFailure("Popover did not open under the indicator")
+    func bounds() -> NSRect? {
+        guard button.isHighlighted, let view = menu.items.first?.view,
+              let window = view.window, window.isVisible, let screen = window.screen else { return nil }
+        let rect = window.convertToScreen(view.convert(view.bounds, to: nil))
+        let bar = max(screen.safeAreaInsets.top, NSStatusBar.system.thickness)
+        guard screen.frame.contains(rect), rect.maxY <= screen.frame.maxY - bar + 1,
+              rect.width >= 360, rect.height > 85 else { return nil }
+        return rect
     }
 
-    // Move the status item above the screen as the full-screen menu bar retracts.
-    for y in [screen.frame.maxY + 2 * bar, shown.minY] {
-        buttonWindow.setFrameOrigin(NSPoint(x: shown.minX, y: y))
-        for size in [height, height - 90, height] {
-            popover.contentSize = NSSize(width: 360, height: size)
-            let current = try measure()
-            guard abs(current.midX - initial.midX) < 2, abs(current.maxY - initial.maxY) < 2 else {
-                throw CheckFailure("Header moved from \(initial) to \(current)")
+    RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+    for useShortcut in [false, true] {
+        var before: NSRect?
+        var after: NSRect?
+        let change = duringTracking(after: 0.45) {
+            before = bounds()
+            guard let view = menu.items.first?.view, let window = view.window else { return }
+            // Simulate a provider update and interact only with the preview's own menu.
+            ProviderRegistry.shared.objectWillChange.send()
+            let selectCodex = button.identifier?.rawValue == "cursor"
+            if useShortcut {
+                let key = selectCodex ? "2" : "1"
+                guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.command],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                    context: nil, characters: key, charactersIgnoringModifiers: key,
+                    isARepeat: false, keyCode: selectCodex ? 19 : 18) else { return }
+                NSApp.postEvent(event, atStart: false)
+                return
+            }
+            let x: CGFloat = selectCodex ? 115 : 35
+            let point = view.convert(NSPoint(x: x, y: view.isFlipped ? 24 : view.bounds.height - 24), to: nil)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                    context: nil, eventNumber: 1, clickCount: 1, pressure: 1) else { continue }
+                NSApp.postEvent(event, atStart: false)
             }
         }
+        let finish = duringTracking(after: 1) {
+            after = bounds()
+            menu.cancelTracking()
+        }
+        button.performClick(nil)
+        change.invalidate()
+        finish.invalidate()
+        guard let before, let after else {
+            throw CheckFailure("Status menu lost its highlight or moved offscreen")
+        }
+        guard abs(before.maxY - after.maxY) < 2, before.height != after.height else {
+            throw CheckFailure("Tab switch did not resize in place from \(before) to \(after)")
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        guard !button.isHighlighted, menu.items.first?.view == nil else {
+            throw CheckFailure("Status item stayed active after closing the menu")
+        }
     }
-    popover.close()
-    RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-    guard !parent.isVisible else { throw CheckFailure("Invisible anchor stayed on screen after close") }
-    buttonWindow.setFrameOrigin(NSPoint(x: shown.minX - 100, y: shown.minY))
-    presenter.show(popover, from: button)
-    let reopened = try measure()
-    guard abs(reopened.midX - buttonWindow.frame.midX) < 2 else {
-        throw CheckFailure("Popover reopened over the previous indicator")
-    }
-    print("Passed popover auto-hide, resize, close and reopen checks")
+    print("Passed native status menu tracking, click, shortcut, resize, close and reopen checks")
 }
 
 private struct CheckFailure: Error, CustomStringConvertible {

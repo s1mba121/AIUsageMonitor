@@ -196,7 +196,6 @@ struct Previews {
         if !headless { try WidgetTests.render() }
         if !headless {
             try checkWindows()
-            try checkMenuBarPopover()
         }
         for language in AppLanguage.allCases {
             AppSettings.shared.language = language
@@ -328,6 +327,7 @@ struct Previews {
         )
 
         codex.snapshot = sample(date.addingTimeInterval(8000), percent: 84)
+        if language == .english { try checkMenuBarPopover() }
         WidgetTests.checkSelection(registry: .shared, language: language, now: date)
         try renderMenuSettings(language)
         codex.snapshot = sample(date.addingTimeInterval(8000))

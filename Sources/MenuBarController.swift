@@ -3,14 +3,12 @@ import SwiftUI
 import Combine
 
 @MainActor
-final class MenuBarController: NSObject {
+final class MenuBarController: NSObject, NSMenuDelegate {
     private let settings: AppSettings
     private let registry: ProviderRegistry
-    private var statusItems: [NSStatusItem] = []
+    private(set) var statusItems: [NSStatusItem] = []
     private var cancellables = Set<AnyCancellable>()
-    private let presenter = MenuBarPopoverPresenter()
-    private var popover: NSPopover?
-    private var activeProviderID: String?
+    private weak var openMenu: NSMenu?
 
     init(settings: AppSettings, registry: ProviderRegistry) {
         self.settings = settings
@@ -30,17 +28,23 @@ final class MenuBarController: NSObject {
     }
 
     private func sync() {
+        // Keep the clicked slot stable while the user interacts with its menu.
+        guard openMenu == nil else { return }
         let models = registry.menuBarLayout(settings: settings).items
         // Reuse status bar slots when the order or the most-used service changes.
         while statusItems.count > models.count {
             let item = statusItems.removeLast()
-            closePopoverIfAnchored(to: item.button)
             NSStatusBar.system.removeStatusItem(item)
         }
         while statusItems.count < models.count {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-            item.button?.target = self
-            item.button?.action = #selector(togglePopover(_:))
+            // Native menu tracking keeps an auto-hidden menu bar visible in full screen.
+            let menu = NSMenu()
+            menu.delegate = self
+            menu.autoenablesItems = false
+            menu.showsStateColumn = false
+            menu.addItem(NSMenuItem())
+            item.menu = menu
             item.button?.imageHugsTitle = true
             item.button?.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
             statusItems.append(item)
@@ -48,7 +52,6 @@ final class MenuBarController: NSObject {
         for (item, model) in zip(statusItems.reversed(), models) {
             guard let button = item.button else { continue }
             if button.identifier?.rawValue != model.id {
-                closePopoverIfAnchored(to: button)
                 button.identifier = NSUserInterfaceItemIdentifier(model.id)
             }
             let text = model.text
@@ -67,36 +70,51 @@ final class MenuBarController: NSObject {
         }
     }
 
-    private func closePopoverIfAnchored(to button: NSStatusBarButton?) {
-        guard let activeProviderID, activeProviderID == button?.identifier?.rawValue else { return }
-        popover?.close()
-        popover = nil
-        self.activeProviderID = nil
-    }
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard let entry = menu.items.first, entry.view == nil,
+              let id = statusItems.first(where: { $0.menu === menu })?.button?.identifier?.rawValue else { return }
 
-    @objc private func togglePopover(_ sender: NSStatusBarButton) {
-        guard let id = sender.identifier?.rawValue, let provider = registry.provider(id) else { return }
-        if popover?.isShown == true, activeProviderID == id {
-            popover?.close()
-            return
-        }
-        popover?.close()
-        let next = NSPopover()
-        next.behavior = .transient
-        next.animates = true
-        next.contentSize = NSSize(width: 360, height: 420)
-        let root = RootPopover(selection: ProviderSelection(provider.id), settings: settings, registry: registry) { [weak next] height in
-            // Deferred so AppKit is not resized in the middle of a SwiftUI layout pass.
-            DispatchQueue.main.async {
-                next?.contentSize = NSSize(width: 360, height: min(700, height))
+        let root = RootPopover(
+            selection: ProviderSelection(id),
+            settings: settings,
+            registry: registry,
+            dismissMenu: { [weak menu] in menu?.cancelTracking() }
+        ) { [weak entry] height in
+            // Resize outside SwiftUI layout, including during AppKit's menu tracking loop.
+            RunLoop.main.perform(inModes: [.default, .eventTracking]) {
+                entry?.view?.setFrameSize(NSSize(width: 360, height: height))
             }
         }
-        let host = NSHostingController(rootView: root)
-        // The popover size is set only by the callback above.
+        let host = StatusMenuView(rootView: root)
         host.sizingOptions = []
-        next.contentViewController = host
-        popover = next
-        activeProviderID = id
-        presenter.show(next, from: sender)
+        host.setFrameSize(NSSize(width: 360, height: 325))
+        entry.view = host
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        openMenu = menu
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        openMenu = nil
+        // AppKit forbids changing menu items inside menuDidClose.
+        DispatchQueue.main.async { [weak self, weak menu] in
+            guard let self, let menu, self.openMenu !== menu else { return }
+            menu.items.first?.view = nil
+            self.sync()
+        }
+    }
+}
+
+// AppKit routes keystrokes to the menu's first responder during tracking.
+private final class StatusMenuView: NSHostingView<RootPopover> {
+    override var acceptsFirstResponder: Bool { true }
+
+    override func keyDown(with event: NSEvent) {
+        if event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command,
+           let key = event.charactersIgnoringModifiers, rootView.handleMenuShortcut(key) {
+            return
+        }
+        super.keyDown(with: event)
     }
 }
