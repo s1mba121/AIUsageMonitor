@@ -52,23 +52,6 @@ extension CodexUsageStore: UsageProvider {
     }
 
     func widgetContribution() -> WidgetSnapshot.Provider? {
-        guard let snapshot else { return nil }
-        let observed = snapshot.limitsObservedAt ?? snapshot.updatedAt
-        var gauges: [WidgetSnapshot.Gauge] = []
-        func append(_ id: String, _ title: String, _ window: CodexRateWindow?) {
-            guard let window, let limit = WidgetSnapshot.Limit(window.usedPercent,
-                                                                reset: window.resetsAt, observed: observed) else { return }
-            gauges.append(.init(id: id, title: title, limit: limit))
-        }
-        append("primary", localized("period.hours5"), snapshot.rateLimits?.primary)
-        append("secondary", localized("limit.week"), snapshot.rateLimits?.secondary)
-        guard !gauges.isEmpty else { return nil }
-        return WidgetSnapshot.Provider(
-            id: descriptor.id,
-            title: descriptor.title,
-            icon: descriptor.iconName,
-            symbol: descriptor.systemSymbol,
-            gauges: gauges
-        )
+        snapshot?.widgetContribution(for: descriptor)
     }
 }

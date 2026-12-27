@@ -64,9 +64,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        guard urls.contains(where: { $0.absoluteString == "aiusage://usage" }) else { return }
-        AppWindows.shared.showUsage()
-        ProviderRegistry.shared.refreshAll()
+        guard let service = urls.compactMap(WidgetService.init(url:)).first else { return }
+        let registry = ProviderRegistry.shared
+        if service == .all {
+            AppWindows.shared.showUsage()
+            registry.refreshAll()
+        } else if let provider = registry.provider(service.rawValue) {
+            AppWindows.shared.showUsage(providerID: provider.id)
+            provider.refresh()
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {

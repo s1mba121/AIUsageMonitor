@@ -60,6 +60,6 @@ final class WidgetPublisher {
         delayedReload?.cancel()
         delayedReload = nil
         lastReload = Date()
-        WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.kind)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }

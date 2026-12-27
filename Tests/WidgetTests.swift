@@ -70,6 +70,34 @@ enum WidgetTests {
                                        gauges: [.init(id: "quota", title: "Quota", limit: limit)]))
         precondition(changed.needsReload(comparedTo: data, now: now))
         precondition(changed.providers.count == 3)
+        changed.providers[2] = .init(id: "claude", title: "Claude", icon: nil, symbol: nil,
+            gauges: [.init(id: "primary", title: "5h", limit: limit),
+                     .init(id: "secondary", title: "Week", limit: weekly),
+                     .init(id: "spend", title: "Spend", limit: weekly)])
+        let small = changed.visibleReadings(at: now, service: .all, capacity: 3)
+        precondition(small.map(\.id) == ["cursor/quota", "codex/primary", "claude/primary"])
+        precondition(changed.visibleReadings(at: now, service: .all, capacity: 6).count == 6)
+        precondition(changed.visibleReadings(at: now, service: .claude, preferred: "secondary",
+                                            capacity: 3).map(\.id) == ["claude/secondary", "claude/primary", "claude/spend"])
+        precondition(changed.visibleReadings(at: reset, service: .cursor, capacity: 3).isEmpty)
+        precondition(changed.visibleReadings(at: reset, service: .codex, capacity: 3).count == 1)
+        precondition(weekly.percent(remaining: true) == 55 && weekly.percent(remaining: false) == 45)
+        for service in WidgetService.allCases { precondition(WidgetService(url: service.url) == service) }
+        for invalid in ["aiusage://usage/other", "aiusage://usage/codex?foo", "https://usage/claude"] {
+            precondition(WidgetService(url: URL(string: invalid)!) == nil)
+        }
+        let levels = WidgetSnapshot.Provider.activityLevels([0, 1, 150, 300])
+        precondition(levels == [0, 1, 50, 100])
+        precondition(WidgetSnapshot.Provider.activityLevels([0, 0]) == nil)
+        let previous = changed
+        changed.providers[2].activity = levels
+        precondition(changed.needsReload(comparedTo: previous, now: now))
+        try changed.write(to: url)
+        precondition(WidgetSnapshot.read(from: url) == changed)
+        precondition(changed.currentProviders(at: now).last?.activity == levels)
+        let v2 = Data(#"{"version":2,"language":"en","providers":[{"id":"codex","title":"Codex","gauges":[]}]}"#.utf8)
+        let old = try JSONDecoder().decode(WidgetSnapshot.self, from: v2)
+        precondition(old.version == 2 && old.providers[0].activity == nil)
 
         let legacy = """
         {"language":"en","cursor":{"percent":42,"observed":0,"reset":600},"fiveHours":{"percent":64,"observed":0},"week":{"percent":32,"observed":0}}
@@ -94,6 +122,9 @@ enum WidgetTests {
         precondition(off.providers.isEmpty && off.order.isEmpty)
         let initial = registry.widgetSnapshot(language: language, options: WidgetOptions())
         precondition(initial.readings(at: now).count == 5)
+        precondition(initial.providers.compactMap(\.activity).map(\.count) == [14, 14])
+        precondition(initial.visibleReadings(at: now, service: .all, capacity: 3).map(\.provider.id)
+                     == ["cursor", "codex", "claude"])
     }
 
     @MainActor static func render() throws {

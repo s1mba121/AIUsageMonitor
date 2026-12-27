@@ -1,10 +1,23 @@
 import Foundation
 
+enum WidgetService: String, CaseIterable {
+    case all, cursor, codex, claude
+
+    var url: URL {
+        URL(string: self == .all ? "aiusage://usage" : "aiusage://usage/\(rawValue)")!
+    }
+
+    init?(url: URL) {
+        guard let service = Self.allCases.first(where: { $0.url == url }) else { return nil }
+        self = service
+    }
+}
+
 struct WidgetSnapshot: Codable, Equatable {
     static let kind = "AIUsageLimits"
     static let group = "8P5Z5LY2WW.com.s1mba.aiusage"
     static let lifetime: TimeInterval = 3600
-    static let currentVersion = 2
+    static let currentVersion = 3
 
     struct Limit: Codable, Equatable {
         let percent: Int
@@ -17,6 +30,8 @@ struct WidgetSnapshot: Codable, Equatable {
             self.reset = reset
             self.observed = observed
         }
+
+        func percent(remaining: Bool) -> Int { remaining ? 100 - percent : percent }
 
         var expiry: Date { min(reset ?? .distantFuture, observed.addingTimeInterval(lifetime)) }
 
@@ -35,6 +50,14 @@ struct WidgetSnapshot: Codable, Equatable {
         let icon: String?
         let symbol: String?
         var gauges: [Gauge]
+        // Each bar is relative to this service's peak. Never persist raw token counts.
+        var activity: [Int]? = nil
+
+        static func activityLevels(_ tokens: [Int64]) -> [Int]? {
+            let days = tokens.suffix(14)
+            guard let peak = days.max(), peak > 0 else { return nil }
+            return days.map { $0 <= 0 ? 0 : max(1, Int((100 * Double($0) / Double(peak)).rounded())) }
+        }
     }
 
     var version: Int
@@ -59,6 +82,20 @@ struct WidgetSnapshot: Codable, Equatable {
         return values.sorted {
             (order.firstIndex(of: $0.id) ?? order.count) < (order.firstIndex(of: $1.id) ?? order.count)
         }
+    }
+
+    func visibleReadings(at date: Date, service: WidgetService, preferred: String? = nil,
+                         capacity: Int) -> [Reading] {
+        var items = readings(at: date).filter { service == .all || $0.provider.id == service.rawValue }
+        if let preferred {
+            items = items.filter { $0.gauge.id == preferred } + items.filter { $0.gauge.id != preferred }
+        }
+        guard items.count > capacity else { return items }
+        // Reserve one slot per service, then fill unused slots in the configured order.
+        var seen = Set<String>()
+        let first = items.filter { seen.insert($0.provider.id).inserted }
+        let extras = items.filter { item in !first.contains { $0.id == item.id } }
+        return Array((first + extras).prefix(capacity))
     }
 
     init(language: String, providers: [Provider] = []) {
@@ -148,8 +185,9 @@ struct WidgetSnapshot: Codable, Equatable {
         providers.compactMap { provider in
             let gauges = provider.gauges.filter { $0.limit.isCurrent(at: date) }
             guard !gauges.isEmpty else { return nil }
-            return Provider(id: provider.id, title: provider.title, icon: provider.icon,
-                            symbol: provider.symbol, gauges: gauges)
+            var current = provider
+            current.gauges = gauges
+            return current
         }
     }
 
@@ -157,7 +195,7 @@ struct WidgetSnapshot: Codable, Equatable {
         guard order == old.order, language == old.language, providers.count == old.providers.count else { return true }
         for (new, prior) in zip(providers, old.providers) {
             guard new.id == prior.id, new.title == prior.title, new.icon == prior.icon,
-                  new.symbol == prior.symbol, new.gauges.count == prior.gauges.count else { return true }
+                  new.symbol == prior.symbol, new.activity == prior.activity, new.gauges.count == prior.gauges.count else { return true }
             for (left, right) in zip(new.gauges, prior.gauges) {
                 guard left.id == right.id, left.title == right.title,
                       left.limit.percent == right.limit.percent, left.limit.reset == right.limit.reset,

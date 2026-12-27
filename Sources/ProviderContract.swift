@@ -132,6 +132,30 @@ extension ClaudeSnapshot {
                rates.spend?.resetsAt)
         guard !gauges.isEmpty else { return nil }
         return .init(id: descriptor.id, title: descriptor.title, icon: descriptor.iconName,
-                     symbol: descriptor.systemSymbol, gauges: gauges)
+                     symbol: descriptor.systemSymbol, gauges: gauges,
+                     activity: WidgetSnapshot.Provider.activityLevels(daily.map(\.tokens)))
+    }
+}
+
+extension CodexSnapshot {
+    func widgetContribution(for descriptor: ProviderDescriptor) -> WidgetSnapshot.Provider? {
+        let observed = limitsObservedAt ?? updatedAt
+        var gauges: [WidgetSnapshot.Gauge] = []
+        func append(_ id: String, _ title: String, _ window: CodexRateWindow?) {
+            guard let window, let limit = WidgetSnapshot.Limit(window.usedPercent,
+                                                                reset: window.resetsAt, observed: observed) else { return }
+            gauges.append(.init(id: id, title: title, limit: limit))
+        }
+        append("primary", localized("period.hours5"), rateLimits?.primary)
+        append("secondary", localized("limit.week"), rateLimits?.secondary)
+        guard !gauges.isEmpty else { return nil }
+        return WidgetSnapshot.Provider(
+            id: descriptor.id,
+            title: descriptor.title,
+            icon: descriptor.iconName,
+            symbol: descriptor.systemSymbol,
+            gauges: gauges,
+            activity: WidgetSnapshot.Provider.activityLevels(daily.map(\.tokens))
+        )
     }
 }

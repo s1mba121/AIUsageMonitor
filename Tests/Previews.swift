@@ -93,20 +93,7 @@ final class PreviewCodexProvider: UsageProvider, ObservableObject {
     }
 
     func widgetContribution() -> WidgetSnapshot.Provider? {
-        guard let snapshot else { return nil }
-        let observed = snapshot.limitsObservedAt ?? snapshot.updatedAt
-        var gauges: [WidgetSnapshot.Gauge] = []
-        if let primary = snapshot.rateLimits?.primary,
-           let limit = WidgetSnapshot.Limit(primary.usedPercent, reset: primary.resetsAt, observed: observed) {
-            gauges.append(.init(id: "primary", title: localized("period.hours5"), limit: limit))
-        }
-        if let secondary = snapshot.rateLimits?.secondary,
-           let limit = WidgetSnapshot.Limit(secondary.usedPercent, reset: secondary.resetsAt, observed: observed) {
-            gauges.append(.init(id: "secondary", title: localized("limit.week"), limit: limit))
-        }
-        guard !gauges.isEmpty else { return nil }
-        return WidgetSnapshot.Provider(id: "codex", title: "Codex", icon: "codex",
-                                       symbol: descriptor.systemSymbol, gauges: gauges)
+        snapshot?.widgetContribution(for: descriptor)
     }
 }
 
