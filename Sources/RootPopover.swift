@@ -13,6 +13,7 @@ struct RootPopover: View {
     private let dismissMenu: (() -> Void)?
     private let onHeightChange: ((CGFloat) -> Void)?
     @ObservedObject private var selection: ProviderSelection
+    @State private var showsSettingsActions = false
     @State private var contentHeight: CGFloat = 240
     @State private var maxHeight: CGFloat = 620
 
@@ -58,6 +59,25 @@ struct RootPopover: View {
             .frame(minHeight: 0, idealHeight: scrollHeight, maxHeight: scrollHeight)
             .id(selection.id)
             footer
+        }
+        .overlay {
+            if showsSettingsActions {
+                ZStack(alignment: .topTrailing) {
+                    Color.clear.contentShape(Rectangle())
+                        .onTapGesture { showsSettingsActions = false }
+                    VStack(spacing: 0) {
+                        settingsActions
+                    }
+                    .buttonStyle(SettingsActionStyle())
+                    .padding(5)
+                    .frame(width: 210)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
+                    .overlay(RoundedRectangle(cornerRadius: 9).stroke(.separator))
+                    .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
+                    .padding(.top, 44)
+                    .padding(.trailing, 8)
+                }
+            }
         }
         .environment(\.locale, settings.language.locale)
         .frame(width: 360)
@@ -212,37 +232,75 @@ struct RootPopover: View {
     }
 
     private var settingsMenu: some View {
-        Menu {
-            Button(localized("menu.settings") + "…") {
-                showSettings()
-            }
-            .keyboardShortcut(",")
-            Button(localized("menu.about")) {
-                dismissMenu?()
-                AppWindows.shared.showAbout()
-            }
-            Divider()
-            ForEach(registry.providers.indices, id: \.self) { index in
-                let provider = registry.providers[index]
-                Button(provider.descriptor.dashboardTitle) {
-                    dismissMenu?()
-                    NSWorkspace.shared.open(provider.descriptor.dashboard)
+        let gear = Image(systemName: "gearshape")
+            .font(.system(size: 15, weight: .medium))
+            .frame(width: 30, height: 30)
+            .contentShape(Rectangle())
+
+        return Group {
+            if dismissMenu != nil {
+                // AppKit is already tracking the status menu. A nested SwiftUI Menu
+                // cannot start a second tracking session here.
+                Button { showsSettingsActions.toggle() } label: {
+                    gear.background(.primary.opacity(showsSettingsActions ? 0.09 : 0),
+                                    in: RoundedRectangle(cornerRadius: 6))
                 }
+                .buttonStyle(.plain)
+            } else {
+                Menu { settingsActions } label: { gear }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
             }
-            Divider()
-            Button(localized("menu.quit")) {
-                NSApp.terminate(nil)
-            }
-        } label: {
-            Image(systemName: "gearshape")
-                .font(.system(size: 15, weight: .medium))
-                .frame(width: 30, height: 30)
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
         .help(localized("menu.settingsHelp"))
         .accessibilityLabel(localized("menu.settings"))
+    }
+
+    @ViewBuilder private var settingsActions: some View {
+        Button(localized("menu.settings") + "…") {
+            showSettings()
+        }
+        .keyboardShortcut(",")
+        Button(localized("menu.about")) {
+            dismissMenu?()
+            AppWindows.shared.showAbout()
+        }
+        Divider().padding(.vertical, showsSettingsActions ? 4 : 0)
+        ForEach(registry.providers.indices, id: \.self) { index in
+            let provider = registry.providers[index]
+            Button(provider.descriptor.dashboardTitle) {
+                dismissMenu?()
+                NSWorkspace.shared.open(provider.descriptor.dashboard)
+            }
+        }
+        Divider().padding(.vertical, showsSettingsActions ? 4 : 0)
+        Button(localized("menu.quit")) {
+            NSApp.terminate(nil)
+        }
+    }
+}
+
+private struct SettingsActionStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Row(configuration: configuration)
+    }
+
+    private struct Row: View {
+        let configuration: ButtonStyleConfiguration
+        @State private var hovered = false
+
+        var body: some View {
+            let highlighted = hovered || configuration.isPressed
+            configuration.label
+                .foregroundStyle(highlighted ? Color.white : Color.primary)
+                .padding(.horizontal, 9)
+                .frame(maxWidth: .infinity, minHeight: 25, alignment: .leading)
+                .contentShape(Rectangle())
+                .background(highlighted ? Color.accentColor : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 5))
+                .onHover { hovered = $0 }
+        }
     }
 }
 

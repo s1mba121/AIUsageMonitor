@@ -16,6 +16,23 @@ func checkMenuBarPopover() throws {
         return timer
     }
 
+    // Send events to the menu content directly. AppKit can otherwise interpret
+    // synthetic clicks as outside the status menu when the menu bar auto-hides.
+    func click(x: CGFloat, y: CGFloat) {
+        guard let view = menu.items.first?.view, let window = view.window else { return }
+        let point = view.convert(NSPoint(x: x, y: view.isFlipped ? y : view.bounds.height - y), to: nil)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1) else { continue }
+            if type == .leftMouseDown {
+                view.mouseDown(with: event)
+            } else {
+                view.mouseUp(with: event)
+            }
+        }
+    }
+
     func bounds() -> NSRect? {
         guard button.isHighlighted, let view = menu.items.first?.view,
               let window = view.window, window.isVisible, let screen = window.screen else { return nil }
@@ -42,17 +59,11 @@ func checkMenuBarPopover() throws {
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                     context: nil, characters: key, charactersIgnoringModifiers: key,
                     isARepeat: false, keyCode: selectCodex ? 19 : 18) else { return }
-                NSApp.postEvent(event, atStart: false)
+                view.keyDown(with: event)
                 return
             }
             let x: CGFloat = selectCodex ? 115 : 35
-            let point = view.convert(NSPoint(x: x, y: view.isFlipped ? 24 : view.bounds.height - 24), to: nil)
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
-                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                    context: nil, eventNumber: 1, clickCount: 1, pressure: 1) else { continue }
-                NSApp.postEvent(event, atStart: false)
-            }
+            click(x: x, y: 24)
         }
         let finish = duringTracking(after: 1) {
             after = bounds()
@@ -65,14 +76,32 @@ func checkMenuBarPopover() throws {
             throw CheckFailure("Status menu lost its highlight or moved offscreen")
         }
         guard abs(before.maxY - after.maxY) < 2, before.height != after.height else {
-            throw CheckFailure("Tab switch did not resize in place from \(before) to \(after)")
+            let input = useShortcut ? "Shortcut" : "Click"
+            throw CheckFailure("\(input) did not resize in place from \(before) to \(after)")
         }
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         guard !button.isHighlighted, menu.items.first?.view == nil else {
             throw CheckFailure("Status item stayed active after closing the menu")
         }
     }
-    print("Passed native status menu tracking, click, shortcut, resize, close and reopen checks")
+
+    // An embedded SwiftUI Menu can swallow gear clicks during native menu tracking.
+    let preferences = AppWindows.shared.preferences
+    defer { preferences.orderOut(nil) }
+    let gear = duringTracking(after: 0.4) {
+        click(x: 337, y: 24)
+    }
+    let settings = duringTracking(after: 0.8) {
+        click(x: 260, y: 62)
+    }
+    let timeout = duringTracking(after: 1.5) { menu.cancelTracking() }
+    button.performClick(nil)
+    [gear, settings, timeout].forEach { $0.invalidate() }
+    RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+    guard preferences.isVisible, !button.isHighlighted, menu.items.first?.view == nil else {
+        throw CheckFailure("Clicking the gear and Settings did not open preferences")
+    }
+    print("Passed native status menu tracking, click, shortcut, resize, reopen and settings checks")
 }
 
 private struct CheckFailure: Error, CustomStringConvertible {
