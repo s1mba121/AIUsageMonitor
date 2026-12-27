@@ -36,7 +36,7 @@ The signing step imports the certificate into a temporary keychain on a GitHub-h
 
 The main app and the sandboxed WidgetKit extension use a macOS [team-prefixed App Group](https://developer.apple.com/documentation/xcode/accessing-app-group-containers). The group in `Packaging/App.entitlements`, `Widget/Widget.entitlements` and `Sources/WidgetSnapshot.swift` must match the signing team. The extension version and build are copied from the application during compilation. Sign the extension before the main app.
 
-Use a Developer ID build for the end-to-end check. Launch it from Applications and add the overview in all three sizes plus the Cursor, Codex and Claude widgets. Edit two copies independently and verify the service, first limit and remaining quota settings. Check the large activity chart, click readings to verify service routing and turn off sharing to check that all widgets clear on refresh. Check that the widget follows app language changes. An ad hoc build cannot confirm shared container access for the signing team.
+Use a Developer ID build for the end-to-end check. Launch it from Applications and add the overview in all three sizes plus the Cursor, Codex and Claude widgets. Edit two copies independently. Verify manual reading order, remaining quota overrides, colors, reset formats and tap destinations. Check that the small and medium editors omit the chart controls. Check the large activity chart, click readings to verify service routing and turn off sharing to check that all widgets clear on refresh. Check that the widget follows app language changes. An ad hoc build cannot confirm shared container access for the signing team.
 
 ## Update distribution
 

@@ -44,17 +44,29 @@ AI Usage checks the user and system Applications folders and apps registered wit
 
 Launch the installed app once. Right-click the desktop, choose **Edit Widgets** and search for **AI Usage**. Add the overview or a dedicated Cursor, Codex or Claude widget. You can also add widgets to Notification Center. Click a reading or activity chart to open that service.
 
-Right-click a widget and choose **Edit Widget** to set **Show remaining** for just that copy. The overview lets you select all services or one service. You can prioritize the five-hour or weekly limit for Codex and Claude. Warning colors always reflect usage.
+### Customize one widget
 
-In **Settings → Widgets**, enable readings and set their default order for all widgets. Use the preview to try different sizes, services and display modes. The preview controls only change what you see in Settings.
+Right-click a widget and choose **Edit Widget**. Each copy keeps its own settings.
 
-- **Small** shows up to three readings, giving each available service a slot first.
-- **Medium** features the first reading and shows up to four more.
-- **Large** shows every enabled current limit and 14 days of activity for Codex and Claude. Each chart scales to its own peak day. Cursor provides no daily history, so its dedicated widget comes in small and medium sizes.
+| Setting | How it works |
+| --- | --- |
+| Service and first limit | Pick a service or the overview. With an empty list, automatic selection balances services and honors the five-hour or weekly preference. |
+| Readings in order | Add the readings in the order you want. Small widgets fit up to three, medium up to five and large up to six. Unavailable readings disappear without substitutions in manual mode. |
+| Show remaining | Switch the values and gauges to remaining quota. Use **Reverse display for** to flip individual readings back to usage or vice versa. |
+| Layout and color | Choose automatic, progress bars, rings or numbers. Adjust color, icons, label length and percentage weight. |
+| Resets and warnings | Choose day and time, time left or hidden. The warning threshold uses the percentage consumed even in remaining mode. Zero disables warning colors. |
+| Large widgets | Add a heading. Choose columns, a line or no chart. Show 7 or 14 days and choose a chart source on the overview. |
+| Open on click | Open the clicked service, a fixed service or widget settings. |
+
+For example, add **Codex · 5 hours**, **Codex · Week** and **Claude · Week**. Leave **Show remaining** off and add **Codex · Week** under **Reverse display for**. Only this reading will show remaining quota.
 
 <p align="center">
-  <img src="images/en-widget-large.png" width="338" height="354" alt="All six limits and two 14-day activity charts">
+  <img src="images/en-widget-custom.png" width="338" height="354" alt="Work widget showing used and remaining quota and a seven-day Codex chart">
 </p>
+
+**Settings → Widgets** controls which readings all widgets may access and their default order. Enable Claude spend here to share it with widgets. The preview controls apply only in the app.
+
+Each chart scales to its own peak over 14 days. The weekly view shows the last seven days at the same scale. Cursor provides no daily history, so its dedicated widget comes in small and medium sizes.
 
 Readings expire at reset or one hour after observation, whichever comes first. Keep AI Usage running. macOS schedules widget refreshes.
 
