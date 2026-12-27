@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.7.0
+
+### English
+
+- Customize the macOS menu bar with five layouts, service order, selected limits, colors and progress rings. The usage panel stays in place when the menu bar hides.
+- Set up usage forecasts, reset reminders, restored quota alerts and unused weekly quota notifications. Click an alert to open the corresponding service.
+- Use the redesigned Settings window to manage services, appearance, privacy and widgets. Preview each widget size, save templates and choose readings, remaining quota, charts and click actions. Manually selected readings keep their place when data is missing.
+- Enabled services refresh on wake. Turning a service off under **Settings → Menu Bar** pauses background polling. Open its tab to refresh on demand.
+- Claude Code limits expire at reset or one hour after capture. Older Codex and Claude session records are summarized to reduce memory use.
+- Windows packages are included with no functional changes.
+
+### Русский
+
+- Настройте строку меню macOS. Доступны пять режимов, порядок сервисов, выбор лимитов, цвета и кольца прогресса. Панель расхода остаётся на месте, когда строка меню скрывается.
+- Включите прогноз исчерпания лимита, напоминания о сбросе, восстановлении лимита и неиспользованном недельном остатке. Нажатие на уведомление открывает нужный сервис.
+- В обновлённых настройках можно управлять сервисами, оформлением, конфиденциальностью и виджетами. Настройте каждый размер виджета в предпросмотре, сохраните шаблоны, выберите показатели, расход или остаток, графики и действия по нажатию. Выбранные вручную строки сохраняют место, даже если данных пока нет.
+- После пробуждения Mac включённые сервисы обновляются сразу. Если выключить сервис в разделе **«Настройки → Строка меню»**, фоновое обновление приостановится. Чтобы запросить данные вручную, откройте его вкладку.
+- Лимиты Claude Code действуют до сброса или один час после замера. Старые записи сессий Codex и Claude сворачиваются в сводки, чтобы сократить расход памяти.
+- Сборки Windows включены в выпуск без изменений функциональности.
+
+[Source code / Исходный код](https://github.com/s1mba121/AIUsageMonitor/releases/download/v1.7.0/AI-Usage-1.7.0-source.zip) · [English](https://github.com/s1mba121/AIUsageMonitor/blob/v1.7.0/README.md) · [Русский](https://github.com/s1mba121/AIUsageMonitor/blob/v1.7.0/README.ru.md)
+
 ## 1.6.1
 
 ### English
