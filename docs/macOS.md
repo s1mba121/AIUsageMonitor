@@ -44,27 +44,33 @@ AI Usage checks the user and system Applications folders and apps registered wit
 
 Launch the installed app once. Right-click the desktop, choose **Edit Widgets** and search for **AI Usage**. Add the overview or a dedicated Cursor, Codex or Claude widget. You can also add widgets to Notification Center. Click a reading or activity chart to open that service.
 
-### Customize one widget
+### In-app editor
 
-Right-click a widget and choose **Edit Widget**. Each copy keeps its own settings.
+Open **Settings → Widgets**. Pick AI Usage or a dedicated service widget, then select a size. Changes appear in the preview and save automatically for that size. The **Chart** tab switches to the large size.
+
+![Widget editor in Settings](images/en-widget-editor.png)
+
+Widgets with standard settings follow the **Default** template. To create different versions of the same size, click **+** next to the template, name the copy and customize it. On the desktop, choose **Edit Widget → Template** once and select that name. Edit the template in the app from then on. All linked widgets pick up changes when macOS refreshes them.
+
+Previously customized desktop widgets retain their manual settings until you select a template. Use **…** to rename or delete a copy or reset the current size.
 
 | Setting | How it works |
 | --- | --- |
 | Service and first limit | Pick a service or the overview. With an empty list, automatic selection balances services and honors the five-hour or weekly preference. |
 | Readings in order | Add the readings in the order you want. Small widgets fit up to three, medium up to five and large up to six. Unavailable readings disappear without substitutions in manual mode. |
-| Show remaining | Switch the values and gauges to remaining quota. Use **Reverse display for** to flip individual readings back to usage or vice versa. |
+| Show remaining | Switch the values and gauges to remaining quota. Choose **Used** or **Remaining** independently for each row. |
 | Layout and color | Choose automatic, progress bars, rings or numbers. Adjust color, icons, label length and percentage weight. |
 | Resets and warnings | Choose day and time, time left or hidden. The warning threshold uses the percentage consumed even in remaining mode. Zero disables warning colors. |
 | Large widgets | Add a heading. Choose columns, a line or no chart. Show 7 or 14 days and choose a chart source on the overview. |
 | Open on click | Open the clicked service, a fixed service or widget settings. |
 
-For example, add **Codex · 5 hours**, **Codex · Week** and **Claude · Week**. Leave **Show remaining** off and add **Codex · Week** under **Reverse display for**. Only this reading will show remaining quota.
+For example, add **Codex · 5 hours**, **Codex · Week** and **Claude · Week**. Leave **Show remaining** off and choose **Remaining** on the **Codex · Week** row. Only this reading will show remaining quota.
 
 <p align="center">
   <img src="images/en-widget-custom.png" width="338" height="354" alt="Work widget showing used and remaining quota and a seven-day Codex chart">
 </p>
 
-**Settings → Widgets** controls which readings all widgets may access and their default order. Enable Claude spend here to share it with widgets. The preview controls apply only in the app.
+The **Access** tab controls which readings all widgets may access and their default order. Enable Claude spend here to share it with widgets.
 
 Each chart scales to its own peak over 14 days. The weekly view shows the last seven days at the same scale. Cursor provides no daily history, so its dedicated widget comes in small and medium sizes.
 
@@ -82,7 +88,7 @@ The resizable Settings window has seven sections.
 | Services | Account, plan and last refresh. Open Cursor or Codex to sign in, set up Claude Code limits, refresh data and expand diagnostics |
 | Menu Bar | Display mode, limits and icon order |
 | Notifications | Thresholds, forecasts and reminders |
-| Widgets | Reading selection, order and previews of all three sizes |
+| Widgets | Templates, readings, appearance, charts and actions |
 | Privacy | Hide email addresses, turn off widget sharing and clear notification history |
 | About | Version, build number, licenses and GitHub link |
 
@@ -135,7 +141,7 @@ AI Usage has no separate backend or analytics service. Preferences are stored in
 
 In **Privacy**, you can clear the record of previous alerts and reset forecasts. Alerts may repeat on the next refresh. This preserves accounts, preferences, session logs and notifications already delivered to Notification Center. Turning off widget sharing clears the local snapshot. Previously rendered readings disappear when macOS refreshes the widget.
 
-- **Widget** reads percentages, reset times, observation times, relative daily activity levels and the selected language from a shared local file. It has no network access and receives no tokens or email addresses.
+- **Widget** reads templates, percentages, reset times, observation times, relative daily activity levels and the selected language from a shared local file. It has no network access and receives no tokens or email addresses.
 - **Cursor** reads the signed-in email and credentials from `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` in read-only mode. It uses Keychain for encrypted credentials and contacts `api2.cursor.sh` for usage and token refresh. AI Usage does not write credentials back to Cursor.
 - **Codex** reads usage records and limit snapshots in `~/.codex/sessions` and `~/.codex/archived_sessions`. It reads the account email from `~/.codex/auth.json`. Live queries go through the local `codex app-server` process over standard input and output.
 
