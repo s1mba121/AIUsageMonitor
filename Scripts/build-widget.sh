@@ -17,7 +17,7 @@ cp -R Resources/*.lproj "$contents/Resources/"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 sources=(Sources/WidgetSnapshot.swift Sources/Localization.swift Widget/*.swift)
-printf '%s\n' '["AppIntent", "WidgetConfigurationIntent", "AppEnum", "AppEntity"]' > "$work/protocols.json"
+printf '%s\n' '["AppIntent", "WidgetConfigurationIntent", "AppEnum", "AppEntity", "EntityQuery"]' > "$work/protocols.json"
 for source in "${sources[@]}"; do echo "$PWD/$source"; done > "$work/sources"
 slices=()
 for arch in "$@"; do

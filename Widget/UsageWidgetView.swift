@@ -2,49 +2,46 @@ import SwiftUI
 import WidgetKit
 
 struct UsageWidgetView: View {
+    private typealias Reading = WidgetSnapshot.Reading
     let snapshot: WidgetSnapshot
     let date: Date
     let family: WidgetFamily
-    var service: WidgetService = .all
-    var remaining = false
-    var preferred: String? = nil
+    var design = WidgetDesign()
+
     private var compact: Bool { family == .systemSmall }
-
-    private var language: AppLanguage {
-        AppLanguage(rawValue: snapshot.language) ?? .systemDefault
-    }
-
+    private var large: Bool { family == .systemLarge }
+    private var language: AppLanguage { AppLanguage(rawValue: snapshot.language) ?? .systemDefault }
     private func text(_ key: String) -> String {
         language.bundle.localizedString(forKey: key, value: nil, table: nil)
     }
 
     var body: some View {
-        let capacity = compact ? 3 : (family == .systemMedium ? 5 : Int.max)
-        let items = snapshot.visibleReadings(at: date, service: service, preferred: preferred, capacity: capacity)
+        let items = design.readings(in: snapshot, at: date, capacity: compact ? 3 : (large ? 6 : 5))
         Group {
             if items.isEmpty {
                 empty
-            } else if family == .systemLarge {
+            } else if large {
                 largeView(items)
-            } else if items.count == 1 {
+            } else if design.layout == .automatic && items.count == 1 {
                 link(items[0].provider) { featured(items[0]) }
-            } else if compact {
-                VStack(spacing: 0) {
-                    if service != .all || remaining {
-                        HStack(spacing: 4) {
-                            if service != .all { Text(service.title).font(.caption.bold()) }
-                            Spacer(minLength: 0)
-                            if remaining { Text(text("widget.left")).font(.caption2).foregroundStyle(.secondary) }
-                        }
-                        Spacer(minLength: 2)
-                    }
-                    rows(items)
-                }
-            } else {
+            } else if design.layout == .automatic && !compact {
                 HStack(spacing: 12) {
                     link(items[0].provider) { featured(items[0]).frame(width: 104) }
                     Divider()
-                    VStack(spacing: 0) { rows(Array(items.dropFirst())) }
+                    rows(Array(items.dropFirst()), side: true)
+                }
+            } else {
+                VStack(spacing: 5) {
+                    if design.service != .all || (design.remaining && design.inverted.isEmpty) {
+                        HStack(spacing: 3) {
+                            if design.service != .all { Text(design.service.title).font(.caption.bold()) }
+                            Spacer(minLength: 0)
+                            if design.remaining && design.inverted.isEmpty {
+                                Text(text("widget.left")).font(.caption2).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    rows(items)
                 }
             }
         }
@@ -55,25 +52,26 @@ struct UsageWidgetView: View {
     private var empty: some View {
         VStack(spacing: 8) {
             Image(systemName: "chart.bar.fill").font(.title2).foregroundStyle(.secondary)
-            Text(service.title).font(.headline)
-            Text(text("widget.empty")).font(.caption).foregroundStyle(.secondary)
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Text(design.service.title).font(.headline)
+            Text(text(design.order.isEmpty ? "widget.empty" : "widget.missing"))
+                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    @ViewBuilder private func link<Content: View>(_ provider: WidgetSnapshot.Provider,
-                                                  @ViewBuilder content: () -> Content) -> some View {
-        if let service = WidgetService(rawValue: provider.id) {
-            Link(destination: service.url) { content().contentShape(Rectangle()) }
-                .buttonStyle(.plain)
-        } else {
-            content()
+    private func link<Content: View>(_ provider: WidgetSnapshot.Provider,
+                                    @ViewBuilder content: () -> Content) -> some View {
+        Link(destination: design.url(for: WidgetService(rawValue: provider.id) ?? .all)) {
+            content().contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
     }
 
-    private func shortLabel(_ item: WidgetSnapshot.Reading) -> String {
-        if compact && service != .all && item.gauge.id != "quota" { return item.gauge.title }
+    private func label(_ item: Reading, short: Bool) -> String {
+        let abbreviate = design.labels == .short || (short && design.labels == .automatic)
+        if !abbreviate { return item.label }
+        if compact && short && design.service != .all && item.gauge.id != "quota" { return item.gauge.title }
         switch item.gauge.id {
         case "primary": return item.provider.title + " · " + text("widget.five")
         case "secondary": return item.provider.title + " · " + text("widget.week")
@@ -81,194 +79,252 @@ struct UsageWidgetView: View {
         }
     }
 
-    private func featured(_ item: WidgetSnapshot.Reading) -> some View {
+    private func heading(_ item: Reading, short: Bool = false) -> some View {
+        HStack(spacing: 4) {
+            if design.icons {
+                if let icon = item.provider.icon, let url = Bundle.main.url(forResource: icon, withExtension: "svg"),
+                   let image = NSImage(contentsOf: url) {
+                    Image(nsImage: image).renderingMode(.template).resizable()
+                        .frame(width: 14, height: 14).accessibilityHidden(true)
+                } else if let symbol = item.provider.symbol {
+                    Image(systemName: symbol).accessibilityHidden(true)
+                }
+            }
+            Text(label(item, short: short)).font(.caption.weight(.medium))
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+    }
+
+    private func featured(_ item: Reading) -> some View {
         VStack(spacing: 3) {
-            heading(shortLabel(item), provider: item.provider)
-            if remaining { Text(text("widget.left")).font(.caption2).foregroundStyle(.secondary) }
+            heading(item, short: !compact)
+            if design.showsRemaining(item) || !design.inverted.isEmpty {
+                Text(text(design.showsRemaining(item) ? "widget.left" : "widget.used"))
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
             Spacer(minLength: 1)
-            ring(item.gauge.limit, label: item.label)
+            ring(item, diameter: 64, line: 6)
             Spacer(minLength: 1)
             resetLabel(item.gauge.limit)
         }
         .frame(maxWidth: .infinity)
     }
 
-    @ViewBuilder private func rows(_ items: [WidgetSnapshot.Reading]) -> some View {
-        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-            if index > 0 { Spacer(minLength: 2) }
-            link(item.provider) {
-                row(compact ? shortLabel(item) : item.label, provider: item.provider, limit: item.gauge.limit,
-                    dense: !compact && items.count >= 3)
-            }
-        }
-    }
-
-    private func largeView(_ items: [WidgetSnapshot.Reading]) -> some View {
-        let providers = snapshot.currentProviders(at: date).filter {
-            (service == .all || $0.id == service.rawValue) && $0.activity?.isEmpty == false
-        }
-        let spacious = items.count <= 3
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(service.title).font(.headline)
-                Spacer()
-                Text(text(remaining ? "widget.left" : "widget.used"))
-                    .font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            }
-            Divider()
-            ForEach(items) { item in
+    private func rows(_ items: [Reading], side: Bool = false) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                if index > 0 { Spacer(minLength: 2) }
                 link(item.provider) {
-                    if spacious {
-                        VStack(spacing: 7) {
-                            HStack {
-                                heading(item.label, provider: item.provider)
-                                Spacer()
-                                resetLabel(item.gauge.limit)
-                                percent(item.gauge.limit).font(.headline).frame(width: 44, alignment: .trailing)
-                            }
-                            bar(item.gauge.limit, height: 7)
-                        }
-                        .frame(maxHeight: 65)
+                    if compact || side {
+                        compactRow(item, dense: items.count >= 3)
                     } else {
-                        HStack(spacing: 8) {
-                            heading(item.label, provider: item.provider)
-                                .frame(width: 122, alignment: .leading)
-                            bar(item.gauge.limit, height: 6)
-                            percent(item.gauge.limit).font(.callout.bold())
-                                .frame(width: 39, alignment: .trailing)
-                            resetLabel(item.gauge.limit)
-                                .frame(width: 74, alignment: .trailing)
-                        }
-                        .frame(maxHeight: 34)
-                    }
-                }
-            }
-            Spacer(minLength: 0)
-            Divider()
-            Text(text("activity")).font(.subheadline.bold())
-            if providers.isEmpty {
-                Text(text("widget.noActivity")).font(.caption).foregroundStyle(.secondary)
-            }
-            ForEach(providers, id: \.id) { provider in
-                link(provider) {
-                    HStack(spacing: 10) {
-                        Text(provider.title).font(.caption.weight(.medium)).frame(width: 50, alignment: .leading)
-                        activity(provider.activity ?? [], height: spacious && providers.count == 1 ? 76 : 24)
+                        wideRow(item, spacious: items.count < 4)
                     }
                 }
             }
         }
     }
 
-    private func activity(_ levels: [Int], height: CGFloat) -> some View {
-        HStack(alignment: .bottom, spacing: 4) {
-            ForEach(levels.indices, id: \.self) { index in
-                let latest = index == levels.count - 1
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(latest ? Color.accentColor : Color.secondary.opacity(0.48))
-                    .frame(height: max(2, height * CGFloat(levels[index]) / 100))
+    private func compactRow(_ item: Reading, dense: Bool) -> some View {
+        let rings = design.layout == .rings
+        let bars = design.layout == .bars || design.layout == .automatic
+        let mixed = !design.inverted.isEmpty
+        return HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: dense ? 1 : 4) {
+                HStack(spacing: 3) {
+                    heading(item, short: compact)
+                    Spacer(minLength: 0)
+                    if !rings { value(item, showMode: !compact) }
+                }
+                if compact && mixed {
+                    HStack(spacing: 3) {
+                        mode(item)
+                        Spacer(minLength: 0)
+                        resetLabel(item.gauge.limit)
+                    }
+                    if bars { bar(item, height: dense ? 3 : 5) }
+                } else if dense {
+                    HStack(spacing: 4) {
+                        if bars { bar(item, height: 4) }
+                        resetLabel(item.gauge.limit).fixedSize()
+                    }
+                } else {
+                    if bars { bar(item, height: 6) }
+                    resetLabel(item.gauge.limit)
+                }
+            }
+            if rings { ring(item, diameter: dense ? 28 : 40, line: 3) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func wideRow(_ item: Reading, spacious: Bool) -> some View {
+        let rings = design.layout == .rings
+        let bars = design.layout == .bars || design.layout == .automatic
+        return VStack(spacing: 5) {
+            HStack(spacing: 7) {
+                if rings { ring(item, diameter: spacious ? 32 : 16, line: spacious ? 4 : 2) }
+                heading(item).frame(width: 114, alignment: .leading)
+                if bars && !spacious { bar(item, height: 5) }
+                else { Spacer(minLength: 0) }
+                if !rings || !spacious { value(item) }
+                else if !design.inverted.isEmpty { mode(item) }
+                if design.reset != .hidden {
+                    resetLabel(item.gauge.limit).frame(width: 74, alignment: .trailing)
+                }
+            }
+            if bars && spacious { bar(item, height: 6) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func largeView(_ items: [Reading]) -> some View {
+        let providers = design.activity(for: items)
+        let title = design.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text(title.isEmpty ? design.service.title : title).font(.headline).lineLimit(1)
+                Spacer()
+                if design.inverted.isEmpty {
+                    Text(text(design.remaining ? "widget.left" : "widget.used"))
+                        .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                }
+            }
+            Divider()
+            rows(items)
+                .frame(maxHeight: .infinity)
+            if design.chart != .hidden {
+                Divider()
+                Text(text(design.days == .week ? "widget.activity7" : "activity")).font(.subheadline.bold())
+                if providers.isEmpty {
+                    Text(text("widget.noActivity")).font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(providers, id: \.id) { provider in
+                    link(provider) {
+                        HStack(spacing: 10) {
+                            Text(provider.title).font(.caption.weight(.medium)).frame(width: 50, alignment: .leading)
+                            activity(provider, height: items.count <= 3 && providers.count == 1 ? 76 : 24)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func activity(_ provider: WidgetSnapshot.Provider, height: CGFloat) -> some View {
+        let levels = provider.activity ?? []
+        let tint = palette(provider.id)
+        return Group {
+            if design.chart == .line {
+                GeometryReader { proxy in
+                    Path { path in
+                        for (index, level) in levels.enumerated() {
+                            let point = CGPoint(x: proxy.size.width * CGFloat(index) / CGFloat(max(1, levels.count - 1)),
+                                                y: (height - 3) * (1 - CGFloat(level) / 100) + 1.5)
+                            if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                        }
+                    }
+                    .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                     .widgetAccentable()
+                }
+            } else {
+                HStack(alignment: .bottom, spacing: 4) {
+                    ForEach(levels.indices, id: \.self) { index in
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(index == levels.count - 1 ? tint : Color.secondary.opacity(0.48))
+                            .frame(height: max(2, height * CGFloat(levels[index]) / 100))
+                            .widgetAccentable()
+                    }
+                }
             }
         }
         .frame(height: height, alignment: .bottom)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(text("activity")))
         .accessibilityValue(Text(levels.map { "\($0)%" }.joined(separator: ", ")))
     }
 
-    private func heading(_ title: String, provider: WidgetSnapshot.Provider) -> some View {
-        HStack(spacing: 5) {
-            if let icon = provider.icon,
-               let url = Bundle.main.url(forResource: icon, withExtension: "svg"),
-               let image = NSImage(contentsOf: url) {
-                Image(nsImage: image).renderingMode(.template).resizable()
-                    .frame(width: compact ? 14 : 16, height: compact ? 14 : 16)
-                    .accessibilityHidden(true)
-            } else if let symbol = provider.symbol {
-                Image(systemName: symbol)
-                    .font(.system(size: compact ? 12 : 14))
-                    .accessibilityHidden(true)
-            }
-            Text(title).font(compact || family == .systemLarge ? .caption.weight(.medium) : .headline)
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(compact ? 0.65 : 0.8)
-    }
-
-    private func color(_ value: WidgetSnapshot.Limit) -> Color {
-        switch value.percent {
-        case 100...: return .red
-        case 80...: return .orange
-        default: return .blue
+    private func palette(_ provider: String) -> Color {
+        switch design.palette {
+        case .service: return provider == "codex" ? .teal : (provider == "claude" ? .orange : .indigo)
+        case .accent: return .accentColor
+        case .purple: return .purple
+        case .green: return .green
+        case .orange: return .orange
+        case .mono: return .primary
+        case .blue: return .blue
         }
     }
 
-    private func percent(_ value: WidgetSnapshot.Limit) -> Text {
-        Text("\(value.percent(remaining: remaining))%")
+    private func color(_ item: Reading) -> Color {
+        let used = item.gauge.limit.percent
+        if design.warningAt > 0 && used >= design.warningAt { return used == 100 ? .red : .orange }
+        return palette(item.provider.id)
     }
 
-    private func bar(_ limit: WidgetSnapshot.Limit, height: CGFloat) -> some View {
+    private func percent(_ item: Reading) -> Int {
+        item.gauge.limit.percent(remaining: design.showsRemaining(item))
+    }
+
+    private func mode(_ item: Reading) -> some View {
+        Text(text(design.showsRemaining(item) ? "widget.leftShort" : "widget.usedShort"))
+            .font(.caption2).foregroundStyle(.secondary)
+    }
+
+    private func value(_ item: Reading, showMode: Bool = true) -> some View {
+        HStack(spacing: 3) {
+            if showMode && !design.inverted.isEmpty { mode(item) }
+            Text("\(percent(item))%")
+                .font(.system(size: design.bold ? 14 : 12, weight: design.bold ? .heavy : .semibold))
+                .foregroundStyle(design.layout == .numbers ? color(item) : .primary)
+        }
+        .fixedSize()
+    }
+
+    private func bar(_ item: Reading, height: CGFloat) -> some View {
         GeometryReader { proxy in
             Capsule().fill(.primary.opacity(0.1))
                 .overlay(alignment: .leading) {
-                    Capsule().fill(color(limit))
-                        .frame(width: proxy.size.width * CGFloat(limit.percent(remaining: remaining)) / 100)
+                    Capsule().fill(color(item))
+                        .frame(width: proxy.size.width * CGFloat(percent(item)) / 100)
                         .widgetAccentable()
                 }
         }
         .frame(height: height)
     }
 
-    private func ring(_ limit: WidgetSnapshot.Limit, label: String) -> some View {
+    private func ring(_ item: Reading, diameter: CGFloat, line: CGFloat) -> some View {
         ZStack {
-            Circle().stroke(.primary.opacity(0.1), lineWidth: 6)
-            Circle().trim(from: 0, to: CGFloat(limit.percent(remaining: remaining)) / 100)
-                .stroke(color(limit), style: StrokeStyle(lineWidth: 6, lineCap: .round))
+            Circle().strokeBorder(.primary.opacity(0.1), lineWidth: line)
+            Circle().inset(by: line / 2).trim(from: 0, to: CGFloat(percent(item)) / 100)
+                .stroke(color(item), style: StrokeStyle(lineWidth: line, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .widgetAccentable()
-            percent(limit).font(.system(size: 18, weight: .semibold, design: .rounded))
-                .minimumScaleFactor(0.7).padding(5)
-        }
-        .frame(maxWidth: 68, maxHeight: 68)
-        .aspectRatio(1, contentMode: .fit)
-        .accessibilityLabel(label)
-        .accessibilityValue(percent(limit))
-    }
-
-    private func row(_ title: String, provider: WidgetSnapshot.Provider, limit: WidgetSnapshot.Limit,
-                     dense: Bool = false) -> some View {
-        VStack(spacing: dense ? 1 : (compact ? 5 : 4)) {
-            HStack(spacing: 4) {
-                if compact {
-                    heading(title, provider: provider)
-                } else {
-                    Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
-                }
-                Spacer(minLength: 0)
-                percent(limit).font(.callout.weight(.semibold)).fixedSize()
+            if diameter > 20 {
+                Text("\(percent(item))%")
+                    .font(.system(size: diameter > 45 ? 18 : 10, weight: design.bold ? .heavy : .semibold, design: .rounded))
+                    .minimumScaleFactor(0.65).lineLimit(1).padding(line + 1)
             }
-            HStack(spacing: 6) {
-                bar(limit, height: dense ? 4 : 5)
-                if dense { resetLabel(limit).fixedSize() }
-            }
-            if !compact && !dense { resetLabel(limit).frame(maxWidth: .infinity, alignment: .leading) }
         }
-        .accessibilityElement(children: .combine)
+        .frame(width: diameter, height: diameter)
+        .accessibilityLabel(item.label)
+        .accessibilityValue(Text("\(percent(item))%"))
     }
 
     @ViewBuilder private func resetLabel(_ limit: WidgetSnapshot.Limit) -> some View {
-        HStack(spacing: 3) {
-            if let reset = limit.reset {
+        if design.reset != .hidden, let reset = limit.reset {
+            HStack(spacing: 3) {
                 Image(systemName: "arrow.clockwise").accessibilityLabel(Text(text("widget.reset")))
-                Text(reset.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(language.locale)))
-            } else {
-                Text("—")
+                if design.reset == .countdown {
+                    Text(reset, style: .relative)
+                } else {
+                    Text(reset.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(language.locale)))
+                }
             }
+            .font(compact ? .system(size: 9) : .caption2)
+            .foregroundStyle(.secondary)
+            .lineLimit(1).minimumScaleFactor(0.7)
         }
-        .font(.caption2)
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
-        .minimumScaleFactor(0.8)
     }
 }
 

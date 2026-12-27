@@ -2,58 +2,21 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-extension WidgetService: AppEnum {
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "widget.service"
-    static var caseDisplayRepresentations: [Self: DisplayRepresentation] = [
-        .all: "widget.all", .cursor: "Cursor", .codex: "Codex", .claude: "Claude"
-    ]
-}
-
-enum WidgetFocus: String, AppEnum {
-    case automatic, primary, secondary
-
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "widget.focus"
-    static var caseDisplayRepresentations: [Self: DisplayRepresentation] = [
-        .automatic: "widget.automatic", .primary: "period.hours5", .secondary: "limit.week"
-    ]
-}
-
-struct OverviewIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "widget.configure"
-    @Parameter(title: "widget.service", default: .all) var service: WidgetService
-    @Parameter(title: "widget.focus", default: .automatic) var focus: WidgetFocus
-    @Parameter(title: "widget.remaining", default: false) var remaining: Bool
-}
-
-struct ServiceIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "widget.configure"
-    @Parameter(title: "widget.focus", default: .automatic) var focus: WidgetFocus
-    @Parameter(title: "widget.remaining", default: false) var remaining: Bool
-}
-
-struct CursorIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "widget.configure"
-    @Parameter(title: "widget.remaining", default: false) var remaining: Bool
-}
-
 struct UsageEntry: TimelineEntry {
     let date: Date
     let snapshot: WidgetSnapshot
-    let service: WidgetService
-    let focus: WidgetFocus
-    let remaining: Bool
+    let design: WidgetDesign
 }
 
 struct UsageTimeline<Intent: WidgetConfigurationIntent>: AppIntentTimelineProvider {
-    let options: (Intent) -> (WidgetService, WidgetFocus, Bool)
+    let options: (Intent) -> WidgetDesign
 
     func placeholder(in context: Context) -> UsageEntry {
         entry(Intent(), snapshot: .example(language: .systemDefault, now: Date()), date: Date())
     }
 
     private func entry(_ configuration: Intent, snapshot: WidgetSnapshot, date: Date) -> UsageEntry {
-        let (service, focus, remaining) = options(configuration)
-        return UsageEntry(date: date, snapshot: snapshot, service: service, focus: focus, remaining: remaining)
+        UsageEntry(date: date, snapshot: snapshot, design: options(configuration))
     }
 
     private func read() -> WidgetSnapshot {
@@ -79,18 +42,16 @@ struct WidgetContent: View {
     let entry: UsageEntry
 
     var body: some View {
-        UsageWidgetView(snapshot: entry.snapshot, date: entry.date, family: family,
-                        service: entry.service, remaining: entry.remaining,
-                        preferred: entry.focus == .automatic ? nil : entry.focus.rawValue)
+        UsageWidgetView(snapshot: entry.snapshot, date: entry.date, family: family, design: entry.design)
             .containerBackground(.background, for: .widget)
-            .widgetURL(entry.service.url)
+            .widgetURL(entry.design.url(for: entry.design.service))
     }
 }
 
 struct OverviewWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: WidgetSnapshot.kind, intent: OverviewIntent.self,
-                               provider: UsageTimeline<OverviewIntent> { ($0.service, $0.focus, $0.remaining) }) {
+                               provider: UsageTimeline<OverviewIntent> { $0.design }) {
             WidgetContent(entry: $0)
         }
         .configurationDisplayName("AI Usage")
@@ -102,7 +63,7 @@ struct OverviewWidget: Widget {
 struct CursorWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "AIUsageCursor", intent: CursorIntent.self,
-                               provider: UsageTimeline<CursorIntent> { (.cursor, .automatic, $0.remaining) }) {
+                               provider: UsageTimeline<CursorIntent> { $0.design }) {
             WidgetContent(entry: $0)
         }
         .configurationDisplayName("Cursor")
@@ -111,26 +72,27 @@ struct CursorWidget: Widget {
     }
 }
 
-@MainActor
-private func serviceWidget(_ service: WidgetService, kind: String, title: String) -> some WidgetConfiguration {
-    AppIntentConfiguration(kind: kind, intent: ServiceIntent.self,
-                           provider: UsageTimeline<ServiceIntent> { (service, $0.focus, $0.remaining) }) {
-        WidgetContent(entry: $0)
-    }
-    .configurationDisplayName(Text(verbatim: title))
-    .description("widget.serviceDescription")
-    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
-}
-
 struct CodexWidget: Widget {
     var body: some WidgetConfiguration {
-        serviceWidget(.codex, kind: "AIUsageCodex", title: "Codex")
+        AppIntentConfiguration(kind: "AIUsageCodex", intent: ServiceIntent.self,
+                               provider: UsageTimeline<ServiceIntent> { $0.design }) {
+            WidgetContent(entry: $0)
+        }
+        .configurationDisplayName("Codex")
+        .description("widget.serviceDescription")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
 struct ClaudeWidget: Widget {
     var body: some WidgetConfiguration {
-        serviceWidget(.claude, kind: "AIUsageClaude", title: "Claude")
+        AppIntentConfiguration(kind: "AIUsageClaude", intent: ClaudeIntent.self,
+                               provider: UsageTimeline<ClaudeIntent> { $0.design }) {
+            WidgetContent(entry: $0)
+        }
+        .configurationDisplayName("Claude")
+        .description("widget.serviceDescription")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 

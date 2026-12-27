@@ -64,6 +64,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
+        if urls.contains(WidgetService.settingsURL) {
+            AppWindows.shared.navigation.pane = .widgets
+            AppWindows.shared.showSettings()
+            return
+        }
         guard let service = urls.compactMap(WidgetService.init(url:)).first else { return }
         let registry = ProviderRegistry.shared
         if service == .all {

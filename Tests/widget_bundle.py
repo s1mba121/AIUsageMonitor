@@ -44,17 +44,29 @@ schema = widget / "Contents/Resources/Metadata.appintents"
 files = list(schema.glob("extract.actions*"))
 assert files, "Missing App Intents metadata"
 metadata_json = json.loads(files[0].read_bytes())
+common = {"remaining", "layout", "palette", "icons", "labels", "bold", "reset", "warningAt", "destination"}
+multiple = common | {"focus", "rows", "invert", "heading", "chart", "days"}
 for name, expected in {
-    "OverviewIntent": {"service", "focus", "remaining"},
-    "ServiceIntent": {"focus", "remaining"},
-    "CursorIntent": {"remaining"},
+    "OverviewIntent": multiple | {"service", "source"},
+    "ServiceIntent": multiple,
+    "ClaudeIntent": multiple,
+    "CursorIntent": common,
 }.items():
     params = metadata_json["actions"][name]["parameters"]
     assert {param["name"] for param in params} == expected, name
+overview = metadata_json["actions"]["OverviewIntent"]
+row_parameter = next(param for param in overview["parameters"] if param["name"] == "rows")
+assert "array" in row_parameter["valueType"]
+assert "WidgetMetric" in metadata_json["entities"]
+assert {"MetricQuery", "CodexMetricQuery", "ClaudeMetricQuery"} <= set(metadata_json["queries"])
 choices = {enum["identifier"]: {case["identifier"] for case in enum["cases"]}
            for enum in metadata_json["enums"]}
 assert choices["WidgetService"] == {"all", "cursor", "codex", "claude"}
 assert choices["WidgetFocus"] == {"automatic", "primary", "secondary"}
+assert choices["WidgetLayout"] == {"automatic", "bars", "rings", "numbers"}
+assert choices["WidgetDestination"] == {"automatic", "cursor", "codex", "claude", "settings"}
+assert choices["WidgetChart"] == {"bars", "line", "hidden"}
+assert choices["WidgetReset"] == {"date", "countdown", "hidden"}
 for asset in ["cursor.svg", "codex.svg", "claude.svg", "en.lproj/Localizable.strings", "ru.lproj/Localizable.strings"]:
     assert (widget / "Contents/Resources" / asset).read_bytes() == (app / "Contents/Resources" / asset).read_bytes()
 for name in ["NOTICE.txt", "AI-Usage-LICENSE.txt", "Sparkle-LICENSE.txt", "LobeIcons-LICENSE.txt"]:

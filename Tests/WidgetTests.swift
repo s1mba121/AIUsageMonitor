@@ -82,6 +82,36 @@ enum WidgetTests {
         for invalid in ["aiusage://usage/other", "aiusage://usage/codex?foo", "https://usage/claude"] {
             precondition(WidgetService(url: URL(string: invalid)!) == nil)
         }
+        let overview = OverviewIntent()
+        let metrics = WidgetMetric.all
+        overview.rows = [metrics[2], metrics[1], metrics[4], metrics[1]]
+        overview.invert = [metrics[2]]
+        overview.layout = .numbers
+        overview.palette = .purple
+        overview.destination = .settings
+        let manual = overview.design
+        let chosen = manual.readings(in: changed, at: now, capacity: 3)
+        precondition(chosen.map(\.id) == ["codex/secondary", "codex/primary", "claude/secondary"])
+        precondition(manual.showsRemaining(chosen[0]) && !manual.showsRemaining(chosen[1]))
+        precondition(manual.readings(in: changed, at: reset, capacity: 3).map(\.id) == ["codex/secondary", "claude/secondary"])
+        precondition(manual.layout == .numbers && manual.palette == .purple)
+        precondition(manual.url(for: .codex) == WidgetService.settingsURL)
+        precondition(other.design.url(for: .claude) == WidgetService.claude.url)
+        precondition(other.design.layout == .automatic && other.design.order.isEmpty)
+        precondition(WidgetMetric.choices(.codex).count == 2 && WidgetMetric.choices(.claude).count == 3)
+        precondition(dedicated.design.service == .codex && ClaudeIntent().design.service == .claude)
+        precondition(CursorIntent().design.service == .cursor)
+        let example = WidgetSnapshot.example(language: .english, now: now)
+        overview.chart = .line
+        overview.days = .week
+        overview.source = .claude
+        let weeklyDesign = overview.design
+        let series = weeklyDesign.activity(for: weeklyDesign.readings(in: example, at: now, capacity: 6))
+        precondition(series.map(\.id) == ["claude"] && series.first?.activity?.count == 7)
+        overview.chart = .hidden
+        precondition(overview.design.activity(for: example.readings(at: now)).isEmpty)
+        overview.service = .cursor
+        precondition(overview.design.readings(in: example, at: now, capacity: 3).isEmpty)
         let levels = WidgetSnapshot.Provider.activityLevels([0, 1, 150, 300])
         precondition(levels == [0, 1, 50, 100])
         precondition(WidgetSnapshot.Provider.activityLevels([0, 0]) == nil)
@@ -130,13 +160,41 @@ enum WidgetTests {
                 for (theme, name) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
                     let cases: [(WidgetService, Bool, String)] = [
                         (.all, false, ""), (.all, true, "-remaining"), (.all, false, "-empty"),
-                        (.claude, true, "-claude"), (.cursor, false, "-cursor"), (.codex, false, "-codex")
+                        (.claude, true, "-claude"), (.cursor, false, "-cursor"), (.codex, false, "-codex"),
+                        (.all, false, "-rings"), (.all, false, "-numbers"), (.all, false, "-custom")
                     ]
                     for (service, remaining, suffix) in cases {
                         let data = suffix == "-empty" ? WidgetSnapshot(language: language.rawValue)
                                                      : .example(language: language, now: now)
-                        let view = UsageWidgetView(snapshot: data, date: now, family: family,
-                                                   service: service, remaining: remaining)
+                        var design = WidgetDesign(service: service, remaining: remaining)
+                        switch suffix {
+                        case "-rings":
+                            design.layout = .rings
+                            design.palette = .service
+                            design.chart = .line
+                            design.days = .week
+                            design.reset = .countdown
+                        case "-numbers":
+                            design.layout = .numbers
+                            design.bold = true
+                            design.icons = false
+                            design.palette = .purple
+                            design.reset = .hidden
+                            design.chart = .hidden
+                        case "-custom":
+                            design.layout = .bars
+                            design.order = ["codex/primary", "codex/secondary", "claude/secondary"]
+                            design.inverted = ["codex/secondary"]
+                            design.palette = .service
+                            design.bold = true
+                            design.chart = .line
+                            design.source = .codex
+                            design.days = .week
+                            design.reset = .countdown
+                            design.title = language == .russian ? "Работа" : "Work"
+                        default: break
+                        }
+                        let view = UsageWidgetView(snapshot: data, date: now, family: family, design: design)
                             .padding(16).frame(width: family == .systemSmall ? 158 : 338,
                                                height: family == .systemLarge ? 354 : 158)
                             .background(Color(nsColor: .windowBackgroundColor))

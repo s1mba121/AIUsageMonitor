@@ -127,7 +127,7 @@ struct WidgetSettings: View {
     }
 
     private func preview(_ snapshot: WidgetSnapshot) -> some View {
-        UsageWidgetView(snapshot: snapshot, date: Date(), family: family, service: service, remaining: remaining)
+        UsageWidgetView(snapshot: snapshot, date: Date(), family: family, design: WidgetDesign(service: service, remaining: remaining))
             .allowsHitTesting(false)
             .padding(14)
             .frame(width: family == .systemSmall ? 156 : 324, height: family == .systemLarge ? 342 : 156)

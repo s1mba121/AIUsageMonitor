@@ -3,6 +3,8 @@ import Foundation
 enum WidgetService: String, CaseIterable, Sendable {
     case all, cursor, codex, claude
 
+    static let settingsURL = URL(string: "aiusage://settings/widgets")!
+
     var title: String {
         switch self {
         case .all: return "AI Usage"
