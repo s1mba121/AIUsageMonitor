@@ -243,8 +243,9 @@ private struct WidgetReadingsEditor: View {
     private var automatic: Bool { design.order.isEmpty }
 
     var body: some View {
-        let visible = design.readings(in: snapshot, at: Date(), capacity: size.capacity).map(\.id)
-        let selected = automatic ? visible : design.order.filter { !hidden.contains($0) }
+        let displayed = design.displayRows(in: snapshot, at: Date(), capacity: size.capacity)
+        let selected = displayed.map(\.id)
+        let missing = Set(displayed.filter { $0.reading == nil }.map(\.id))
         let rows = allowed.sorted {
             (selected.firstIndex(of: $0.id) ?? selected.count) < (selected.firstIndex(of: $1.id) ?? selected.count)
         }
@@ -266,7 +267,7 @@ private struct WidgetReadingsEditor: View {
             Toggle(localized("widget.remaining"), isOn: $design.remaining)
             if design.service != .cursor {
                 Toggle(localized("widgets.autoRows"), isOn: Binding(get: { automatic }, set: { enabled in
-                    design.order = enabled ? [] : (visible.isEmpty ? Array(allowed.prefix(size.capacity).map(\.id)) : visible)
+                    design.order = enabled ? [] : (selected.isEmpty ? Array(allowed.prefix(size.capacity).map(\.id)) : selected)
                 })).disabled(allowed.isEmpty)
                 if automatic {
                     Picker(localized("widget.focus"), selection: $design.preferred) {
@@ -292,7 +293,12 @@ private struct WidgetReadingsEditor: View {
                         .disabled(enabled ? selected.count == 1 : selected.count >= size.capacity)
                     }
                     ProviderIcons.menuIcon(for: field.descriptor)
-                    Text(field.title)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(field.title)
+                        if missing.contains(field.id) {
+                            Text(localized("unavailable")).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                     Spacer()
                     if enabled {
                         Picker(field.title, selection: Binding(get: { design.remaining != design.inverted.contains(field.id) },

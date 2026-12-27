@@ -3,6 +3,7 @@ import WidgetKit
 
 struct UsageWidgetView: View {
     private typealias Reading = WidgetSnapshot.Reading
+    private typealias Row = WidgetDesign.Row
     let snapshot: WidgetSnapshot
     let date: Date
     let family: WidgetFamily
@@ -16,17 +17,17 @@ struct UsageWidgetView: View {
     }
 
     var body: some View {
-        let items = design.readings(in: snapshot, at: date, capacity: compact ? 3 : (large ? 6 : 5))
+        let items = design.displayRows(in: snapshot, at: date, capacity: compact ? 3 : (large ? 6 : 5))
         Group {
             if items.isEmpty {
                 empty
             } else if large {
                 largeView(items)
             } else if design.layout == .automatic && items.count == 1 {
-                link(items[0].provider) { featured(items[0]) }
+                link(items[0].service) { featured(items[0]) }
             } else if design.layout == .automatic && !compact {
                 HStack(spacing: 12) {
-                    link(items[0].provider) { featured(items[0]).frame(width: 104) }
+                    link(items[0].service) { featured(items[0]).frame(width: 104) }
                     Divider()
                     rows(Array(items.dropFirst()), side: true)
                 }
@@ -60,9 +61,9 @@ struct UsageWidgetView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func link<Content: View>(_ provider: WidgetSnapshot.Provider,
+    private func link<Content: View>(_ service: WidgetService,
                                     @ViewBuilder content: () -> Content) -> some View {
-        Link(destination: design.url(for: WidgetService(rawValue: provider.id) ?? .all)) {
+        Link(destination: design.url(for: service)) {
             content().contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -96,7 +97,20 @@ struct UsageWidgetView: View {
         .minimumScaleFactor(0.7)
     }
 
-    private func featured(_ item: Reading) -> some View {
+    @ViewBuilder private func featured(_ row: Row) -> some View {
+        if let item = row.reading {
+            featuredReading(item)
+        } else {
+            VStack(spacing: 8) {
+                if design.icons { Image(systemName: "clock").foregroundStyle(.secondary) }
+                Text(row.title).font(.caption.bold()).multilineTextAlignment(.center)
+                Text(text("unavailable")).font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func featuredReading(_ item: Reading) -> some View {
         VStack(spacing: 3) {
             heading(item, short: !compact)
             if design.showsRemaining(item) || !design.inverted.isEmpty {
@@ -111,15 +125,25 @@ struct UsageWidgetView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func rows(_ items: [Reading], side: Bool = false) -> some View {
+    private func rows(_ items: [Row], side: Bool = false) -> some View {
         VStack(spacing: 0) {
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, row in
                 if index > 0 { Spacer(minLength: 2) }
-                link(item.provider) {
-                    if compact || side {
-                        compactRow(item, dense: items.count >= 3)
+                link(row.service) {
+                    if let item = row.reading {
+                        if compact || side {
+                            compactRow(item, dense: items.count >= 3)
+                        } else {
+                            wideRow(item, spacious: items.count < 4)
+                        }
                     } else {
-                        wideRow(item, spacious: items.count < 4)
+                        HStack(spacing: 4) {
+                            Text(row.title).font(.caption.weight(.medium))
+                            Spacer(minLength: 0)
+                            Text(text("unavailable")).font(.caption2).foregroundStyle(.secondary)
+                        }
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .accessibilityElement(children: .combine)
                     }
                 }
             }
@@ -179,8 +203,8 @@ struct UsageWidgetView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func largeView(_ items: [Reading]) -> some View {
-        let providers = design.activity(for: items)
+    private func largeView(_ items: [Row]) -> some View {
+        let providers = design.activity(for: items.compactMap(\.reading))
         let title = design.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return VStack(alignment: .leading, spacing: 9) {
             HStack {
@@ -201,7 +225,7 @@ struct UsageWidgetView: View {
                     Text(text("widget.noActivity")).font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(providers, id: \.id) { provider in
-                    link(provider) {
+                    link(WidgetService(rawValue: provider.id) ?? .all) {
                         HStack(spacing: 10) {
                             Text(provider.title).font(.caption.weight(.medium)).frame(width: 50, alignment: .leading)
                             activity(provider, height: items.count <= 3 && providers.count == 1 ? 76 : 24)

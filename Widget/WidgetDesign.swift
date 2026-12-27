@@ -28,16 +28,42 @@ struct WidgetDesign: Codable, Equatable, Sendable {
     var destination: WidgetDestination = .automatic
     var title: String?
 
-    func readings(in snapshot: WidgetSnapshot, at date: Date, capacity: Int) -> [WidgetSnapshot.Reading] {
+    struct Row: Identifiable {
+        let id: String
+        let title: String
+        let service: WidgetService
+        let reading: WidgetSnapshot.Reading?
+
+        init(_ value: WidgetSnapshot.Reading) {
+            id = value.id
+            title = value.label
+            service = WidgetService(rawValue: value.provider.id) ?? .all
+            reading = value
+        }
+
+        init(unavailable id: String, title: String, service: WidgetService) {
+            self.id = id
+            self.title = title
+            self.service = service
+            reading = nil
+        }
+    }
+
+    func displayRows(in snapshot: WidgetSnapshot, at date: Date, capacity: Int) -> [Row] {
         guard !order.isEmpty else {
             return snapshot.visibleReadings(at: date, service: service, preferred: preferred, capacity: capacity)
+                .map(Row.init)
         }
-        // Keep the explicit selection exact. Never replace a hidden or expired limit with another one.
         let available = snapshot.readings(at: date)
         var seen = Set<String>()
-        let rows = order.compactMap { id -> WidgetSnapshot.Reading? in
-            guard seen.insert(id).inserted else { return nil }
-            return available.first { $0.id == id && (service == .all || $0.provider.id == service.rawValue) }
+        let rows = order.compactMap { id -> Row? in
+            guard seen.insert(id).inserted,
+                  service == .all || id.hasPrefix(service.rawValue + "/") else { return nil }
+            if let reading = available.first(where: { $0.id == id }) { return Row(reading) }
+            // Never reserve slots for hidden fields, even if an old template still names them.
+            guard let title = snapshot.fieldTitles[id],
+                  let provider = WidgetService(rawValue: String(id.prefix { $0 != "/" })) else { return nil }
+            return Row(unavailable: id, title: title, service: provider)
         }
         return Array(rows.prefix(capacity))
     }

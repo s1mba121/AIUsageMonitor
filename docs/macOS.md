@@ -57,7 +57,7 @@ Previously customized desktop widgets retain their manual settings until you sel
 | Setting | How it works |
 | --- | --- |
 | Service and first limit | Pick a service or the overview. With an empty list, automatic selection balances services and honors the five-hour or weekly preference. |
-| Readings in order | Add the readings in the order you want. Small widgets fit up to three, medium up to five and large up to six. Unavailable readings disappear without substitutions in manual mode. |
+| Readings in order | Add the readings in the order you want. Small widgets fit up to three, medium up to five and large up to six. Manually selected rows keep their position and show “No data” until a fresh reading restores the selected usage or remaining quota. |
 | Show remaining | Switch the values and gauges to remaining quota. Choose **Used** or **Remaining** independently for each row. |
 | Layout and color | Choose automatic, progress bars, rings or numbers. Adjust color, icons, label length and percentage weight. |
 | Resets and warnings | Choose day and time, time left or hidden. The warning threshold uses the percentage consumed even in remaining mode. Zero disables warning colors. |

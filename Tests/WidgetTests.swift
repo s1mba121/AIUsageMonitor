@@ -84,6 +84,7 @@ enum WidgetTests {
         precondition(WidgetOptions.load(from: defaults).templates == saved)
         var shared = data
         shared.templates = saved
+        shared.fieldTitles = ["cursor/quota": "Cursor / Grok"]
         precondition(shared.needsReload(comparedTo: data, now: now))
         try shared.write(to: url)
         precondition(WidgetSnapshot.read(from: url) == shared)
@@ -129,10 +130,10 @@ enum WidgetTests {
         overview.palette = .purple
         overview.destination = .settings
         let manual = overview.design
-        let chosen = manual.readings(in: changed, at: now, capacity: 3)
+        let chosen = manual.displayRows(in: changed, at: now, capacity: 3)
         precondition(chosen.map(\.id) == ["codex/secondary", "codex/primary", "claude/secondary"])
-        precondition(manual.showsRemaining(chosen[0]) && !manual.showsRemaining(chosen[1]))
-        precondition(manual.readings(in: changed, at: reset, capacity: 3).map(\.id) == ["codex/secondary", "claude/secondary"])
+        precondition(manual.showsRemaining(chosen[0].reading!) && !manual.showsRemaining(chosen[1].reading!))
+        precondition(manual.displayRows(in: changed, at: reset, capacity: 3).map(\.id) == ["codex/secondary", "claude/secondary"])
         precondition(manual.layout == .numbers && manual.palette == .purple)
         precondition(manual.url(for: .codex) == WidgetService.settingsURL)
         precondition(other.design.url(for: .claude) == WidgetService.claude.url)
@@ -145,12 +146,12 @@ enum WidgetTests {
         overview.days = .week
         overview.source = .claude
         let weeklyDesign = overview.design
-        let series = weeklyDesign.activity(for: weeklyDesign.readings(in: example, at: now, capacity: 6))
+        let series = weeklyDesign.activity(for: weeklyDesign.displayRows(in: example, at: now, capacity: 6).compactMap(\.reading))
         precondition(series.map(\.id) == ["claude"] && series.first?.activity?.count == 7)
         overview.chart = .hidden
         precondition(overview.design.activity(for: example.readings(at: now)).isEmpty)
         overview.service = .cursor
-        precondition(overview.design.readings(in: example, at: now, capacity: 3).isEmpty)
+        precondition(overview.design.displayRows(in: example, at: now, capacity: 3).isEmpty)
         let levels = WidgetSnapshot.Provider.activityLevels([0, 1, 150, 300])
         precondition(levels == [0, 1, 50, 100])
         precondition(WidgetSnapshot.Provider.activityLevels([0, 0]) == nil)
@@ -189,6 +190,21 @@ enum WidgetTests {
         let off = registry.widgetSnapshot(language: language, options: WidgetOptions(sharing: false, templates: [template]))
         precondition(off.providers.isEmpty && off.order.isEmpty && off.templates.isEmpty)
         let initial = registry.widgetSnapshot(language: language, options: WidgetOptions())
+        let order = ["cursor/quota", "codex/primary", "codex/secondary"]
+        let manual = WidgetDesign(order: order, inverted: ["cursor/quota"])
+        var missing = initial
+        missing.providers.removeAll { $0.id == "cursor" }
+        precondition(manual.displayRows(in: missing, at: now, capacity: 5).map(\.id) == order,
+                     "Keep Cursor ahead of both Codex rows when the selected quota is unavailable")
+        let placeholder = manual.displayRows(in: missing, at: now, capacity: 5)[0]
+        precondition(placeholder.reading == nil && placeholder.service == .cursor && placeholder.title == "Cursor / Grok")
+        let restored = manual.displayRows(in: initial, at: now, capacity: 5)[0].reading!
+        precondition(restored.id == order[0] && manual.showsRemaining(restored))
+        let expired = manual.displayRows(in: initial, at: now.addingTimeInterval(3601), capacity: 5)
+        precondition(expired.map(\.id) == order && expired.allSatisfy { $0.reading == nil })
+        precondition(manual.displayRows(in: off, at: now, capacity: 5).isEmpty)
+        precondition(manual.displayRows(in: data, at: now, capacity: 5).map(\.id) == ["codex/primary"])
+        precondition(!WidgetDesign().displayRows(in: missing, at: now, capacity: 5).contains { $0.id == order[0] })
         precondition(initial.readings(at: now).count == 5)
         precondition(initial.providers.compactMap(\.activity).map(\.count) == [14, 14])
         precondition(initial.visibleReadings(at: now, service: .all, capacity: 3).map(\.provider.id)
@@ -203,13 +219,19 @@ enum WidgetTests {
                     let cases: [(WidgetService, Bool, String)] = [
                         (.all, false, ""), (.all, true, "-remaining"), (.all, false, "-empty"),
                         (.claude, true, "-claude"), (.cursor, false, "-cursor"), (.codex, false, "-codex"),
-                        (.all, false, "-rings"), (.all, false, "-numbers"), (.all, false, "-custom")
+                        (.all, false, "-rings"), (.all, false, "-numbers"), (.all, false, "-custom"),
+                        (.all, false, "-missing-cursor")
                     ]
                     for (service, remaining, suffix) in cases {
-                        let data = suffix == "-empty" ? WidgetSnapshot(language: language.rawValue)
+                        var data = suffix == "-empty" ? WidgetSnapshot(language: language.rawValue)
                                                      : .example(language: language, now: now)
                         var design = WidgetDesign(service: service, remaining: remaining)
                         switch suffix {
+                        case "-missing-cursor":
+                            data.providers.removeAll { $0.id == "cursor" }
+                            data.fieldTitles = ["cursor/quota": "Cursor / Grok"]
+                            design.order = ["cursor/quota", "codex/primary", "codex/secondary"]
+                            design.inverted = ["cursor/quota"]
                         case "-rings":
                             design.layout = .rings
                             design.palette = .service
