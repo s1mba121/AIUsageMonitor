@@ -6,6 +6,7 @@ actor CodexSessionReader {
         var inode: UInt64
         var reader = JSONLReader()
         var records: [CodexUsageRecord] = []
+        var history = SessionHistory()
         var lastLimits: CodexRateLimits?
         var lastLimitsAt: Date?
     }
@@ -15,6 +16,7 @@ actor CodexSessionReader {
     init(home: String = FileManager.default.homeDirectoryForCurrentUser.path) {
         self.home = home
     }
+    private var cutoff = Date.distantPast
     private var cachedData: CodexLocalData?
     private var files: [String: FileState] = [:]
 
@@ -33,7 +35,14 @@ actor CodexSessionReader {
         return f
     }()
 
-    func read() -> CodexLocalData {
+    func read(now: Date = Date()) -> CodexLocalData {
+        let boundary = SessionHistory.cutoff(at: now)
+        let advance = boundary > cutoff
+        if boundary != cutoff {
+            if boundary < cutoff { files.removeAll() }
+            cachedData = nil
+            cutoff = boundary
+        }
         let fm = FileManager.default
         let roots = ["\(home)/.codex/sessions", "\(home)/.codex/archived_sessions"]
         var fileURLs: [String: URL] = [:]
@@ -69,6 +78,11 @@ actor CodexSessionReader {
                 state = FileState(inode: inode)
             }
 
+            if advance && !state.records.isEmpty {
+                let active = state.records
+                state.records = []
+                for record in active { retain(record, in: &state) }
+            }
             if size > state.reader.offset {
                 cachedData = nil
                 var reader = state.reader
@@ -86,9 +100,11 @@ actor CodexSessionReader {
 
         if let cachedData { return cachedData }
         var records: [CodexUsageRecord] = []
+        var history = SessionHistory()
         var latestLimits: CodexRateLimits?
         var latestLimitsAt: Date?
         for state in files.values {
+            history.merge(state.history)
             records.append(contentsOf: state.records)
             if let at = state.lastLimitsAt, let limits = state.lastLimits {
                 if latestLimitsAt == nil || at > latestLimitsAt! {
@@ -101,10 +117,20 @@ actor CodexSessionReader {
         let result = CodexLocalData(
             records: records,
             latestRateLimits: latestLimits,
-            latestRateLimitsAt: latestLimitsAt
+            latestRateLimitsAt: latestLimitsAt,
+            history: history
         )
         cachedData = result
         return result
+    }
+
+    private func retain(_ record: CodexUsageRecord, in state: inout FileState) {
+        if record.timestamp < cutoff {
+            state.history.add(day: Calendar.current.startOfDay(for: record.timestamp),
+                              tokens: record.total, session: record.sessionID)
+        } else {
+            state.records.append(record)
+        }
     }
 
     private func processLine(_ line: Data, into state: inout FileState) {
@@ -140,7 +166,7 @@ actor CodexSessionReader {
                 total: total,
                 sessionID: sessionID
             )
-            state.records.append(record)
+            retain(record, in: &state)
         } else if type == "event_msg",
                   let rawLimits = payload["rate_limits"] as? [String: Any],
                   let limits = Self.parseLimits(rawLimits) {

@@ -7,6 +7,6 @@ cp Resources/AppIcon.icns build/Preview.app/Contents/Resources/
 cp Resources/*.svg build/
 cp -R Resources/*.lproj build/
 swiftc -D PREVIEWS -target "$(uname -m)-apple-macos14.0" \
-    Widget/*.swift Sources/{WidgetSnapshot,ProviderContract,ProviderIcons,AppWindows,SettingsView,ServiceSettings,WidgetSettings,PrivacySettings,AlertRules,AlertSettings,UsageAlerts,Updates,InstallerCleanup,Localization,MenuBarLabels,MenuBarController,MenuBarSettings,AppSettings,LimitRow,RootPopover,ActivityPoint,Shared,UsageBreakdown}.swift \
+    Widget/*.swift Sources/{SessionHistory,WidgetSnapshot,ProviderContract,ProviderIcons,AppWindows,SettingsView,ServiceSettings,WidgetSettings,PrivacySettings,AlertRules,AlertSettings,UsageAlerts,Updates,InstallerCleanup,Localization,MenuBarLabels,MenuBarController,MenuBarSettings,AppSettings,LimitRow,RootPopover,ActivityPoint,Shared,UsageBreakdown}.swift \
     Sources/*/*Models.swift Sources/Claude/Claude{Statusline,History}.swift Tests/ClaudeHistoryTests.swift Sources/*/*UsagePanel.swift Tests/MenuBarTests.swift Tests/PopoverTests.swift Tests/WidgetTests.swift Tests/AlertTests.swift Tests/InstallerCleanupTests.swift Tests/Previews.swift -o build/previews
 build/previews "$@"

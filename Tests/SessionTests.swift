@@ -2,6 +2,7 @@ import Foundation
 
 func testSessions(root: URL) async throws {
     let fm = FileManager.default
+    let start = Date(timeIntervalSince1970: 1_767_225_600) // 2026-01-01 UTC
     let claude = ClaudeSessionReader(configDirectory: root, homeDirectory: root)
     let codex = CodexSessionReader(home: root.path)
     let project = root.appendingPathComponent("projects/a.jsonl")
@@ -12,8 +13,8 @@ func testSessions(root: URL) async throws {
         try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(repeating: 32, count: (10 << 20) + 1).write(to: file)
     }
-    _ = await claude.read()
-    _ = await codex.read()
+    _ = await claude.read(now: start)
+    _ = await codex.read(now: start)
     func append(_ text: String, to file: URL) throws {
         let handle = try FileHandle(forWritingTo: file)
         defer { try? handle.close() }
@@ -22,25 +23,71 @@ func testSessions(root: URL) async throws {
     }
     try append(row + "\n" + row, to: project)
     try append(token + "\n" + token, to: session)
-    let partial = await claude.read()
-    let unfinished = await codex.read()
+    let partial = await claude.read(now: start)
+    let unfinished = await codex.read(now: start)
     precondition(partial.records.isEmpty && unfinished.records.isEmpty)
     try append("\n", to: project)
     try append("\n", to: session)
     let duplicate = root.appendingPathComponent("projects/b.jsonl")
     try Data((row.replacingOccurrences(of: ":4", with: ":7") + "\n").utf8).write(to: duplicate)
-    let merged = await claude.read()
-    let complete = await codex.read()
+    let merged = await claude.read(now: start)
+    let complete = await codex.read(now: start)
     precondition(merged.records.count == 1 && merged.records.first?.output == 7)
     precondition(complete.records.count == 1 && complete.records.first?.total == 8)
     try fm.removeItem(at: duplicate)
-    let remaining = await claude.read()
+    let remaining = await claude.read(now: start)
     precondition(remaining.records.first?.output == 4)
     for email in ["a@example.org", "changed@example.org"] {
         try Data(#"{"oauthAccount":{"emailAddress":"\#(email)"}}"#.utf8)
             .write(to: root.appendingPathComponent(".claude.json"))
-        let updated = await claude.read()
+        let updated = await claude.read(now: start)
         precondition(updated.email == email && updated.records.count == 1)
+    }
+    // A cached read must also advance the retention boundary on a quiet day.
+    let later = start.addingTimeInterval(32 * 86400)
+    let oldClaude = await claude.read(now: later)
+    let oldCodex = await codex.read(now: later)
+    precondition(oldClaude.records.isEmpty && oldClaude.history.lifetime == 4 && oldClaude.hasUsage)
+    precondition(oldCodex.records.isEmpty && oldCodex.history.lifetime == 8)
+    try Data((row.replacingOccurrences(of: ":4", with: ":7") + "\n").utf8).write(to: duplicate)
+    let archivedDuplicate = await claude.read(now: later)
+    precondition(archivedDuplicate.history.lifetime == 7 && archivedDuplicate.history.days.count == 1)
+    try fm.removeItem(at: duplicate)
+    let restored = await claude.read(now: later)
+    precondition(restored.history.lifetime == 4)
+    let recent = row.replacingOccurrences(of: "2026-01-01", with: "2026-02-01")
+    try append(recent.replacingOccurrences(of: ":4", with: ":9") + "\n", to: project)
+    let acrossBoundary = await claude.read(now: later)
+    precondition(acrossBoundary.records.count == 1 && acrossBoundary.history.lifetime == 0)
+    precondition(acrossBoundary.history.sessionCount(including: acrossBoundary.records.map(\.sessionID)) == 1)
+    try append(token + "\n", to: session)
+    let appended = await codex.read(now: later)
+    precondition(appended.records.isEmpty && appended.history.lifetime == 16)
+    try Data((row + "\n").utf8).write(to: project, options: .atomic)
+    try Data((token + "\n").utf8).write(to: session, options: .atomic)
+    let rewritten = await claude.read(now: later)
+    let replaced = await codex.read(now: later)
+    precondition(rewritten.history.lifetime == 4 && rewritten.records.isEmpty)
+    precondition(replaced.history.lifetime == 8 && replaced.records.isEmpty)
+    try fm.removeItem(at: session)
+    try fm.removeItem(at: project)
+    let deleted = await claude.read(now: later)
+    let removed = await codex.read(now: later)
+    precondition(!deleted.hasUsage && removed.history.days.isEmpty)
+    if ProcessInfo.processInfo.environment["AI_USAGE_HISTORY_STRESS"] == "1" {
+        var transcript = Data()
+        for index in 0..<100_000 {
+            transcript.append(contentsOf: (row.replacingOccurrences(of: #""id":"a""#, with: "\"id\":\"\(index)\"") + "\n").utf8)
+        }
+        try transcript.write(to: project)
+        try Data(String(repeating: token + "\n", count: 100_000).utf8).write(to: session)
+        for _ in 0..<3 {
+            let c = await claude.read(now: later)
+            let x = await codex.read(now: later)
+            precondition(c.records.isEmpty && x.records.isEmpty)
+            precondition(c.history.lifetime == 400_000 && x.history.lifetime == 800_000)
+        }
+        print("Verified 100,000 old rows per service and two cached reads")
     }
     try await testStatusline(root: root)
     let cache = root.appendingPathComponent("aiusage-statusline.json")

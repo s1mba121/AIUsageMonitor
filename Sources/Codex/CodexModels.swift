@@ -143,6 +143,7 @@ struct CodexLocalData {
     let records: [CodexUsageRecord]
     let latestRateLimits: CodexRateLimits?
     let latestRateLimitsAt: Date?
+    var history = SessionHistory()
 
     func chooseLimits(liveLimits: CodexRateLimits?, liveLimitsAt: Date?, now: Date,
                       refreshFailed: Bool = false) -> (limits: CodexRateLimits?, live: Bool, observedAt: Date?) {

@@ -14,5 +14,11 @@ func checkClaudeHistory() {
     let summary = ClaudeUsageMath.localSummary(records: records, daily: daily, now: now)
     precondition(summary.currentStreakDays == 2 && summary.longestStreakDays == 3)
     precondition(summary.peakDailyTokens == 20 && summary.lifetimeTokens == 60)
+    var history = SessionHistory()
+    history.add(day: Calendar.current.date(byAdding: .day, value: -45, to: now)!, tokens: 75, session: "s")
+    let combined = ClaudeUsageMath.dailyTotals(records, now: now, history: history)
+    let all = ClaudeUsageMath.localSummary(records: records, daily: combined, now: now, history: history)
+    precondition(all.lifetimeTokens == 135 && all.peakDailyTokens == 75 && all.currentStreakDays == 2)
+    precondition(history.sessionCount(including: ["s", "other", "other", ""]) == 2)
     print("Passed Claude period, model, daily and streak checks")
 }

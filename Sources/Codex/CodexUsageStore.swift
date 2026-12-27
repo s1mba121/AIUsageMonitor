@@ -107,7 +107,7 @@ final class CodexUsageStore: ObservableObject {
             return now.timeIntervalSince(at) < 6 * 3600
         }()
         let usage = usageIsFresh ? liveUsage : nil
-        let hasLocal = !local.records.isEmpty
+        let hasLocal = !local.records.isEmpty || !local.history.days.isEmpty
 
         guard hasLocal || limits != nil || usage != nil else { return nil }
 
@@ -120,6 +120,7 @@ final class CodexUsageStore: ObservableObject {
         let month = Self.aggregate(local.records, from: monthStart, to: now)
 
         var localDaily: [String: Int64] = [:]
+        for (day, total) in local.history.days { localDaily[Format.dayKey(day), default: 0] += total }
         for record in local.records {
             localDaily[Format.dayKey(record.timestamp), default: 0] += record.total
         }
@@ -130,7 +131,7 @@ final class CodexUsageStore: ObservableObject {
             }
         }
 
-        var summary = Self.localSummary(records: local.records, daily: mergedDaily, now: now)
+        var summary = Self.localSummary(lifetime: localDaily.values.reduce(0, +), daily: mergedDaily, now: now)
         if let usage {
             summary.isAccountWide = true
             if let value = usage.lifetimeTokens { summary.lifetimeTokens = value }
@@ -149,7 +150,7 @@ final class CodexUsageStore: ObservableObject {
             points.append(CodexDailyPoint(id: key, date: day, tokens: mergedDaily[key] ?? 0))
         }
 
-        let sessions = Set(local.records.map(\.sessionID).filter { !$0.isEmpty }).count
+        let sessions = local.history.sessionCount(including: local.records.lazy.map(\.sessionID))
 
         return CodexSnapshot(
             rateLimits: limits,
@@ -216,9 +217,9 @@ final class CodexUsageStore: ObservableObject {
         return CodexPeriodUsage(totals: totals, models: models)
     }
 
-    private static func localSummary(records: [CodexUsageRecord], daily: [String: Int64], now: Date) -> CodexAccountSummary {
+    private static func localSummary(lifetime: Int64, daily: [String: Int64], now: Date) -> CodexAccountSummary {
         var summary = CodexAccountSummary()
-        summary.lifetimeTokens = records.reduce(Int64(0)) { $0 + $1.total }
+        summary.lifetimeTokens = lifetime
         summary.peakDailyTokens = daily.values.max() ?? 0
 
         let calendar = Calendar.current

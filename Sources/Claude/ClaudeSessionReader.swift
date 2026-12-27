@@ -6,6 +6,8 @@ struct ClaudeLocalData {
     let email: String
 
     var issue: ClaudeReadIssue? = nil
+    var history = SessionHistory()
+    var hasUsage: Bool { !records.isEmpty || !history.days.isEmpty }
 
     static let empty = ClaudeLocalData(records: [], statusline: nil, email: "")
 }
@@ -28,13 +30,18 @@ enum ClaudeReadIssue: Equatable {
 actor ClaudeSessionReader {
     private struct FileState {
         var inode: UInt64
+        let fileID: Int64
         var reader = JSONLReader()
         var records: [String: ClaudeUsageRecord] = [:]
     }
 
     private let configDirectory: URL
     private let homeDirectory: URL
-    private var cachedRecords: [ClaudeUsageRecord]?
+    private var nextFileID: Int64 = 0
+    private var archive: ClaudeArchive?
+    private var archiveUnavailable = false
+    private var cutoff = Date.distantPast
+    private var cachedRecords: (recent: [ClaudeUsageRecord], history: SessionHistory)?
     private var files: [String: FileState] = [:]
 
     private static let assistantMarker = Data("\"assistant\"".utf8)
@@ -62,7 +69,36 @@ actor ClaudeSessionReader {
         self.configDirectory = configDirectory ?? ClaudePaths.configDirectory(environment: environment, home: home)
     }
 
-    func read() -> ClaudeLocalData {
+    func read(now: Date = Date()) -> ClaudeLocalData {
+        let boundary = SessionHistory.cutoff(at: now)
+        if boundary != cutoff {
+            if boundary < cutoff {
+                files.removeAll()
+                archive = nil
+            }
+            cutoff = boundary
+            cachedRecords = nil
+            for path in files.keys {
+                guard var state = files[path] else { continue }
+                for (id, record) in state.records where record.timestamp < boundary {
+                    if archiveIfNeeded(record, file: state.fileID) { state.records[id] = nil }
+                }
+                if state.records.isEmpty { state.records = [:] }
+                files[path] = state
+            }
+        }
+        let result = readFiles()
+        guard archive?.failed == true else { return result }
+        // Never publish partial totals if the temporary index failed.
+        files.removeAll()
+        archive = nil
+        archiveUnavailable = true
+        cachedRecords = nil
+        cutoff = .distantPast
+        return readFiles()
+    }
+
+    private func readFiles() -> ClaudeLocalData {
         let fileManager = FileManager.default
         let projects = configDirectory.appendingPathComponent("projects", isDirectory: true)
         var fileURLs: [String: URL] = [:]
@@ -100,7 +136,7 @@ actor ClaudeSessionReader {
         if !folderFailed {
             for key in files.keys where fileURLs[key] == nil {
                 cachedRecords = nil
-                files.removeValue(forKey: key)
+                if let removed = files.removeValue(forKey: key) { archive?.remove(file: removed.fileID) }
             }
         }
 
@@ -112,10 +148,14 @@ actor ClaudeSessionReader {
                 continue
             }
 
-            var state = files[path] ?? FileState(inode: inode)
-            if state.inode != inode || size < state.reader.offset {
+            var state: FileState
+            if let existing = files[path], existing.inode == inode, size >= existing.reader.offset {
+                state = existing
+            } else {
+                if let old = files[path] { archive?.remove(file: old.fileID) }
                 cachedRecords = nil
-                state = FileState(inode: inode)
+                nextFileID += 1
+                state = FileState(inode: inode, fileID: nextFileID)
             }
 
             if size > state.reader.offset {
@@ -149,14 +189,15 @@ actor ClaudeSessionReader {
             issue = nil
         }
         return ClaudeLocalData(
-            records: records,
+            records: records.recent,
             statusline: statusline,
             email: readEmail(),
-            issue: issue
+            issue: issue,
+            history: records.history
         )
     }
 
-    private func mergeRecords() -> [ClaudeUsageRecord] {
+    private func mergeRecords() -> (recent: [ClaudeUsageRecord], history: SessionHistory) {
         var merged: [String: ClaudeUsageRecord] = [:]
         for state in files.values {
             for record in state.records.values {
@@ -167,10 +208,20 @@ actor ClaudeSessionReader {
                 }
             }
         }
-        return merged.values.sorted {
+        let history = archive?.resolve(overlapping: &merged) ?? SessionHistory()
+        let recent = merged.values.sorted {
             if $0.timestamp == $1.timestamp { return $0.key < $1.key }
             return $0.timestamp < $1.timestamp
         }
+        return (recent, history)
+    }
+
+    private func archiveIfNeeded(_ record: ClaudeUsageRecord, file: Int64) -> Bool {
+        guard !archiveUnavailable, record.timestamp < cutoff else { return false }
+        if archive == nil { archive = ClaudeArchive() }
+        guard let archive else { archiveUnavailable = true; return false }
+        archive.add(record, file: file)
+        return true
     }
 
     private func processLine(
@@ -226,6 +277,7 @@ actor ClaudeSessionReader {
             output: output,
             sessionID: session
         )
+        if archiveIfNeeded(record, file: state.fileID) { return }
         if let existing = state.records[key] {
             if record.output >= existing.output { state.records[key] = record }
         } else {

@@ -1,8 +1,9 @@
 import Foundation
 
 extension ClaudeUsageMath {
-    static func dailyTotals(_ records: [ClaudeUsageRecord], now: Date) -> [String: Int64] {
+    static func dailyTotals(_ records: [ClaudeUsageRecord], now: Date, history: SessionHistory = SessionHistory()) -> [String: Int64] {
         var daily: [String: Int64] = [:]
+        for (day, total) in history.days { daily[Format.dayKey(day), default: 0] += total }
         for record in records where record.timestamp <= now {
             daily[Format.dayKey(record.timestamp), default: 0] += record.total
         }
@@ -36,11 +37,12 @@ extension ClaudeUsageMath {
     static func localSummary(
         records: [ClaudeUsageRecord],
         daily: [String: Int64],
-        now: Date
+        now: Date,
+        history: SessionHistory = SessionHistory()
     ) -> ClaudeAccountSummary {
-        guard !records.isEmpty else { return ClaudeAccountSummary() }
+        guard !records.isEmpty || !history.days.isEmpty else { return ClaudeAccountSummary() }
         var summary = ClaudeAccountSummary()
-        summary.lifetimeTokens = records.reduce(Int64(0)) { $0 + $1.total }
+        summary.lifetimeTokens = records.reduce(history.lifetime) { $0 + $1.total }
         summary.peakDailyTokens = daily.values.max() ?? 0
 
         let calendar = Calendar.current

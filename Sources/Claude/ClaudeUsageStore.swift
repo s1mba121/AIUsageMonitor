@@ -52,7 +52,7 @@ final class ClaudeUsageStore: ObservableObject {
             self.readIssue = local.issue
             self.statusline.refreshState()
             // Nothing readable: keep the previous snapshot instead of showing zeros.
-            if local.issue == nil || !local.records.isEmpty || local.statusline != nil {
+            if local.issue == nil || local.hasUsage || local.statusline != nil {
                 self.snapshot = self.buildSnapshot(local: local, now: now)
                 UsageAlerts.shared.evaluate(self.alertLimits)
             }
@@ -83,8 +83,8 @@ final class ClaudeUsageStore: ObservableObject {
         let week = ClaudeUsageMath.aggregate(records, from: weekStart, to: now)
         let month = ClaudeUsageMath.aggregate(records, from: monthStart, to: now)
 
-        let dailyMap = ClaudeUsageMath.dailyTotals(records, now: now)
-        let summary = ClaudeUsageMath.localSummary(records: records, daily: dailyMap, now: now)
+        let dailyMap = ClaudeUsageMath.dailyTotals(records, now: now, history: local.history)
+        let summary = ClaudeUsageMath.localSummary(records: records, daily: dailyMap, now: now, history: local.history)
 
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
@@ -95,7 +95,7 @@ final class ClaudeUsageStore: ObservableObject {
             points.append(ClaudeDailyPoint(id: key, date: day, tokens: dailyMap[key] ?? 0))
         }
 
-        let sessions = Set(records.map(\.sessionID).filter { !$0.isEmpty }).count
+        let sessions = local.history.sessionCount(including: records.lazy.map(\.sessionID))
         return ClaudeSnapshot(
             rateLimits: local.statusline?.rateLimits,
             planName: "Claude Code",
@@ -106,7 +106,7 @@ final class ClaudeUsageStore: ObservableObject {
             daily: points,
             summary: summary,
             updatedAt: now,
-            hasLocalData: !records.isEmpty,
+            hasLocalData: local.hasUsage,
             sessionsCount: sessions,
             ratesObservedAt: local.statusline?.capturedAt
         )
