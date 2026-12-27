@@ -46,7 +46,14 @@ final class WidgetPublisher {
         guard changed else { return }
         let delay = 300 - now.timeIntervalSince(lastReload)
         let firstReading = !(old?.hasReadings ?? false) && snapshot.hasReadings
-        if delay <= 0 || firstReading || old?.language != snapshot.language || layoutChanged {
+        // Write each edit immediately, but coalesce reloads while typing a title or using a stepper.
+        if layoutChanged, let old, old.templates != snapshot.templates, old.providers == snapshot.providers {
+            delayedReload?.cancel()
+            delayedReload = Task {
+                do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+                reload()
+            }
+        } else if delay <= 0 || firstReading || old?.language != snapshot.language || layoutChanged {
             reload()
         } else if delayedReload == nil {
             delayedReload = Task {

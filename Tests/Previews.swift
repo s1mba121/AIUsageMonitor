@@ -180,8 +180,8 @@ struct Previews {
         checkUsageAlerts()
         checkClaudeHistory()
         try WidgetTests.checkSnapshot()
-        if !headless { try WidgetTests.render() }
-        if !headless {
+        if !headless && !CommandLine.arguments.contains("--widget-editor") {
+            try WidgetTests.render()
             try checkWindows()
         }
         for language in AppLanguage.allCases {
@@ -314,9 +314,11 @@ struct Previews {
         )
 
         codex.snapshot = sample(date.addingTimeInterval(8000), percent: 84)
-        if language == .english { try checkMenuBarPopover() }
+        let editorOnly = CommandLine.arguments.contains("--widget-editor")
+        if language == .english && !editorOnly { try checkMenuBarPopover() }
         WidgetTests.checkSelection(registry: .shared, language: language, now: date)
         try renderMenuSettings(language)
+        if editorOnly { return }
         codex.snapshot = sample(date.addingTimeInterval(8000))
         let labels = MenuBarPreview(items: ProviderRegistry.shared.menuBarLayout(settings: .shared).items)
         let menu = ImageRenderer(content: labels.padding(8).foregroundStyle(.black).background(.white))

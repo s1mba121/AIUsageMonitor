@@ -44,7 +44,7 @@ schema = widget / "Contents/Resources/Metadata.appintents"
 files = list(schema.glob("extract.actions*"))
 assert files, "Missing App Intents metadata"
 metadata_json = json.loads(files[0].read_bytes())
-common = {"remaining", "layout", "palette", "icons", "labels", "bold", "reset", "warningAt", "destination"}
+common = {"template", "remaining", "layout", "palette", "icons", "labels", "bold", "reset", "warningAt", "destination"}
 multiple = common | {"focus", "rows", "invert", "heading", "chart", "days"}
 for name, expected in {
     "OverviewIntent": multiple | {"service", "source"},
@@ -57,8 +57,8 @@ for name, expected in {
 overview = metadata_json["actions"]["OverviewIntent"]
 row_parameter = next(param for param in overview["parameters"] if param["name"] == "rows")
 assert "array" in row_parameter["valueType"]
-assert "WidgetMetric" in metadata_json["entities"]
-assert {"MetricQuery", "CodexMetricQuery", "ClaudeMetricQuery"} <= set(metadata_json["queries"])
+assert {"WidgetMetric", "WidgetTemplateEntity"} <= set(metadata_json["entities"])
+assert {"WidgetTemplateQuery", "MetricQuery", "CodexMetricQuery", "ClaudeMetricQuery"} <= set(metadata_json["queries"])
 choices = {enum["identifier"]: {case["identifier"] for case in enum["cases"]}
            for enum in metadata_json["enums"]}
 assert choices["WidgetService"] == {"all", "cursor", "codex", "claude"}

@@ -52,6 +52,45 @@ enum WidgetTests {
         options.save(to: defaults)
         precondition(WidgetOptions.load(from: defaults) == options)
 
+        var main = WidgetTemplate(kind: .all)
+        main[.medium] = WidgetDesign(service: .claude, remaining: true, order: ["claude/primary"], layout: .rings)
+        main[.large].days = .week
+        var copy = main.duplicate(named: "Work")
+        copy[.medium].palette = .green
+        copy[.medium].destination = .settings
+        precondition(copy.id != main.id && copy[.large] == main[.large])
+        let link = WidgetTemplateEntity(copy)
+        copy.name = "Renamed"
+        var codex = WidgetTemplate(kind: .codex)
+        codex[.medium].layout = .numbers
+        let saved = [main, copy, codex]
+        precondition(WidgetTemplate.choices(for: .codex, in: saved) == [codex])
+        precondition(WidgetTemplate.choices(for: .all, in: saved) == [main, copy])
+        let standard = OverviewIntent()
+        precondition(WidgetTemplate.resolve(in: saved, kind: .all, size: .medium,
+                                            id: nil, local: standard.design) == main[.medium])
+        precondition(WidgetTemplate.resolve(in: saved, kind: .all, size: .small,
+                                            id: nil, local: standard.design) == WidgetDesign())
+        precondition(WidgetTemplate.resolve(in: saved, kind: .all, size: .medium,
+                                            id: nil, local: custom.design) == custom.design)
+        custom.template = link
+        precondition(WidgetTemplate.resolve(in: saved, kind: .all, size: .medium,
+                                            id: custom.template?.id, local: custom.design) == copy[.medium])
+        precondition(WidgetTemplate.resolve(in: [main], kind: .all, size: .medium,
+                                            id: link.id, local: custom.design) == main[.medium])
+        precondition(WidgetTemplate.resolve(in: saved, kind: .codex, size: .medium,
+                                            id: link.id, local: dedicated.design) == codex[.medium])
+        WidgetOptions(templates: saved).save(to: defaults)
+        precondition(WidgetOptions.load(from: defaults).templates == saved)
+        var shared = data
+        shared.templates = saved
+        precondition(shared.needsReload(comparedTo: data, now: now))
+        try shared.write(to: url)
+        precondition(WidgetSnapshot.read(from: url) == shared)
+        let invalid = Data(#"{"language":"ru","providers":[],"templates":[{"id":"unknown"}]}"#.utf8)
+        let decoded = try JSONDecoder().decode(WidgetSnapshot.self, from: invalid)
+        precondition(decoded.templates.isEmpty && decoded.language == "ru")
+
         var changed = data
         changed.providers[1].gauges[1].limit = .init(45, reset: nil, observed: now.addingTimeInterval(60))!
         precondition(!changed.needsReload(comparedTo: data, now: now))
@@ -144,8 +183,11 @@ enum WidgetTests {
         let data = registry.widgetSnapshot(language: language, options: options)
         precondition(data.readings(at: now).map(\.id) == options.order)
         precondition(data.providers.count == 2 && data.hasReadings)
-        let off = registry.widgetSnapshot(language: language, options: WidgetOptions(sharing: false))
-        precondition(off.providers.isEmpty && off.order.isEmpty)
+        let template = WidgetTemplate(kind: .all)
+        let shared = registry.widgetSnapshot(language: language, options: WidgetOptions(templates: [template]))
+        precondition(shared.templates == [template])
+        let off = registry.widgetSnapshot(language: language, options: WidgetOptions(sharing: false, templates: [template]))
+        precondition(off.providers.isEmpty && off.order.isEmpty && off.templates.isEmpty)
         let initial = registry.widgetSnapshot(language: language, options: WidgetOptions())
         precondition(initial.readings(at: now).count == 5)
         precondition(initial.providers.compactMap(\.activity).map(\.count) == [14, 14])

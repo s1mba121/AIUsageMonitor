@@ -106,6 +106,7 @@ final class ProviderRegistry: ObservableObject {
         var snapshot = WidgetSnapshot(language: language.rawValue)
         guard options.sharing else { return snapshot }
         snapshot.order = options.order
+        snapshot.templates = options.templates
         snapshot.providers = providers.compactMap { provider in
             guard var contribution = provider.widgetContribution() else { return nil }
             contribution.gauges.removeAll { options.hidden.contains(provider.id + "/" + $0.id) }

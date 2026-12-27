@@ -1,16 +1,15 @@
 import Foundation
 
-enum WidgetLayout: String, CaseIterable, Sendable { case automatic, bars, rings, numbers }
-enum WidgetPalette: String, CaseIterable, Sendable { case blue, service, accent, purple, green, orange, mono }
-enum WidgetReset: String, CaseIterable, Sendable { case date, countdown, hidden }
-enum WidgetChart: String, CaseIterable, Sendable { case bars, line, hidden }
-enum WidgetDays: String, CaseIterable, Sendable { case week, fortnight }
-enum WidgetChartSource: String, CaseIterable, Sendable { case automatic, codex, claude }
-enum WidgetDestination: String, CaseIterable, Sendable { case automatic, cursor, codex, claude, settings }
-enum WidgetLabels: String, CaseIterable, Sendable { case automatic, short, full }
+enum WidgetLayout: String, CaseIterable, Codable, Sendable { case automatic, bars, rings, numbers }
+enum WidgetPalette: String, CaseIterable, Codable, Sendable { case blue, service, accent, purple, green, orange, mono }
+enum WidgetReset: String, CaseIterable, Codable, Sendable { case date, countdown, hidden }
+enum WidgetChart: String, CaseIterable, Codable, Sendable { case bars, line, hidden }
+enum WidgetDays: String, CaseIterable, Codable, Sendable { case week, fortnight }
+enum WidgetChartSource: String, CaseIterable, Codable, Sendable { case automatic, codex, claude }
+enum WidgetDestination: String, CaseIterable, Codable, Sendable { case automatic, cursor, codex, claude, settings }
+enum WidgetLabels: String, CaseIterable, Codable, Sendable { case automatic, short, full }
 
-// These values are resolved from one widget's intent, never from app-wide defaults.
-struct WidgetDesign {
+struct WidgetDesign: Codable, Equatable, Sendable {
     var service: WidgetService = .all
     var remaining = false
     var preferred: String?
@@ -68,5 +67,62 @@ struct WidgetDesign {
         case .codex: return WidgetService.codex.url
         case .claude: return WidgetService.claude.url
         }
+    }
+}
+
+enum WidgetSize: String, CaseIterable, Codable, Sendable {
+    case small, medium, large
+
+    var capacity: Int {
+        switch self {
+        case .small: return 3
+        case .medium: return 5
+        case .large: return 6
+        }
+    }
+}
+
+// Stable IDs keep a desktop widget linked across template renames.
+struct WidgetTemplate: Identifiable, Codable, Equatable, Sendable {
+    let id: String
+    let kind: WidgetService
+    var name: String
+    private var sizes: [String: WidgetDesign] = [:]
+
+    init(kind: WidgetService) {
+        id = kind.rawValue
+        self.kind = kind
+        name = ""
+    }
+
+    var isDefault: Bool { id == kind.rawValue }
+
+    func duplicate(named name: String) -> Self {
+        Self(copying: self, name: name)
+    }
+
+    private init(copying template: Self, name: String) {
+        id = UUID().uuidString
+        kind = template.kind
+        self.name = name
+        sizes = template.sizes
+    }
+
+    subscript(size: WidgetSize) -> WidgetDesign {
+        get { sizes[size.rawValue] ?? WidgetDesign(service: kind) }
+        set { sizes[size.rawValue] = newValue }
+    }
+
+    static func choices(for kind: WidgetService, in saved: [Self]) -> [Self] {
+        let main = saved.first { $0.kind == kind && $0.isDefault } ?? Self(kind: kind)
+        return [main] + saved.filter { $0.kind == kind && !$0.isDefault }
+    }
+
+    static func resolve(in saved: [Self], kind: WidgetService, size: WidgetSize,
+                        id: String?, local: WidgetDesign) -> WidgetDesign {
+        // Old widgets with manual overrides keep them until explicitly linked.
+        if id == nil && local != WidgetDesign(service: kind) { return local }
+        let choices = choices(for: kind, in: saved)
+        return (choices.first { $0.id == id } ?? choices[0])[size]
     }
 }

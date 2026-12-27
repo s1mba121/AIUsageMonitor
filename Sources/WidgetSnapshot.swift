@@ -1,6 +1,6 @@
 import Foundation
 
-enum WidgetService: String, CaseIterable, Sendable {
+enum WidgetService: String, Codable, CaseIterable, Sendable {
     case all, cursor, codex, claude
 
     static let settingsURL = URL(string: "aiusage://settings/widgets")!
@@ -75,6 +75,7 @@ struct WidgetSnapshot: Codable, Equatable {
     var language: String
     var providers: [Provider]
     var order: [String] = []
+    var templates: [WidgetTemplate] = []
 
     struct Reading: Identifiable {
         let provider: Provider
@@ -116,7 +117,7 @@ struct WidgetSnapshot: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, language, providers, order
+        case version, language, providers, order, templates
         case cursor, fiveHours, week
     }
 
@@ -124,6 +125,7 @@ struct WidgetSnapshot: Codable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         language = try container.decode(String.self, forKey: .language)
         order = try container.decodeIfPresent([String].self, forKey: .order) ?? []
+        templates = (try? container.decode([WidgetTemplate].self, forKey: .templates)) ?? []
         if let stored = try container.decodeIfPresent([Provider].self, forKey: .providers) {
             version = try container.decodeIfPresent(Int.self, forKey: .version) ?? Self.currentVersion
             providers = stored
@@ -138,6 +140,7 @@ struct WidgetSnapshot: Codable, Equatable {
         try container.encode(Self.currentVersion, forKey: .version)
         try container.encode(language, forKey: .language)
         try container.encode(providers, forKey: .providers)
+        if !templates.isEmpty { try container.encode(templates, forKey: .templates) }
         if !order.isEmpty { try container.encode(order, forKey: .order) }
     }
 
@@ -203,7 +206,7 @@ struct WidgetSnapshot: Codable, Equatable {
     }
 
     func needsReload(comparedTo old: Self, now: Date) -> Bool {
-        guard order == old.order, language == old.language, providers.count == old.providers.count else { return true }
+        guard templates == old.templates, order == old.order, language == old.language, providers.count == old.providers.count else { return true }
         for (new, prior) in zip(providers, old.providers) {
             guard new.id == prior.id, new.title == prior.title, new.icon == prior.icon,
                   new.symbol == prior.symbol, new.activity == prior.activity, new.gauges.count == prior.gauges.count else { return true }

@@ -47,16 +47,21 @@ struct WidgetOptions: Equatable {
     var order: [String] = []
     var hidden: Set<String> = ["claude/spend"]
     var sharing = true
+    var templates: [WidgetTemplate] = []
 
     static func load(from defaults: UserDefaults) -> Self {
         var value = Self()
         value.order = defaults.stringArray(forKey: "widgetOrder") ?? []
         if let hidden = defaults.stringArray(forKey: "widgetHidden") { value.hidden = Set(hidden) }
+        if let data = defaults.data(forKey: "widgetTemplates") {
+            value.templates = (try? JSONDecoder().decode([WidgetTemplate].self, from: data)) ?? []
+        }
         value.sharing = !defaults.bool(forKey: "widgetSharingDisabled")
         return value
     }
 
     func save(to defaults: UserDefaults) {
+        if let data = try? JSONEncoder().encode(templates) { defaults.set(data, forKey: "widgetTemplates") }
         defaults.set(order, forKey: "widgetOrder")
         defaults.set(hidden.sorted(), forKey: "widgetHidden")
         defaults.set(!sharing, forKey: "widgetSharingDisabled")

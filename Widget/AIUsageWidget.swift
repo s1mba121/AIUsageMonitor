@@ -8,15 +8,17 @@ struct UsageEntry: TimelineEntry {
     let design: WidgetDesign
 }
 
-struct UsageTimeline<Intent: WidgetConfigurationIntent>: AppIntentTimelineProvider {
-    let options: (Intent) -> WidgetDesign
+struct UsageTimeline<Intent: UsageConfiguration>: AppIntentTimelineProvider {
 
     func placeholder(in context: Context) -> UsageEntry {
-        entry(Intent(), snapshot: .example(language: .systemDefault, now: Date()), date: Date())
+        entry(Intent(), family: context.family, snapshot: .example(language: .systemDefault, now: Date()), date: Date())
     }
 
-    private func entry(_ configuration: Intent, snapshot: WidgetSnapshot, date: Date) -> UsageEntry {
-        UsageEntry(date: date, snapshot: snapshot, design: options(configuration))
+    private func entry(_ configuration: Intent, family: WidgetFamily, snapshot: WidgetSnapshot, date: Date) -> UsageEntry {
+        let size: WidgetSize = family == .systemSmall ? .small : (family == .systemLarge ? .large : .medium)
+        let design = WidgetTemplate.resolve(in: snapshot.templates, kind: Intent.kind, size: size,
+                                            id: configuration.template?.id, local: configuration.design)
+        return UsageEntry(date: date, snapshot: snapshot, design: design)
     }
 
     private func read() -> WidgetSnapshot {
@@ -26,13 +28,13 @@ struct UsageTimeline<Intent: WidgetConfigurationIntent>: AppIntentTimelineProvid
     func snapshot(for configuration: Intent, in context: Context) async -> UsageEntry {
         let now = Date()
         let snapshot: WidgetSnapshot = context.isPreview ? .example(language: .systemDefault, now: now) : read()
-        return entry(configuration, snapshot: snapshot, date: now)
+        return entry(configuration, family: context.family, snapshot: snapshot, date: now)
     }
 
     func timeline(for configuration: Intent, in context: Context) async -> Timeline<UsageEntry> {
         let now = Date()
         let snapshot = read()
-        let entries = ([now] + snapshot.boundaries(after: now)).map { entry(configuration, snapshot: snapshot, date: $0) }
+        let entries = ([now] + snapshot.boundaries(after: now)).map { entry(configuration, family: context.family, snapshot: snapshot, date: $0) }
         return Timeline(entries: entries, policy: .after(now.addingTimeInterval(900)))
     }
 }
@@ -51,7 +53,7 @@ struct WidgetContent: View {
 struct OverviewWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: WidgetSnapshot.kind, intent: OverviewIntent.self,
-                               provider: UsageTimeline<OverviewIntent> { $0.design }) {
+                               provider: UsageTimeline<OverviewIntent>()) {
             WidgetContent(entry: $0)
         }
         .configurationDisplayName("AI Usage")
@@ -63,7 +65,7 @@ struct OverviewWidget: Widget {
 struct CursorWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "AIUsageCursor", intent: CursorIntent.self,
-                               provider: UsageTimeline<CursorIntent> { $0.design }) {
+                               provider: UsageTimeline<CursorIntent>()) {
             WidgetContent(entry: $0)
         }
         .configurationDisplayName("Cursor")
@@ -75,7 +77,7 @@ struct CursorWidget: Widget {
 struct CodexWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "AIUsageCodex", intent: ServiceIntent.self,
-                               provider: UsageTimeline<ServiceIntent> { $0.design }) {
+                               provider: UsageTimeline<ServiceIntent>()) {
             WidgetContent(entry: $0)
         }
         .configurationDisplayName("Codex")
@@ -87,7 +89,7 @@ struct CodexWidget: Widget {
 struct ClaudeWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "AIUsageClaude", intent: ClaudeIntent.self,
-                               provider: UsageTimeline<ClaudeIntent> { $0.design }) {
+                               provider: UsageTimeline<ClaudeIntent>()) {
             WidgetContent(entry: $0)
         }
         .configurationDisplayName("Claude")

@@ -108,7 +108,47 @@ extension WidgetDestination: AppEnum {
     ]
 }
 
-struct OverviewIntent: WidgetConfigurationIntent {
+struct WidgetTemplateEntity: AppEntity {
+    let id: String
+    let displayRepresentation: DisplayRepresentation
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "widgets.template"
+    static var defaultQuery = WidgetTemplateQuery()
+
+    init(_ template: WidgetTemplate) {
+        id = template.id
+        displayRepresentation = template.isDefault
+            ? DisplayRepresentation(title: "widgets.main")
+            : DisplayRepresentation(title: "\(template.name)")
+    }
+}
+
+struct WidgetTemplateQuery: EntityQuery {
+    var kind: WidgetService = .all
+
+    private var choices: [WidgetTemplateEntity] {
+        let saved = WidgetSnapshot.read(from: WidgetSnapshot.location)?.templates ?? []
+        return WidgetTemplate.choices(for: kind, in: saved).map(WidgetTemplateEntity.init)
+    }
+
+    func entities(for identifiers: [String]) async throws -> [WidgetTemplateEntity] {
+        // The default query can also restore links made by a dedicated widget.
+        let saved = WidgetSnapshot.read(from: WidgetSnapshot.location)?.templates ?? []
+        let available = WidgetService.allCases.flatMap { WidgetTemplate.choices(for: $0, in: saved) }
+        return identifiers.compactMap { id in available.first { $0.id == id }.map(WidgetTemplateEntity.init) }
+    }
+
+    func suggestedEntities() async throws -> [WidgetTemplateEntity] { choices }
+}
+
+protocol UsageConfiguration: WidgetConfigurationIntent {
+    static var kind: WidgetService { get }
+    var template: WidgetTemplateEntity? { get }
+    var design: WidgetDesign { get }
+}
+
+struct OverviewIntent: UsageConfiguration {
+    static let kind = WidgetService.all
+    @Parameter(title: "widgets.template", description: "widgets.templateHelp", query: WidgetTemplateQuery(kind: .all)) var template: WidgetTemplateEntity?
     static var title: LocalizedStringResource = "widget.configure"
     @Parameter(title: "widget.service", default: .all) var service: WidgetService
     @Parameter(title: "widget.focus", default: .automatic) var focus: WidgetFocus
@@ -131,41 +171,47 @@ struct OverviewIntent: WidgetConfigurationIntent {
     @Parameter(title: "widget.source", default: .automatic) var source: WidgetChartSource
 
     static var parameterSummary: some ParameterSummary {
-        When(widgetFamily: .equalTo, .systemLarge) {
-            Summary {
-                \.$service
-                \.$focus
-                \.$rows
-                \.$remaining
-                \.$invert
-                \.$layout
-                \.$palette
-                \.$icons
-                \.$labels
-                \.$bold
-                \.$reset
-                \.$warningAt
-                \.$heading
-                \.$chart
-                \.$days
-                \.$source
-                \.$destination
-            }
+        When(\.$template, .hasAnyValue) {
+            Summary { \.$template }
         } otherwise: {
-            Summary {
-                \.$service
-                \.$focus
-                \.$rows
-                \.$remaining
-                \.$invert
-                \.$layout
-                \.$palette
-                \.$icons
-                \.$labels
-                \.$bold
-                \.$reset
-                \.$warningAt
-                \.$destination
+            When(widgetFamily: .equalTo, .systemLarge) {
+                Summary {
+                    \.$template
+                    \.$service
+                    \.$focus
+                    \.$rows
+                    \.$remaining
+                    \.$invert
+                    \.$layout
+                    \.$palette
+                    \.$icons
+                    \.$labels
+                    \.$bold
+                    \.$reset
+                    \.$warningAt
+                    \.$heading
+                    \.$chart
+                    \.$days
+                    \.$source
+                    \.$destination
+                }
+            } otherwise: {
+                Summary {
+                    \.$template
+                    \.$service
+                    \.$focus
+                    \.$rows
+                    \.$remaining
+                    \.$invert
+                    \.$layout
+                    \.$palette
+                    \.$icons
+                    \.$labels
+                    \.$bold
+                    \.$reset
+                    \.$warningAt
+                    \.$destination
+                }
             }
         }
     }
@@ -181,7 +227,9 @@ struct OverviewIntent: WidgetConfigurationIntent {
     }
 }
 
-struct ServiceIntent: WidgetConfigurationIntent {
+struct ServiceIntent: UsageConfiguration {
+    static let kind = WidgetService.codex
+    @Parameter(title: "widgets.template", description: "widgets.templateHelp", query: WidgetTemplateQuery(kind: .codex)) var template: WidgetTemplateEntity?
     static var title: LocalizedStringResource = "widget.configure"
     @Parameter(title: "widget.focus", default: .automatic) var focus: WidgetFocus
     @Parameter(title: "widget.rows", description: "widget.rowsHelp", size: .init(min: 0, max: 2), query: CodexMetricQuery()) var rows: [WidgetMetric]?
@@ -200,38 +248,44 @@ struct ServiceIntent: WidgetConfigurationIntent {
     @Parameter(title: "widget.days", default: .fortnight) var days: WidgetDays
 
     static var parameterSummary: some ParameterSummary {
-        When(widgetFamily: .equalTo, .systemLarge) {
-            Summary {
-                \.$focus
-                \.$rows
-                \.$remaining
-                \.$invert
-                \.$layout
-                \.$palette
-                \.$icons
-                \.$labels
-                \.$bold
-                \.$reset
-                \.$warningAt
-                \.$heading
-                \.$chart
-                \.$days
-                \.$destination
-            }
+        When(\.$template, .hasAnyValue) {
+            Summary { \.$template }
         } otherwise: {
-            Summary {
-                \.$focus
-                \.$rows
-                \.$remaining
-                \.$invert
-                \.$layout
-                \.$palette
-                \.$icons
-                \.$labels
-                \.$bold
-                \.$reset
-                \.$warningAt
-                \.$destination
+            When(widgetFamily: .equalTo, .systemLarge) {
+                Summary {
+                    \.$template
+                    \.$focus
+                    \.$rows
+                    \.$remaining
+                    \.$invert
+                    \.$layout
+                    \.$palette
+                    \.$icons
+                    \.$labels
+                    \.$bold
+                    \.$reset
+                    \.$warningAt
+                    \.$heading
+                    \.$chart
+                    \.$days
+                    \.$destination
+                }
+            } otherwise: {
+                Summary {
+                    \.$template
+                    \.$focus
+                    \.$rows
+                    \.$remaining
+                    \.$invert
+                    \.$layout
+                    \.$palette
+                    \.$icons
+                    \.$labels
+                    \.$bold
+                    \.$reset
+                    \.$warningAt
+                    \.$destination
+                }
             }
         }
     }
@@ -247,7 +301,9 @@ struct ServiceIntent: WidgetConfigurationIntent {
     }
 }
 
-struct ClaudeIntent: WidgetConfigurationIntent {
+struct ClaudeIntent: UsageConfiguration {
+    static let kind = WidgetService.claude
+    @Parameter(title: "widgets.template", description: "widgets.templateHelp", query: WidgetTemplateQuery(kind: .claude)) var template: WidgetTemplateEntity?
     static var title: LocalizedStringResource = "widget.configure"
     @Parameter(title: "widget.focus", default: .automatic) var focus: WidgetFocus
     @Parameter(title: "widget.rows", description: "widget.rowsHelp", size: .init(min: 0, max: 3), query: ClaudeMetricQuery()) var rows: [WidgetMetric]?
@@ -266,38 +322,44 @@ struct ClaudeIntent: WidgetConfigurationIntent {
     @Parameter(title: "widget.days", default: .fortnight) var days: WidgetDays
 
     static var parameterSummary: some ParameterSummary {
-        When(widgetFamily: .equalTo, .systemLarge) {
-            Summary {
-                \.$focus
-                \.$rows
-                \.$remaining
-                \.$invert
-                \.$layout
-                \.$palette
-                \.$icons
-                \.$labels
-                \.$bold
-                \.$reset
-                \.$warningAt
-                \.$heading
-                \.$chart
-                \.$days
-                \.$destination
-            }
+        When(\.$template, .hasAnyValue) {
+            Summary { \.$template }
         } otherwise: {
-            Summary {
-                \.$focus
-                \.$rows
-                \.$remaining
-                \.$invert
-                \.$layout
-                \.$palette
-                \.$icons
-                \.$labels
-                \.$bold
-                \.$reset
-                \.$warningAt
-                \.$destination
+            When(widgetFamily: .equalTo, .systemLarge) {
+                Summary {
+                    \.$template
+                    \.$focus
+                    \.$rows
+                    \.$remaining
+                    \.$invert
+                    \.$layout
+                    \.$palette
+                    \.$icons
+                    \.$labels
+                    \.$bold
+                    \.$reset
+                    \.$warningAt
+                    \.$heading
+                    \.$chart
+                    \.$days
+                    \.$destination
+                }
+            } otherwise: {
+                Summary {
+                    \.$template
+                    \.$focus
+                    \.$rows
+                    \.$remaining
+                    \.$invert
+                    \.$layout
+                    \.$palette
+                    \.$icons
+                    \.$labels
+                    \.$bold
+                    \.$reset
+                    \.$warningAt
+                    \.$destination
+                }
             }
         }
     }
@@ -313,7 +375,9 @@ struct ClaudeIntent: WidgetConfigurationIntent {
     }
 }
 
-struct CursorIntent: WidgetConfigurationIntent {
+struct CursorIntent: UsageConfiguration {
+    static let kind = WidgetService.cursor
+    @Parameter(title: "widgets.template", description: "widgets.templateHelp", query: WidgetTemplateQuery(kind: .cursor)) var template: WidgetTemplateEntity?
     static var title: LocalizedStringResource = "widget.configure"
     @Parameter(title: "widget.remaining", default: false) var remaining: Bool
     @Parameter(title: "widget.layout", default: .automatic) var layout: WidgetLayout
@@ -324,6 +388,25 @@ struct CursorIntent: WidgetConfigurationIntent {
     @Parameter(title: "widget.reset", default: .date) var reset: WidgetReset
     @Parameter(title: "widget.warning", default: 80, inclusiveRange: (0, 100)) var warningAt: Int
     @Parameter(title: "widget.tap", default: .automatic) var destination: WidgetDestination
+
+    static var parameterSummary: some ParameterSummary {
+        When(\.$template, .hasAnyValue) {
+            Summary { \.$template }
+        } otherwise: {
+            Summary {
+                \.$template
+                \.$remaining
+                \.$layout
+                \.$palette
+                \.$icons
+                \.$labels
+                \.$bold
+                \.$reset
+                \.$warningAt
+                \.$destination
+            }
+        }
+    }
 
     var design: WidgetDesign {
         WidgetDesign(service: .cursor, remaining: remaining,
