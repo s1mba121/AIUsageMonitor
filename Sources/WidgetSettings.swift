@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 struct WidgetField: Identifiable {
     let descriptor: ProviderDescriptor
@@ -31,8 +32,11 @@ struct WidgetField: Identifiable {
 
 struct WidgetSettings: View {
     @ObservedObject var settings: AppSettings
-    let registry: ProviderRegistry
+    @ObservedObject var registry: ProviderRegistry
     @State private var target: String?
+    @State private var family: WidgetFamily = .systemMedium
+    @State private var service: WidgetService = .all
+    @State private var remaining = false
 
     var body: some View {
         let fields = WidgetField.fields(in: registry, order: settings.widgets.order)
@@ -41,10 +45,32 @@ struct WidgetSettings: View {
         let snapshot = registry.widgetSnapshot(language: settings.language, options: settings.widgets)
         VStack(spacing: 0) {
             if settings.widgets.sharing {
-                HStack(spacing: 12) {
-                    preview(snapshot, compact: true)
-                    preview(snapshot, compact: false)
+                HStack(alignment: .center, spacing: 18) {
+                    preview(snapshot)
+                        .frame(width: 324)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(localized("widgets.preview")).font(.headline)
+                        Picker(localized("widgets.preview"), selection: $family) {
+                            Text(localized("widgets.small")).tag(WidgetFamily.systemSmall)
+                            Text(localized("widgets.medium")).tag(WidgetFamily.systemMedium)
+                            Text(localized("widgets.large")).tag(WidgetFamily.systemLarge)
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        Picker(localized("widget.service"), selection: $service) {
+                            ForEach(WidgetService.allCases, id: \.self) { value in
+                                Text(value == .all ? localized("widget.all") : value.title).tag(value)
+                            }
+                        }
+                        .labelsHidden()
+                        Toggle(localized("widget.remaining"), isOn: $remaining)
+                        Text(localized("widgets.customize"))
+                            .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .padding(.horizontal, 20)
                 .padding(.top, 14)
             } else {
                 Toggle(localized("privacy.sharing"), isOn: $settings.widgets.sharing)
@@ -100,10 +126,11 @@ struct WidgetSettings: View {
         }
     }
 
-    private func preview(_ snapshot: WidgetSnapshot, compact: Bool) -> some View {
-        UsageWidgetView(snapshot: snapshot, date: Date(), compact: compact)
+    private func preview(_ snapshot: WidgetSnapshot) -> some View {
+        UsageWidgetView(snapshot: snapshot, date: Date(), family: family, service: service, remaining: remaining)
+            .allowsHitTesting(false)
             .padding(14)
-            .frame(width: compact ? 156 : 332, height: 156)
+            .frame(width: family == .systemSmall ? 156 : 324, height: family == .systemLarge ? 342 : 156)
             .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(.quaternary))
     }

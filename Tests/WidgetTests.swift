@@ -1,23 +1,19 @@
 import AppKit
 import SwiftUI
+import WidgetKit
 
 enum WidgetTests {
-    static func sample(language: String, now: Date, empty: Bool) -> WidgetSnapshot {
-        guard !empty else { return WidgetSnapshot(language: language) }
-        let cursor = WidgetSnapshot.Limit(42, reset: now.addingTimeInterval(90000), observed: now)!
-        let primary = WidgetSnapshot.Limit(83, reset: now.addingTimeInterval(3600), observed: now)!
-        let week = WidgetSnapshot.Limit(36, reset: now.addingTimeInterval(340000), observed: now)!
-        return WidgetSnapshot(language: language, providers: [
-            .init(id: "cursor", title: "Cursor", icon: "cursor", symbol: "cursorarrow.rays",
-                  gauges: [.init(id: "quota", title: "Quota", limit: cursor)]),
-            .init(id: "codex", title: "Codex", icon: "codex",
-                  symbol: "chevron.left.forwardslash.chevron.right",
-                  gauges: [.init(id: "primary", title: "5 hours", limit: primary),
-                           .init(id: "secondary", title: "Week", limit: week)])
-        ])
-    }
-
     static func checkSnapshot() throws {
+        let custom = OverviewIntent()
+        let other = OverviewIntent()
+        custom.service = .claude
+        custom.focus = .secondary
+        custom.remaining = true
+        precondition(custom.service == .claude && custom.focus == .secondary && custom.remaining)
+        precondition(other.service == .all && other.focus == .automatic && !other.remaining)
+        let dedicated = ServiceIntent()
+        precondition(dedicated.focus == .automatic && !dedicated.remaining && !CursorIntent().remaining)
+
         let now = Date()
         let reset = now.addingTimeInterval(600)
         let limit = WidgetSnapshot.Limit(99.9, reset: reset, observed: now)!
@@ -130,12 +126,19 @@ enum WidgetTests {
     @MainActor static func render() throws {
         let now = Date()
         for language in AppLanguage.allCases {
-            for compact in [true, false] {
+            for (family, size) in [(WidgetFamily.systemSmall, "small"), (.systemMedium, "medium"), (.systemLarge, "large")] {
                 for (theme, name) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-                    for empty in [true, false] {
-                        let data = sample(language: language.rawValue, now: now, empty: empty)
-                        let view = UsageWidgetView(snapshot: data, date: now, compact: compact)
-                            .padding(16).frame(width: compact ? 158 : 338, height: 158)
+                    let cases: [(WidgetService, Bool, String)] = [
+                        (.all, false, ""), (.all, true, "-remaining"), (.all, false, "-empty"),
+                        (.claude, true, "-claude"), (.cursor, false, "-cursor"), (.codex, false, "-codex")
+                    ]
+                    for (service, remaining, suffix) in cases {
+                        let data = suffix == "-empty" ? WidgetSnapshot(language: language.rawValue)
+                                                     : .example(language: language, now: now)
+                        let view = UsageWidgetView(snapshot: data, date: now, family: family,
+                                                   service: service, remaining: remaining)
+                            .padding(16).frame(width: family == .systemSmall ? 158 : 338,
+                                               height: family == .systemLarge ? 354 : 158)
                             .background(Color(nsColor: .windowBackgroundColor))
                             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                         let host = NSHostingView(rootView: view)
@@ -147,7 +150,7 @@ enum WidgetTests {
                         host.layoutSubtreeIfNeeded()
                         let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
                         host.cacheDisplay(in: host.bounds, to: bitmap)
-                        let file = "build/\(language.rawValue)-widget-\(compact ? "small" : "medium")-\(theme)\(empty ? "-empty" : "")-refactor.png"
+                        let file = "build/\(language.rawValue)-widget-\(size)-\(theme)\(suffix)-refactor.png"
                         try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: file))
                     }
                 }

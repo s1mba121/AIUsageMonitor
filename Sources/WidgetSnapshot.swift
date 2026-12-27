@@ -1,7 +1,16 @@
 import Foundation
 
-enum WidgetService: String, CaseIterable {
+enum WidgetService: String, CaseIterable, Sendable {
     case all, cursor, codex, claude
+
+    var title: String {
+        switch self {
+        case .all: return "AI Usage"
+        case .cursor: return "Cursor"
+        case .codex: return "Codex"
+        case .claude: return "Claude"
+        }
+    }
 
     var url: URL {
         URL(string: self == .all ? "aiusage://usage" : "aiusage://usage/\(rawValue)")!

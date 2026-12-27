@@ -1,5 +1,6 @@
 """Validate the embedded widget and the shared container in both signatures."""
 
+import json
 import plistlib
 import re
 import subprocess
@@ -38,7 +39,23 @@ assert extension["NSExtension"]["NSExtensionPointIdentifier"] == "com.apple.widg
 for key in ["CFBundleShortVersionString", "CFBundleVersion", "LSMinimumSystemVersion"]:
     assert host[key] == extension[key], key
 assert any("aiusage" in item["CFBundleURLSchemes"] for item in host["CFBundleURLTypes"])
-for asset in ["cursor.svg", "codex.svg", "en.lproj/Localizable.strings", "ru.lproj/Localizable.strings"]:
+# Command-line builds must include the edit-widget schema, just like Xcode builds.
+schema = widget / "Contents/Resources/Metadata.appintents"
+files = list(schema.glob("extract.actions*"))
+assert files, "Missing App Intents metadata"
+metadata_json = json.loads(files[0].read_bytes())
+for name, expected in {
+    "OverviewIntent": {"service", "focus", "remaining"},
+    "ServiceIntent": {"focus", "remaining"},
+    "CursorIntent": {"remaining"},
+}.items():
+    params = metadata_json["actions"][name]["parameters"]
+    assert {param["name"] for param in params} == expected, name
+choices = {enum["identifier"]: {case["identifier"] for case in enum["cases"]}
+           for enum in metadata_json["enums"]}
+assert choices["WidgetService"] == {"all", "cursor", "codex", "claude"}
+assert choices["WidgetFocus"] == {"automatic", "primary", "secondary"}
+for asset in ["cursor.svg", "codex.svg", "claude.svg", "en.lproj/Localizable.strings", "ru.lproj/Localizable.strings"]:
     assert (widget / "Contents/Resources" / asset).read_bytes() == (app / "Contents/Resources" / asset).read_bytes()
 for name in ["NOTICE.txt", "AI-Usage-LICENSE.txt", "Sparkle-LICENSE.txt", "LobeIcons-LICENSE.txt"]:
     assert (app / "Contents/Resources" / name).stat().st_size > 0, name
