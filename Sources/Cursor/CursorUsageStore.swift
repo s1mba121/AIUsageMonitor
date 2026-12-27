@@ -10,29 +10,13 @@ final class CursorUsageStore: ObservableObject {
     var errorMessage: String? { snapshot == nil ? failure?.localizedDescription : nil }
     var warningMessage: String? { snapshot == nil ? nil : failure?.localizedDescription }
     @Published private(set) var isLoading = false
-    @Published var refreshInterval: TimeInterval = 30 {
-        didSet {
-            if oldValue != refreshInterval, started {
-                restartTimer()
-            }
-        }
-    }
 
     let preferences: CursorPreferences
     private let provider = CursorTokenProvider()
-    private var timerTask: Task<Void, Never>?
     private var isRefreshing = false
-    private var started = false
 
     init(preferences: CursorPreferences) {
         self.preferences = preferences
-    }
-
-    func start() {
-        guard !started else { return }
-        started = true
-        restartTimer()
-        refresh()
     }
 
     func refresh() {
@@ -62,23 +46,6 @@ final class CursorUsageStore: ObservableObject {
                 if snapshot != nil { UsageAlerts.shared.evaluate(alertLimits) }
             } catch {
                 failure = error
-            }
-        }
-    }
-
-    func shutdown() {
-        timerTask?.cancel()
-        timerTask = nil
-    }
-
-    private func restartTimer() {
-        timerTask?.cancel()
-        timerTask = Task { [weak self] in
-            while !Task.isCancelled {
-                guard let interval = self?.refreshInterval else { break }
-                try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
-                guard !Task.isCancelled else { break }
-                self?.refresh()
             }
         }
     }

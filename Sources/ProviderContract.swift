@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import SwiftUI
 import Combine
 
@@ -18,9 +19,7 @@ protocol UsageProvider: ObservableObject where ObjectWillChangePublisher == Obse
     var descriptor: ProviderDescriptor { get }
     var account: (plan: String, email: String)? { get }
     var connectionControls: AnyView? { get }
-    var refreshInterval: TimeInterval { get set }
 
-    func start()
     func refresh()
     func shutdown()
 
@@ -45,6 +44,7 @@ protocol UsageProvider: ObservableObject where ObjectWillChangePublisher == Obse
 }
 
 extension UsageProvider {
+    func shutdown() {}
     var id: String { descriptor.id }
     var hasUsageData: Bool { hasContent }
     var statusNote: String? { nil }
@@ -60,12 +60,24 @@ func menuBarPercent(_ used: Double?, remaining: Bool) -> Double? {
 final class ProviderRegistry: ObservableObject {
     let providers: [any UsageProvider]
     private var cancellables = Set<AnyCancellable>()
+    private var schedule = Set<AnyCancellable>()
+    private var timer: AnyCancellable?
+    private var interval: TimeInterval = 30
+    private var started = false
+    private var active: Set<String>
+    private var pendingWake = Set<String>()
 
     init(providers: [any UsageProvider]) {
         self.providers = providers
+        active = Set(providers.map(\.id))
         for provider in providers {
             provider.objectWillChange
-                .sink { [weak self] _ in self?.objectWillChange.send() }
+                .sink { [weak self, weak provider] _ in
+                    self?.objectWillChange.send()
+                    // @Published notifies before isLoading changes. Check completion on the next turn.
+                    guard let self, let provider, self.pendingWake.contains(provider.id) else { return }
+                    Task { @MainActor [weak self] in self?.finishWake(for: provider) }
+                }
                 .store(in: &cancellables)
         }
     }
@@ -83,23 +95,74 @@ final class ProviderRegistry: ObservableObject {
     }
 
     func start() {
-        for provider in providers { provider.start() }
+        guard !started else { return }
+        started = true
+        refreshAll()
+        restartTimer()
     }
 
     func refreshAll() {
-        for provider in providers { provider.refresh() }
+        for provider in providers where active.contains(provider.id) { provider.refresh() }
     }
 
     func shutdown() {
+        started = false
+        timer = nil
+        schedule.removeAll()
+        pendingWake.removeAll()
         for provider in providers { provider.shutdown() }
     }
 
-    func configure(settings: AppSettings) {
-        settings.$refreshInterval
-            .sink { [weak self] interval in
-                self?.providers.forEach { $0.refreshInterval = interval }
+    func configure(settings: AppSettings, workspace: NotificationCenter = NSWorkspace.shared.notificationCenter) {
+        schedule.removeAll()
+        settings.$refreshInterval.removeDuplicates()
+            .sink { [weak self] value in
+                self?.interval = value
+                self?.restartTimer()
             }
-            .store(in: &cancellables)
+            .store(in: &schedule)
+        settings.$hiddenProviderIDs.combineLatest(settings.$menuBar.map(\.order))
+            .sink { [weak self] hidden, order in self?.updateVisibility(hidden, order: order) }
+            .store(in: &schedule)
+        workspace.publisher(for: NSWorkspace.didWakeNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.didWake() }
+            .store(in: &schedule)
+    }
+
+    private func restartTimer() {
+        guard started else { return }
+        timer = Timer.publish(every: interval, on: .main, in: .common)
+            .autoconnect().sink { [weak self] _ in self?.refreshAll() }
+    }
+
+    private func updateVisibility(_ hidden: Set<String>, order: [String]) {
+        let previous = active
+        active = Set(providers.map(\.id)).subtracting(hidden)
+        // Match MenuBarLayout's fallback for old settings with every provider disabled.
+        if active.isEmpty, let first = order.first(where: { provider($0) != nil }) ?? providers.first?.id {
+            active.insert(first)
+        }
+        pendingWake.formIntersection(active)
+        guard started else { return }
+        for item in providers where active.contains(item.id) != previous.contains(item.id) {
+            if active.contains(item.id) { item.refresh() }
+            else { item.shutdown() }
+        }
+    }
+
+    private func didWake() {
+        guard started else { return }
+        restartTimer()
+        for provider in providers where active.contains(provider.id) {
+            if provider.isLoading { pendingWake.insert(provider.id) }
+            else { provider.refresh() }
+        }
+    }
+
+    private func finishWake(for provider: any UsageProvider) {
+        guard !provider.isLoading, pendingWake.remove(provider.id) != nil else { return }
+        provider.refresh()
     }
 
     func widgetSnapshot(language: AppLanguage, options: WidgetOptions) -> WidgetSnapshot {

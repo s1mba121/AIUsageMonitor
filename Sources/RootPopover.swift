@@ -96,6 +96,11 @@ struct RootPopover: View {
             }
             registry.start()
         }
+        .onChange(of: selection.id, initial: true) { _, id in
+            if !settings.showsProvider(id), let provider = registry.provider(id), !provider.isLoading {
+                provider.refresh()
+            }
+        }
     }
 
     @ViewBuilder private var panel: some View {

@@ -93,3 +93,40 @@ func renderMenuSettings(_ language: AppLanguage) throws {
         }
     }
 }
+
+@MainActor
+func checkRefreshSchedule() {
+    let settings = AppSettings.shared
+    let original = settings.hiddenProviderIDs
+    defer { settings.hiddenProviderIDs = original }
+    let cursor = PreviewCursorProvider()
+    let codex = PreviewCodexProvider()
+    let registry = ProviderRegistry(providers: [cursor, codex])
+    let workspace = NotificationCenter()
+    func wake() {
+        workspace.post(name: NSWorkspace.didWakeNotification, object: nil)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    }
+    settings.hiddenProviderIDs = ["cursor"]
+    registry.configure(settings: settings, workspace: workspace)
+    registry.start()
+    registry.start()
+    precondition(cursor.refreshCount == 0 && codex.refreshCount == 1)
+    registry.refreshAll()
+    wake()
+    precondition(cursor.refreshCount == 0 && codex.refreshCount == 3)
+    settings.setShowsProvider("cursor", true)
+    precondition(cursor.refreshCount == 1 && codex.refreshCount == 3)
+    settings.setShowsProvider("codex", false)
+    cursor.isLoading = true
+    wake()
+    precondition(cursor.refreshCount == 1 && codex.refreshCount == 3)
+    cursor.isLoading = false
+    RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    precondition(cursor.refreshCount == 2)
+    codex.refresh()
+    registry.shutdown()
+    wake()
+    precondition(cursor.refreshCount == 2 && codex.refreshCount == 4)
+    print("Passed refresh visibility, resume, wake and shutdown checks")
+}

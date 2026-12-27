@@ -34,6 +34,8 @@ struct MenuBarSettings: View {
                 ForEach(layout.services) { service in
                     serviceRow(service)
                 }
+                Text(localized("menuBar.pausedHint")).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Section {
                 Toggle(localized("menu.showRemaining"), isOn: $settings.showRemaining)

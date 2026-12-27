@@ -7,7 +7,6 @@ final class PreviewCursorProvider: UsageProvider, ObservableObject {
     @Published var snapshot: CursorSnapshot?
     @Published var failureMessage: String?
     @Published var isLoading = false
-    var refreshInterval: TimeInterval = 30
     let preferences = CursorPreferences()
 
     var descriptor: ProviderDescriptor {
@@ -28,9 +27,8 @@ final class PreviewCursorProvider: UsageProvider, ObservableObject {
     var refreshHelp: String { localized("refresh.cursor") }
     var alertLimits: [UsageLimit] { [] }
 
-    func start() {}
-    func refresh() {}
-    func shutdown() {}
+    private(set) var refreshCount = 0
+    func refresh() { refreshCount += 1 }
 
     func makeContent() -> AnyView {
         guard let snapshot else { return AnyView(EmptyView()) }
@@ -56,7 +54,6 @@ final class PreviewCodexProvider: UsageProvider, ObservableObject {
     @Published var snapshot: CodexSnapshot?
     @Published var failureMessage: String?
     @Published var isLoading = false
-    var refreshInterval: TimeInterval = 30
     let preferences = CodexPreferences()
 
     var descriptor: ProviderDescriptor {
@@ -79,9 +76,8 @@ final class PreviewCodexProvider: UsageProvider, ObservableObject {
     var statusNote: String? { snapshot?.limitsAreLive == false ? localized("refresh.local") : nil }
     var alertLimits: [UsageLimit] { [] }
 
-    func start() {}
-    func refresh() {}
-    func shutdown() {}
+    private(set) var refreshCount = 0
+    func refresh() { refreshCount += 1 }
 
     func makeContent() -> AnyView {
         guard let snapshot else { return AnyView(EmptyView()) }
@@ -102,7 +98,6 @@ final class PreviewClaudeProvider: UsageProvider, ObservableObject {
     @Published var snapshot: ClaudeSnapshot?
     @Published var failureMessage: String?
     @Published var isLoading = false
-    var refreshInterval: TimeInterval = 30
     let preferences = ClaudePreferences()
     let statusline: ClaudeStatuslineController
 
@@ -131,9 +126,8 @@ final class PreviewClaudeProvider: UsageProvider, ObservableObject {
     var statusNote: String? { snapshot == nil ? nil : localized("refresh.local") }
     var alertLimits: [UsageLimit] { [] }
 
-    func start() {}
-    func refresh() {}
-    func shutdown() {}
+    private(set) var refreshCount = 0
+    func refresh() { refreshCount += 1 }
 
     func makeContent() -> AnyView {
         guard let snapshot else { return AnyView(EmptyView()) }
@@ -180,6 +174,7 @@ struct Previews {
         checkUsageAlerts()
         checkClaudeHistory()
         try WidgetTests.checkSnapshot()
+        checkRefreshSchedule()
         if !headless && !CommandLine.arguments.contains("--widget-editor") {
             try WidgetTests.render()
             try checkWindows()

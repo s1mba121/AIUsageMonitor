@@ -8,20 +8,11 @@ final class ClaudeUsageStore: ObservableObject {
     @Published private(set) var snapshot: ClaudeSnapshot?
     @Published private(set) var isLoading = false
     @Published private var readIssue: ClaudeReadIssue?
-    @Published var refreshInterval: TimeInterval = 30 {
-        didSet {
-            if oldValue != refreshInterval, started {
-                restartTimer()
-            }
-        }
-    }
 
     let preferences: ClaudePreferences
     let statusline: ClaudeStatuslineController
     private let reader: ClaudeSessionReader
-    private var timerTask: Task<Void, Never>?
     private var isRefreshing = false
-    private var started = false
 
     init(
         preferences: ClaudePreferences,
@@ -48,13 +39,6 @@ final class ClaudeUsageStore: ObservableObject {
     var errorMessage: String? { snapshot == nil ? readIssue?.message : nil }
     var warningMessage: String? { snapshot == nil ? nil : readIssue?.message }
 
-    func start() {
-        guard !started else { return }
-        started = true
-        restartTimer()
-        refresh()
-    }
-
     func refresh() {
         guard !isRefreshing else { return }
         isRefreshing = true
@@ -74,23 +58,6 @@ final class ClaudeUsageStore: ObservableObject {
             }
             self.isLoading = false
             self.isRefreshing = false
-        }
-    }
-
-    func shutdown() {
-        timerTask?.cancel()
-        timerTask = nil
-    }
-
-    private func restartTimer() {
-        timerTask?.cancel()
-        timerTask = Task { [weak self] in
-            while !Task.isCancelled {
-                guard let interval = self?.refreshInterval else { break }
-                try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
-                guard !Task.isCancelled else { break }
-                self?.refresh()
-            }
         }
     }
 

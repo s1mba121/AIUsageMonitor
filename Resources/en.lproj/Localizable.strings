@@ -265,6 +265,7 @@
 "menuBar.icons" = "Icons only";
 "menuBar.critical" = "Highest usage";
 "menuBar.service" = "Service";
+"menuBar.pausedHint" = "Disabled services pause background updates. Open the service tab or click Refresh to update on demand.";
 "menuBar.services" = "Services and limits";
 "menuBar.spend" = "Spend";
 "menuBar.drag" = "Drag to reorder";
