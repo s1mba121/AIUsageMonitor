@@ -4,7 +4,7 @@
 
 ## Build from source
 
-You need **macOS 14 or later** and a recent Swift toolchain with the macOS SDK. The first build downloads [Sparkle](https://sparkle-project.org/) from GitHub and verifies the archive checksum. If the command line tools are missing, run `xcode-select --install` first.
+You need **macOS 14 or later** and a recent Xcode installation with the macOS SDK and App Intents tools. The first build downloads [Sparkle](https://sparkle-project.org/) from GitHub and verifies the archive checksum. Select Xcode under **Xcode → Settings → Locations → Command Line Tools** before building.
 
 ```sh
 git clone https://github.com/s1mba121/AIUsageMonitor.git
@@ -35,16 +35,28 @@ AI Usage checks the user and system Applications folders and apps registered wit
 - **Token counts and quota percentages have different scopes.** The Grok pool may include activity outside Cursor. Codex token totals come from sessions on this Mac, while limits and the activity summary may cover the whole account. Reasoning tokens are already included in output.
 - Hover over a model or a day in the chart for exact counts. Cursor costs are estimates from the provider.
 
-## Desktop widget
+## Desktop widgets
 
 <p align="center">
   <img src="images/en-widget-small.png" width="158" height="158" alt="Small widget">
   <img src="images/en-widget-medium.png" width="338" height="158" alt="Medium widget">
 </p>
 
-Launch the installed app once. On macOS 14 or later, right-click the desktop, choose **Edit Widgets**, search for **AI Usage** and drag the small or medium widget onto the desktop. You can also add it to Notification Center. Click it to open usage details.
+Launch the installed app once. Right-click the desktop, choose **Edit Widgets** and search for **AI Usage**. Add the overview or a dedicated Cursor, Codex or Claude widget. You can also add widgets to Notification Center. Click a reading or activity chart to open that service.
 
-In **Widgets**, select readings and drag them into order or use the arrows. The small widget shows the first three available readings and the medium one shows the first five. Both previews use the same order as all installed widgets. AI Usage skips readings after their reset or one hour after observation. Keep AI Usage running. macOS schedules desktop widget refreshes.
+Right-click a widget and choose **Edit Widget** to set **Show remaining** for just that copy. The overview lets you select all services or one service. You can prioritize the five-hour or weekly limit for Codex and Claude. Warning colors always reflect usage.
+
+In **Settings → Widgets**, enable readings and set their default order for all widgets. Use the preview to try different sizes, services and display modes. The preview controls only change what you see in Settings.
+
+- **Small** shows up to three readings, giving each available service a slot first.
+- **Medium** features the first reading and shows up to four more.
+- **Large** shows every enabled current limit and 14 days of activity for Codex and Claude. Each chart scales to its own peak day. Cursor provides no daily history, so its dedicated widget comes in small and medium sizes.
+
+<p align="center">
+  <img src="images/en-widget-large.png" width="338" height="354" alt="All six limits and two 14-day activity charts">
+</p>
+
+Readings expire at reset or one hour after observation, whichever comes first. Keep AI Usage running. macOS schedules widget refreshes.
 
 ## Settings and shortcuts
 
@@ -58,7 +70,7 @@ The resizable Settings window has seven sections.
 | Services | Account, plan and last refresh. Open Cursor or Codex to sign in, set up Claude Code limits, refresh data and expand diagnostics |
 | Menu Bar | Display mode, limits and icon order |
 | Notifications | Thresholds, forecasts and reminders |
-| Widgets | Reading selection, order and previews of both sizes |
+| Widgets | Reading selection, order and previews of all three sizes |
 | Privacy | Hide email addresses, turn off widget sharing and clear notification history |
 | About | Version, build number, licenses and GitHub link |
 
@@ -111,7 +123,7 @@ AI Usage has no separate backend or analytics service. Preferences are stored in
 
 In **Privacy**, you can clear the record of previous alerts and reset forecasts. Alerts may repeat on the next refresh. This preserves accounts, preferences, session logs and notifications already delivered to Notification Center. Turning off widget sharing clears the local snapshot. Previously rendered readings disappear when macOS refreshes the widget.
 
-- **Widget** reads percentages, reset times, observation times and the selected language from a shared local file. It has no network access and receives no tokens or email addresses.
+- **Widget** reads percentages, reset times, observation times, relative daily activity levels and the selected language from a shared local file. It has no network access and receives no tokens or email addresses.
 - **Cursor** reads the signed-in email and credentials from `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` in read-only mode. It uses Keychain for encrypted credentials and contacts `api2.cursor.sh` for usage and token refresh. AI Usage does not write credentials back to Cursor.
 - **Codex** reads usage records and limit snapshots in `~/.codex/sessions` and `~/.codex/archived_sessions`. It reads the account email from `~/.codex/auth.json`. Live queries go through the local `codex app-server` process over standard input and output.
 
