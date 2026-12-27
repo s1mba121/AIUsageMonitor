@@ -21,11 +21,17 @@ struct ClaudeStatuslineCache {
     let modelName: String?
 
     static func read(from url: URL) -> ClaudeStatuslineCache? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
+        guard let file = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? file.close() }
+        // The bridge replaces the file atomically. Read the timestamp from the same inode.
+        var metadata = stat()
+        guard fstat(file.fileDescriptor, &metadata) == 0,
+              let data = try? file.readToEnd() else { return nil }
         guard let raw = try? JSONSerialization.jsonObject(with: data),
               let object = raw as? [String: Any] else { return nil }
-        let modified = (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate]) as? Date
-        return parse(object, capturedAt: modified ?? Date())
+        let modified = metadata.st_mtimespec
+        let captured = Date(timeIntervalSince1970: Double(modified.tv_sec) + Double(modified.tv_nsec) / 1e9)
+        return parse(object, capturedAt: captured)
     }
 
     static func parse(_ object: [String: Any], capturedAt: Date?) -> ClaudeStatuslineCache {

@@ -121,7 +121,7 @@ final class ProviderRegistry: ObservableObject {
 
 extension ClaudeSnapshot {
     func widgetContribution(for descriptor: ProviderDescriptor, now: Date = Date()) -> WidgetSnapshot.Provider? {
-        guard let rates = rateLimits, let observed = ratesObservedAt else { return nil }
+        guard let rates = currentLimits(at: now), let observed = ratesObservedAt else { return nil }
         var gauges: [WidgetSnapshot.Gauge] = []
         func append(_ id: String, _ title: String, _ used: Double?, _ reset: Date?) {
             if let limit = WidgetSnapshot.Limit(used, reset: reset, observed: observed) {

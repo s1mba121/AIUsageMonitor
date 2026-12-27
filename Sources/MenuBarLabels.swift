@@ -20,7 +20,7 @@ struct MenuBarLimit {
     }
 
     static func claude(_ snapshot: ClaudeSnapshot?, at now: Date) -> [Self] {
-        let limits = snapshot?.rateLimits
+        let limits = snapshot?.currentLimits(at: now)
         return [
             .init(kind: .fiveHour, title: localized("period.hours5"),
                   used: ClaudeUsageMath.effectivePercent(limits?.fiveHour, now: now)),

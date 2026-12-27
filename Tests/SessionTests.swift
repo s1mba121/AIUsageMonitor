@@ -43,6 +43,22 @@ func testSessions(root: URL) async throws {
         precondition(updated.email == email && updated.records.count == 1)
     }
     try await testStatusline(root: root)
+    let cache = root.appendingPathComponent("aiusage-statusline.json")
+    let captured = Date(timeIntervalSince1970: 1_800_000_000)
+    try Data(#"{"rate_limits":{"five_hour":{"used_percentage":37,"resets_at":1800000100},"seven_day":{"used_percentage":64,"resets_at":1800600000},"spend_limit":{"used_percentage":84}}}"#.utf8).write(to: cache)
+    try fm.setAttributes([.modificationDate: captured], ofItemAtPath: cache.path)
+    for _ in 0..<2 {
+        let local = await claude.read()
+        let status = local.statusline!
+        precondition(status.capturedAt == captured)
+        func current(_ age: Double) -> ClaudeRateLimits? {
+            status.rateLimits?.current(observedAt: status.capturedAt, now: captured.addingTimeInterval(age))
+        }
+        precondition(current(0)?.fiveHour?.usedPercent == 37 && current(100)?.fiveHour == nil)
+        precondition(current(3599)?.sevenDay != nil && current(3599)?.spend != nil)
+        precondition(current(3600) == nil && current(-1) == nil)
+        precondition(status.rateLimits?.current(observedAt: nil, now: captured) == nil)
+    }
     let now = Date()
     let window = ClaudeRateWindow(usedPercent: 110, resetsAt: now)
     precondition(ClaudeUsageMath.effectivePercent(window, now: now) == nil)

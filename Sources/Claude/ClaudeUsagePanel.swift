@@ -9,14 +9,14 @@ struct ClaudeUsagePanel: View {
         AccountLine(plan: snapshot.planName, email: snapshot.email)
         TimelineView(.everyMinute) { _ in
             let now = Date()
-            let limits = snapshot.rateLimits
+            let limits = snapshot.currentLimits(at: now)
             VStack(alignment: .leading, spacing: 12) {
                 LimitRow(
                     title: localized("period.hours5"),
                     used: ClaudeUsageMath.effectivePercent(limits?.fiveHour, now: now),
                     reset: limits?.fiveHour?.resetsAt,
                     now: now,
-                    hint: limits == nil ? localized("claude.limitsHint") : nil
+                    hint: limits == nil ? localized(snapshot.rateLimits == nil ? "claude.limitsHint" : "claude.stale") : nil
                 )
                 LimitRow(
                     title: localized("limit.week"),

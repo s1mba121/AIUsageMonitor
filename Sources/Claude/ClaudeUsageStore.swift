@@ -95,7 +95,7 @@ final class ClaudeUsageStore: ObservableObject {
     }
 
     private func buildSnapshot(local: ClaudeLocalData, now: Date) -> ClaudeSnapshot {
-        let limits = local.statusline?.rateLimits
+        let limits = local.statusline?.rateLimits?.current(observedAt: local.statusline?.capturedAt, now: now)
         let records = local.records
 
         let fiveStart: Date = {
@@ -130,7 +130,7 @@ final class ClaudeUsageStore: ObservableObject {
 
         let sessions = Set(records.map(\.sessionID).filter { !$0.isEmpty }).count
         return ClaudeSnapshot(
-            rateLimits: limits,
+            rateLimits: local.statusline?.rateLimits,
             planName: "Claude Code",
             email: local.email,
             fiveHours: five,

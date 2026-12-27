@@ -115,6 +115,7 @@
 "claude.loadError" = "Не удалось получить данные Claude Code";
 "claude.loading" = "Загружаем данные Claude Code…";
 "claude.loadingHint" = "Читаем локальные диалоги Claude Code и кэш лимитов.";
+"claude.stale" = "Лимиты устарели. Продолжите работу в Claude Code, чтобы обновить их.";
 "claude.limitsHint" = "Включите мост строки состояния ниже, чтобы видеть лимиты 5 часов и недели.";
 "claude.noSessions" = "Локальные диалоги Claude Code пока не найдены. Отправьте запрос в Claude Code.";
 "claude.statuslineTitle" = "Лимиты Claude Code";

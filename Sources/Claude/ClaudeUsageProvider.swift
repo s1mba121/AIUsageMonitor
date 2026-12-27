@@ -17,9 +17,9 @@ extension ClaudeUsageStore: UsageProvider {
     }
 
     var account: (plan: String, email: String)? { snapshot.map { ($0.planName, $0.email) } }
-    var hasUsageData: Bool { snapshot?.hasLocalData == true || snapshot?.rateLimits != nil }
+    var hasUsageData: Bool { snapshot?.hasLocalData == true || snapshot?.currentLimits() != nil }
     var hasContent: Bool { snapshot != nil }
-    var updatedAt: Date? { snapshot?.updatedAt }
+    var updatedAt: Date? { snapshot?.ratesObservedAt ?? snapshot?.updatedAt }
     var errorIcon: String { "exclamationmark.triangle" }
     var errorTitle: String { localized("claude.loadError") }
     var loadingTitle: String { localized("claude.loading") }
@@ -28,9 +28,9 @@ extension ClaudeUsageStore: UsageProvider {
     var statusNote: String? { localized("refresh.local") }
 
     var alertLimits: [UsageLimit] {
-        guard let snapshot else { return [] }
+        guard let snapshot, let rates = snapshot.currentLimits() else { return [] }
         var limits: [UsageLimit] = []
-        if let window = snapshot.rateLimits?.fiveHour {
+        if let window = rates.fiveHour {
             limits.append(UsageLimit(
                 source: "claude.primary",
                 account: snapshot.email,
@@ -39,7 +39,7 @@ extension ClaudeUsageStore: UsageProvider {
                 reset: window.resetsAt, observedAt: snapshot.ratesObservedAt
             ))
         }
-        if let window = snapshot.rateLimits?.sevenDay {
+        if let window = rates.sevenDay {
             limits.append(UsageLimit(
                 source: "claude.secondary",
                 account: snapshot.email,
@@ -48,7 +48,7 @@ extension ClaudeUsageStore: UsageProvider {
                 reset: window.resetsAt, observedAt: snapshot.ratesObservedAt, weekly: true
             ))
         }
-        if let spend = snapshot.rateLimits?.spend {
+        if let spend = rates.spend {
             limits.append(UsageLimit(
                 source: "claude.spend",
                 account: snapshot.email,

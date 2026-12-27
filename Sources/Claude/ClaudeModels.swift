@@ -100,6 +100,15 @@ struct ClaudeRateLimits {
     let fiveHour: ClaudeRateWindow?
     let sevenDay: ClaudeRateWindow?
     let spend: ClaudeSpendLimit?
+
+    func current(observedAt: Date?, now: Date) -> Self? {
+        guard let observedAt, (0..<3600).contains(now.timeIntervalSince(observedAt)) else { return nil }
+        let five = fiveHour.flatMap { $0.resetsAt > now ? $0 : nil }
+        let week = sevenDay.flatMap { $0.resetsAt > now ? $0 : nil }
+        let cost = spend.flatMap { ($0.resetsAt ?? .distantFuture) > now ? $0 : nil }
+        guard five != nil || week != nil || cost != nil else { return nil }
+        return Self(fiveHour: five, sevenDay: week, spend: cost)
+    }
 }
 
 struct ClaudeUsageRecord {
@@ -141,6 +150,10 @@ struct ClaudeSnapshot {
     let hasLocalData: Bool
     let sessionsCount: Int
     var ratesObservedAt: Date? = nil
+
+    func currentLimits(at now: Date = Date()) -> ClaudeRateLimits? {
+        rateLimits?.current(observedAt: ratesObservedAt, now: now)
+    }
 
     func period(_ kind: ClaudePeriod) -> ClaudePeriodUsage {
         switch kind {

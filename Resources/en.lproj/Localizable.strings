@@ -115,6 +115,7 @@
 "claude.loadError" = "Couldn’t load Claude Code usage";
 "claude.loading" = "Loading Claude Code usage…";
 "claude.loadingHint" = "Reading local Claude Code transcripts and cached limits.";
+"claude.stale" = "Limits are out of date. Resume using Claude Code to update them.";
 "claude.limitsHint" = "Install the status line bridge below to show 5-hour and weekly limits.";
 "claude.noSessions" = "No Claude Code transcripts found yet. Send a request in Claude Code.";
 "claude.statuslineTitle" = "Claude Code limits";
