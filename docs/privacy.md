@@ -1,7 +1,7 @@
 # Privacy Policy for AI Usage
 
 **Effective date:** December 23, 2026
-**Last updated:** December 26, 2026
+**Last updated:** December 27, 2026
 
 AI Usage ("AI Usage", "the app", "we", "us") is an independent desktop application for macOS and Windows that helps you view usage limits and token consumption for AI coding services. This Privacy Policy explains what information the app accesses, how it is used, and the choices you have.
 
@@ -45,6 +45,7 @@ It does not apply to third-party services such as Cursor, OpenAI or Codex, Anthr
 ### Claude Code
 
 - **Local transcripts.** The app reads Claude Code session files under `~/.claude/projects/**/*.jsonl` (or `$CLAUDE_CONFIG_DIR/projects`) on macOS and Windows, as well as the `~/.claude.json` account email and the optional status line cache. From these files it extracts only usage-related metadata: token counts, model names, timestamps, rate limits, and the account email shown in the app. The text of your conversations is not extracted, stored, or transmitted by AI Usage.
+- **Temporary index on macOS.** To avoid counting duplicate Claude records, AI Usage uses a temporary local SQLite database for older entries. It contains message or request identifiers (or a file path and line number), session identifiers, dates and token counts. It contains no conversation text. SQLite removes the temporary database when it closes.
 - **Optional status line bridge.** To display Claude Code limits, you can enable the status line bridge in the app. When enabled, AI Usage updates the `statusLine` entry in `~/.claude/settings.json`, creates a managed script (`aiusage-statusline.sh` on macOS, `aiusage-statusline.ps1` on Windows), saves any previous command to `aiusage-statusline-previous`, and stores the latest status line JSON (rate limits, reset times, and model display name) in `aiusage-statusline.json` in the same Claude configuration directory. On Windows the bridge runs PowerShell with `-ExecutionPolicy Bypass` for that process only. Claude Code sends that JSON to the script locally. The bridge does not access OAuth credentials or the macOS Keychain. Disabling it restores your previous status line command and removes the managed files. When the bridge is not enabled, the app still reads local transcripts to show token usage.
 - **No direct connection.** AI Usage does not connect to Anthropic servers. Claude Code itself remains governed by Anthropic's privacy policy: <https://www.anthropic.com/legal/privacy>.
 

@@ -23,10 +23,21 @@ To install, quit AI Usage and move the built app to `~/Applications` or `/Applic
 | --- | --- | --- |
 | Cursor | Sign in to the Cursor desktop app. macOS may ask for access to **Cursor Safe Storage** in Keychain. | Weekly Grok pool when available, otherwise the Cursor plan limit. Token counts, requests, estimated cost and model shares for the current cycle or the last 30 days. |
 | Codex | Sign in to Codex Desktop and refresh AI Usage. A separate CLI is optional. Local session history also works offline. | Five-hour and weekly limits, available credits, local token counts by model and 14 days of activity. |
+| Claude Code | Run Claude Code on this Mac. For limits, go to **Settings → Services → Claude → Claude Code limits**, click **Enable**, then resume using Claude Code. | Token counts by model for 5 hours, 7 days and 30 days, plus 14 days of activity. The status line bridge adds five-hour, weekly and optional spending limits. |
 
-Tabs work independently. All services refresh in the background, even when their menu bar icons are hidden.
+### When data refreshes
+
+Enabled services refresh when the Mac wakes. If a request is already in progress, AI Usage refreshes again when it finishes.
+
+Turning a service off in **Settings → Menu Bar** pauses background polling. Open its tab or press **⌘R** to refresh on demand. Turning it back on refreshes it immediately. Displaying a single icon does not pause other enabled services.
+
+For fresh widget readings and new usage alerts, keep the corresponding service enabled.
+
+### Data sources
 
 AI Usage checks the user and system Applications folders and apps registered with macOS. It verifies the Codex Desktop signature before launching the bundled helper. If the helper is missing or fails to start, AI Usage tries the standalone CLI. An executable path set in `CODEX_USAGE_CODEX_BIN` takes priority.
+
+Claude Code limits expire at reset or one hour after the cache was written, whichever comes first. Rereading the file does not extend its lifetime. Local token statistics are available without the bridge.
 
 ## Read the numbers
 
@@ -96,6 +107,7 @@ The resizable Settings window has seven sections.
 | --- | --- |
 | ⌘1 | Show Cursor |
 | ⌘2 | Show Codex |
+| ⌘3 | Show Claude Code |
 | ⌘R | Refresh the selected tab |
 | ⌘, | Open Settings |
 
@@ -144,6 +156,11 @@ In **Privacy**, you can clear the record of previous alerts and reset forecasts.
 - **Widget** reads templates, percentages, reset times, observation times, relative daily activity levels and the selected language from a shared local file. It has no network access and receives no tokens or email addresses.
 - **Cursor** reads the signed-in email and credentials from `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` in read-only mode. It uses Keychain for encrypted credentials and contacts `api2.cursor.sh` for usage and token refresh. AI Usage does not write credentials back to Cursor.
 - **Codex** reads usage records and limit snapshots in `~/.codex/sessions` and `~/.codex/archived_sessions`. It reads the account email from `~/.codex/auth.json`. Live queries go through the local `codex app-server` process over standard input and output.
+- **Claude Code** reads local logs under `~/.claude/projects` and the account email from `~/.claude.json`. If set, `CLAUDE_CONFIG_DIR` specifies the directory for projects and settings. AI Usage does not contact the Anthropic API.
+
+Enabling the bridge updates the `statusLine` entry in `settings.json`, creates `aiusage-statusline.sh` and saves an existing command in `aiusage-statusline-previous`. The bridge writes the latest status line JSON to `aiusage-statusline.json` and passes it to the previous command. Click **Disable** in Claude settings to restore that command and remove the bridge files.
+
+For Codex and Claude, the app keeps detailed counters back to the start of the day containing the 30-day cutoff. Older records contribute to daily totals. A temporary local SQLite index tracks Claude identifiers, dates and token counts to handle duplicate records. The index contains no conversation text.
 
 ## Troubleshooting
 
@@ -151,6 +168,7 @@ In **Privacy**, you can clear the record of previous alerts and reset forecasts.
 | --- | --- |
 | Cursor asks for access or shows an error | Open Cursor, confirm you’re signed in, then click **Retry**. Only grant Keychain access to a build you trust. |
 | Codex shows local data only | Open Codex Desktop, sign in and retry. If necessary, move Codex.app to Applications and restart AI Usage. To select a standalone CLI explicitly, quit AI Usage and run the command below from the repository. |
+| Claude shows tokens without limits | Check that the bridge is enabled. Resume using Claude Code, check the capture time in the panel and press **⌘R**. If Claude Code supplies no limits, only local statistics are available. |
 | An indicator is missing | Check the mode and enabled services under **Settings → Menu Bar**. If the entire app is missing, open the built app from Finder. |
 
 ```sh
